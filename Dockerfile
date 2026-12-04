@@ -19,7 +19,11 @@ RUN groupadd --gid ${APP_GID} appuser \
  && useradd --uid ${APP_UID} --gid appuser --no-create-home --shell /usr/sbin/nologin appuser
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# pip is only needed at build time; removing it also removes the copies of
+# urllib3, msgpack and setuptools it vendors (flagged by Trivy).
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip uninstall -y pip \
+ && rm -rf /usr/local/lib/python3*/ensurepip
 
 COPY . .
 RUN mkdir -p /app/data && chown appuser:appuser /app/data
