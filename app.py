@@ -785,7 +785,7 @@ def _is_cloudflare(ip) -> bool:
 
 
 def get_client_ip() -> str:
-    remote = request.remote_addr or "0.0.0.0"
+    remote = request.remote_addr or "0.0.0.0"  # nosec B104 - placeholder address, not a bind
     if not _is_trusted_hop(remote):
         return remote
     hops = [h.strip() for h in (request.headers.get("X-Forwarded-For") or "").split(",")
