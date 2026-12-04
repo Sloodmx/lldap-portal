@@ -207,6 +207,9 @@ ENV_DEFAULTS = {
     "login_url": _env("LOGIN_URL"),
     "turnstile_site_key": _env("TURNSTILE_SITE_KEY"),
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
+    "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
+    "notify_password_change": True,
+    "session_epoch": 0,
 }
 
 SECRET_KEYS = frozenset({"smtp_pass", "lldap_admin_password", "reset_bind_password",
@@ -261,6 +264,11 @@ RESET_COOLDOWN = 600
 LOGIN_URL = ""
 TURNSTILE_SITE_KEY = ""
 TURNSTILE_SECRET_KEY = ""
+AUDIT_LOG_FORMATS = ("text", "json")
+AUDIT_LOG_FORMAT = "text"
+NOTIFY_PASSWORD_CHANGE = True
+SESSION_EPOCH = 0
+ACCOUNTS_PATH = os.environ.get("ACCOUNTS_PATH") or os.path.join(DATA_DIR, "accounts.json")
 
 _GROUP_CACHE: dict = {"at": 0.0, "map": {}}
 _GROUP_CACHE_LOCK = threading.Lock()
@@ -277,6 +285,10 @@ def _coerce(key: str, value):
         if value is None or (isinstance(value, str) and not value.strip()):
             return ""
         return roles_value(parse_roles(value))
+    if isinstance(default, bool):
+        if isinstance(value, str):
+            return value.strip().lower() in ("1", "true", "yes", "on")
+        return bool(value)
     if isinstance(default, int):
         try:
             return int(value)
@@ -450,6 +462,7 @@ def _apply_settings(cfg: dict):
     global RESET_BIND_USER, RESET_BIND_DN, RESET_BIND_PASSWORD
     global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
+    global AUDIT_LOG_FORMAT, NOTIFY_PASSWORD_CHANGE, SESSION_EPOCH
 
     APP_NAME = cfg["app_name"] or "LLDAP Portal"
     LOGO_URL = (cfg["logo_url"] or "").strip()
@@ -521,6 +534,11 @@ def _apply_settings(cfg: dict):
     LOGIN_URL = (cfg["login_url"] or "").strip()
     TURNSTILE_SITE_KEY = (cfg["turnstile_site_key"] or "").strip()
     TURNSTILE_SECRET_KEY = (cfg["turnstile_secret_key"] or "").strip()
+    AUDIT_LOG_FORMAT = (cfg["audit_log_format"]
+                        if cfg["audit_log_format"] in AUDIT_LOG_FORMATS else "text")
+    NOTIFY_PASSWORD_CHANGE = bool(cfg["notify_password_change"])
+    SESSION_EPOCH = int(cfg["session_epoch"] or 0)
+    _audit_apply_format()
 
     APP_ROLES = resolve_roles(cfg)
     APP_GROUPS = role_apps(APP_ROLES)
@@ -557,6 +575,7 @@ def data_files_status() -> list:
     return [
         ("settings.json", SETTINGS_PATH, os.path.exists(SETTINGS_PATH)),
         ("invites.json", INVITES_PATH, os.path.exists(INVITES_PATH)),
+        ("accounts.json", ACCOUNTS_PATH, os.path.exists(ACCOUNTS_PATH)),
         ("audit.log", AUDIT_LOG_PATH, os.path.exists(AUDIT_LOG_PATH)),
         (".secret_key", os.path.join(DATA_DIR, ".secret_key"),
          os.path.exists(os.path.join(DATA_DIR, ".secret_key"))),
@@ -586,7 +605,7 @@ MIN_PASSWORD_LEN = 10
 MAX_PASSWORD_LEN = 256
 
 
-def _csp(turnstile: bool) -> str:
+def _csp(turnstile: bool, admin: bool = False) -> str:
     img = "'self'"
     if LOGO_URL:
         parsed = urlparse(LOGO_URL)
@@ -594,6 +613,8 @@ def _csp(turnstile: bool) -> str:
             img += f" {parsed.scheme}://{parsed.netloc}"
     extra = ("script-src https://challenges.cloudflare.com; "
              "frame-src https://challenges.cloudflare.com; ") if turnstile else ""
+    if admin:
+        extra = "script-src 'self'; "
     return ("default-src 'none'; " + extra +
             "style-src 'self'; "
             "font-src 'self'; "
@@ -607,21 +628,47 @@ TURNSTILE_TOKEN_MAX = 2048
 TURNSTILE_ERROR = "Anti-bot check failed. Reload the page and try again."
 
 
-_initial_settings = load_settings()
-_apply_settings(_initial_settings)
-_settings.clear()
-_settings.update(_initial_settings)
-
 audit_logger = logging.getLogger("audit")
 audit_logger.setLevel(logging.INFO)
 audit_logger.propagate = False
 
-_audit_fmt = logging.Formatter("%(asctime)s [AUDIT] [%(levelname)s] %(message)s")
+AUDIT_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
+
+
+class _TextAuditFormatter(logging.Formatter):
+    def __init__(self):
+        super().__init__("%(asctime)s [AUDIT] [%(levelname)s] %(message)s",
+                         datefmt=AUDIT_TIME_FORMAT)
+
+
+class _JsonAuditFormatter(logging.Formatter):
+    def format(self, record):
+        data = {"time": self.formatTime(record, AUDIT_TIME_FORMAT),
+                "level": record.levelname, "source": "lldap-portal"}
+        data.update(getattr(record, "audit", None) or {"message": record.getMessage()})
+        return json.dumps(data, ensure_ascii=False, default=str)
+
+
+_audit_fmt = _TextAuditFormatter()
 _audit_stream = logging.StreamHandler()
 _audit_stream.setFormatter(_audit_fmt)
 audit_logger.addHandler(_audit_stream)
 
 _audit_file_handler = None
+
+
+def _audit_apply_format():
+    global _audit_fmt
+    _audit_fmt = _JsonAuditFormatter() if AUDIT_LOG_FORMAT == "json" else _TextAuditFormatter()
+    for handler in audit_logger.handlers:
+        handler.setFormatter(_audit_fmt)
+
+
+_initial_settings = load_settings()
+_apply_settings(_initial_settings)
+_settings.clear()
+_settings.update(_initial_settings)
+
 
 
 def _audit_set_file(path: str):
@@ -685,7 +732,11 @@ def audit(event: str, result: str, ip: str, **fields):
     else:
         level = logging.INFO
     extra = " ".join(_audit_pair(k, v) for k, v in fields.items() if v is not None)
-    audit_logger.log(level, f"{event} result={result} ip={ip} {extra}".rstrip())
+    structured = {"event": event, "result": result, "ip": ip}
+    structured.update({k: CONTROL_CHARS_RE.sub("?", str(v))[:300]
+                       for k, v in fields.items() if v is not None})
+    audit_logger.log(level, f"{event} result={result} ip={ip} {extra}".rstrip(),
+                     extra={"audit": structured})
 
 
 def _hash(value: str) -> str:
@@ -812,7 +863,9 @@ def _pw_fingerprint() -> str:
 
 
 def _is_admin() -> bool:
-    return bool(session.get("admin")) and session.get("pw") == _pw_fingerprint()
+    return (bool(session.get("admin"))
+            and session.get("pw") == _pw_fingerprint()
+            and session.get("epoch") == SESSION_EPOCH)
 
 
 def _open_admin_session(username: str):
@@ -821,6 +874,9 @@ def _open_admin_session(username: str):
     session["admin"] = True
     session["admin_user"] = username
     session["pw"] = _pw_fingerprint()
+    session["epoch"] = SESSION_EPOCH
+    session["since"] = int(time.time())
+    session["ip"] = get_client_ip()
 
 
 @app.before_request
@@ -921,7 +977,8 @@ def list_invites() -> list:
             "uses_total": inv["uses_total"],
             "expires": time.strftime("%Y-%m-%d %H:%M", time.localtime(inv["expires_at"])),
             "status": status,
-            "active": status == "active",
+            "active": status == "Active",
+            "uses_used": inv["uses_total"] - inv["uses_left"],
         })
     return out
 
@@ -981,6 +1038,97 @@ def release_invite(invite_id: str):
                 inv["uses_left"] += 1
                 _write_invites(items)
                 return
+
+
+_accounts_lock = threading.Lock()
+ACCOUNT_STATES = ("active", "access_removed", "deleted")
+
+
+def _read_accounts() -> list:
+    try:
+        with open(ACCOUNTS_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:
+        logging.getLogger("app").error("accounts file unreadable (%s): %s", ACCOUNTS_PATH, e)
+        return []
+
+
+def _write_accounts(items: list):
+    tmp = ACCOUNTS_PATH + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(ACCOUNTS_PATH) or ".", exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, ACCOUNTS_PATH)
+    except OSError as e:
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+
+
+def record_account(s: dict, ip: str):
+    item = {
+        "username": s["username"],
+        "email": s["email"],
+        "invite_id": s["invite_id"],
+        "invite_name": s.get("invite_name", ""),
+        "apps": list(s["apps"]),
+        "created_at": time.time(),
+        "ip": ip,
+        "state": "active",
+        "changed_at": None,
+    }
+    with _accounts_lock:
+        items = [a for a in _read_accounts() if a.get("username") != s["username"]]
+        items.append(item)
+        _write_accounts(items)
+
+
+def get_account(username: str):
+    with _accounts_lock:
+        for a in _read_accounts():
+            if a.get("username") == username:
+                return dict(a)
+    return None
+
+
+def set_account_state(username: str, state: str):
+    with _accounts_lock:
+        items = _read_accounts()
+        for a in items:
+            if a.get("username") == username:
+                a["state"] = state
+                a["changed_at"] = time.time()
+        _write_accounts(items)
+
+
+def list_accounts() -> list:
+    with _accounts_lock:
+        items = _read_accounts()
+    out = []
+    for a in sorted(items, key=lambda i: i.get("created_at", 0), reverse=True):
+        state = a.get("state") if a.get("state") in ACCOUNT_STATES else "active"
+        out.append({
+            "username": a.get("username", ""),
+            "email": a.get("email", ""),
+            "invite_id": a.get("invite_id", ""),
+            "invite_name": a.get("invite_name", ""),
+            "apps": ", ".join(APP_GROUPS.get(k, {}).get("label", k) for k in a.get("apps", [])),
+            "created": time.strftime("%Y-%m-%d %H:%M", time.localtime(a.get("created_at", 0))),
+            "state": state,
+        })
+    return out
+
+
+def accounts_by_invite() -> dict:
+    out: dict = {}
+    for a in list_accounts():
+        out.setdefault(a["invite_id"], []).append(a["username"])
+    return out
 
 
 _signups: dict[str, dict] = {}
@@ -1189,6 +1337,32 @@ ADD_TO_GROUP = ("mutation($u: String!, $g: Int!) "
                 "{ addUserToGroup(userId: $u, groupId: $g) { __typename } }")
 DELETE_USER = "mutation($u: String!) { deleteUser(userId: $u) { __typename } }"
 GROUPS_QUERY = "query { groups { id displayName } }"
+USER_GROUPS_QUERY = "query($u: String!) { user(userId: $u) { id groups { id displayName } } }"
+REMOVE_FROM_GROUP = ("mutation($u: String!, $g: Int!) "
+                     "{ removeUserFromGroup(userId: $u, groupId: $g) { __typename } }")
+
+
+def lldap_user_groups(username: str) -> list:
+    data = _graphql(USER_GROUPS_QUERY, {"u": username}) or {}
+    user = data.get("user") or {}
+    out = []
+    for g in user.get("groups") or []:
+        try:
+            out.append((int(g["id"]), str(g.get("displayName") or "")))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def _guard_managed_user(username: str) -> list:
+    """Return the user's groups, refusing anything the portal must not touch."""
+    if _is_service_account(username):
+        raise PermissionError("service account")
+    groups = lldap_user_groups(username)
+    for gid, name in groups:
+        if gid in RESERVED_GROUP_IDS or name.lower() in RESERVED_GROUP_NAMES:
+            raise PermissionError("privileged account")
+    return groups
 
 
 def lldap_group_map() -> dict:
@@ -1240,7 +1414,7 @@ def _lldap_token() -> str:
         f"{LLDAP_HTTP_URL}/auth/simple/login", data=body,
         headers={"Content-Type": "application/json"}, method="POST",
     )
-    with urllib.request.urlopen(req, timeout=LDAP_TIMEOUT) as r:
+    with urllib.request.urlopen(req, timeout=LDAP_TIMEOUT) as r:  # nosec B310 - http(s) only, checked on save
         token = json.loads(r.read(HTTP_RESPONSE_MAX).decode()).get("token")
     if not token:
         raise RuntimeError("LLDAP login refused")
@@ -1256,7 +1430,7 @@ def _graphql(query: str, variables: dict) -> dict:
                  "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=LDAP_TIMEOUT) as r:
+    with urllib.request.urlopen(req, timeout=LDAP_TIMEOUT) as r:  # nosec B310 - http(s) only, checked on save
         data = json.loads(r.read(HTTP_RESPONSE_MAX).decode())
     if data.get("errors"):
         raise RuntimeError("GraphQL: " + str(data["errors"][0].get("message", "erreur")))
@@ -1563,7 +1737,7 @@ def turnstile_ok(ip: str) -> bool:
         TURNSTILE_VERIFY_URL, data=urlencode(fields).encode(), method="POST",
         headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=5) as r:  # nosec B310 - fixed https URL
             result = json.loads(r.read(65536).decode("utf-8"))
     except Exception as e:
         audit("turnstile", "unreachable", ip, error=type(e).__name__)
@@ -1684,7 +1858,7 @@ _resets: dict[str, dict] = {}
 _resets_lock = threading.Lock()
 
 
-def create_reset_token(user_dn: str, uid: str) -> str:
+def create_reset_token(user_dn: str, uid: str, mail: str = "") -> str:
     token = secrets.token_urlsafe(32)
     now = time.monotonic()
     with _resets_lock:
@@ -1692,7 +1866,7 @@ def create_reset_token(user_dn: str, uid: str) -> str:
         for k in [k for k, v in _resets.items()
                   if v["expires"] <= now or (v["uid"] == uid and not v["busy"])]:
             del _resets[k]
-        _resets[_hash(token)] = {"dn": user_dn, "uid": uid,
+        _resets[_hash(token)] = {"dn": user_dn, "uid": uid, "mail": mail,
                                  "expires": now + RESET_TTL_SECONDS, "busy": False}
     return token
 
@@ -1710,7 +1884,7 @@ def begin_reset(token: str):
         if not entry or entry["busy"] or entry["expires"] <= time.monotonic():
             return None
         entry["busy"] = True
-        return {"dn": entry["dn"], "uid": entry["uid"]}
+        return {"dn": entry["dn"], "uid": entry["uid"], "mail": entry.get("mail", "")}
 
 
 def finish_reset(token: str, success: bool):
@@ -1785,6 +1959,72 @@ def send_reset_email(to_email: str, username: str, reset_url: str, lang: str = N
     _smtp_send(to_email, msg.as_string())
 
 
+def send_password_changed_email(to_email: str, username: str, ip: str, lang: str = None):
+    to_email = to_email.strip()
+    if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
+        raise ValueError(t("Invalid email address.", lang=lang))
+    doc_lang = lang if lang in SUPPORTED_LANGS else get_lang()
+    when = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime())
+    reset_url = f"{APP_URL}/password-reset" if APP_URL else ""
+    safe_app = html.escape(APP_NAME)
+    c = MAIL_COLORS
+    title = t("Password changed", lang=doc_lang)
+    intro = t('Hello <strong style="color:{tcolor};">{name}</strong>, the password of your {app} account was just changed.',
+              lang=doc_lang, name=html.escape(username), app=safe_app, tcolor=c["text"])
+    details = t("Date: <strong>{when}</strong><br>IP address: <strong>{ip}</strong>",
+                lang=doc_lang, when=html.escape(when), ip=html.escape(ip))
+    warning = t("If you made this change, you have nothing to do. <strong>If it was not you</strong>, request a new reset link right away and contact the administrator.",
+                lang=doc_lang)
+    button = ""
+    if reset_url:
+        safe_url = html.escape(reset_url, quote=True)
+        button = (f'<p style="text-align:center;margin:0 0 20px 0;"><a href="{safe_url}" target="_blank" '
+                  f'style="background-color:{c["accent"]};border:1px solid {c["accent"]};border-radius:6px;'
+                  f'color:{c["text"]};display:inline-block;font-family:Arial,sans-serif;font-size:15px;'
+                  f'font-weight:bold;padding:12px 28px;text-decoration:none;">'
+                  f'{t("It was not me", lang=doc_lang)}</a></p>')
+    html_body = f"""<!DOCTYPE html>
+<html lang="{doc_lang}">
+<head><meta charset="UTF-8"><title>{title}</title></head>
+<body style="margin:0;padding:0;background-color:{c['outer']};font-family:'Segoe UI',Arial,sans-serif;color:{c['text']};">
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:{c['outer']};padding:40px 0;">
+<tr><td align="center">
+<table border="0" cellpadding="0" cellspacing="0" width="500" style="background-color:{c['background']};border:1px solid {c['accent']};border-radius:12px;">
+{_logo_block(safe_app)}
+<tr><td style="padding:10px 40px 30px 40px;">
+<h2 style="color:{c['text']};font-size:20px;font-weight:bold;margin:0 0 15px 0;text-transform:uppercase;letter-spacing:1px;">{title}</h2>
+<p style="color:{c['text']};font-size:15px;line-height:1.5;margin:0 0 15px 0;">{intro}</p>
+<p style="color:{c['text']};font-size:14px;line-height:1.6;margin:0 0 20px 0;">{details}</p>
+{button}
+<p style="color:#888888;font-size:13px;line-height:1.5;margin:0;">{warning}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+    text_body = t("Hello {name},\n\nThe password of your {app} account was just changed.\n\nDate: {when}\nIP address: {ip}\n\nIf it was not you, request a new reset link right away and contact the administrator.",
+                  lang=doc_lang, name=username, app=APP_NAME, when=when, ip=ip)
+    if reset_url:
+        text_body += "\n" + reset_url
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = t("[{app}] Your password was changed", lang=doc_lang, app=APP_NAME)
+    msg["From"] = formataddr((APP_NAME, SMTP_FROM or SMTP_USER))
+    msg["To"] = to_email
+    msg.attach(MIMEText(text_body, "plain", "utf-8"))
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
+    _smtp_send(to_email, msg.as_string())
+
+
+def _notify_password_changed(email: str, uid: str, ip: str):
+    try:
+        send_password_changed_email(email, uid, ip)
+        audit("password_change", "notified", ip, username=uid, email=_ref(email))
+    except Exception as e:
+        audit("password_change", "mail_failed", ip, username=uid, error=type(e).__name__)
+
+
 def _process_reset(query_input: str, ip: str):
     try:
         user = find_user(query_input)
@@ -1806,7 +2046,7 @@ def _process_reset(query_input: str, ip: str):
             audit("reset_request", "cooldown", ip, identifier=_ref(query_input),
                   username=uid, retry_after=wait)
             return
-        token = create_reset_token(user["dn"], uid)
+        token = create_reset_token(user["dn"], uid, email)
         send_reset_email(email, uid, f"{APP_URL}/reset/{token}")
         audit("reset_request", "email_sent", ip, identifier=_ref(query_input),
               username=uid, email=_ref(email), token=_token_ref(token))
@@ -1900,6 +2140,9 @@ def reset_password(token):
         set_ldap_password(entry["dn"], password, RESET_BIND_DN, RESET_BIND_PASSWORD)
         success = True
         audit("password_change", "password_set", ip, token=ref, username=entry["uid"])
+        if NOTIFY_PASSWORD_CHANGE and entry.get("mail"):
+            threading.Thread(target=_notify_password_changed,
+                             args=(entry["mail"], entry["uid"], ip), daemon=True).start()
         return _reset_page("done")
     except Exception as e:
         audit("password_change", "ldap_failed", ip, token=ref,
@@ -2021,6 +2264,10 @@ def verify_code():
                 error=t("Could not create the account. Try again in a few moments."),
             )
         finish_signup(token, True)
+        try:
+            record_account(s, ip)
+        except DataDirError as e:
+            logging.getLogger("app").error("account not recorded: %s", e)
         audit("signup", "account_created", ip, username=s["username"],
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
@@ -2166,19 +2413,45 @@ def _endpoint_id(field: str, value) -> tuple:
         return (value,)
 
 
-SETTINGS_INFO_MESSAGES = ("Settings saved.",)
+SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
+DASHBOARD_DONE_MESSAGES = {
+    "access_removed": "Access removed: the account is no longer in the role groups.",
+    "deleted": "Account deleted from LLDAP.",
+}
 
 
-def _admin_dashboard(error=None, new_link=None, status=200):
+def _admin_dashboard(error=None, new_link=None, status=200, info=None):
+    invites = list_invites()
+    by_invite = accounts_by_invite()
+    for inv in invites:
+        inv["accounts"] = by_invite.get(inv["id"], [])
+    accounts = list_accounts()
     return make_response(render_template(
         "admin.html", app_name=APP_NAME, state="dashboard",
-        invites=list_invites(),
+        invites=invites,
+        stats={
+            "active_invites": sum(1 for i in invites if i["active"]),
+            "accounts": sum(1 for a in accounts if a["state"] == "active"),
+            "accounts_total": len(accounts),
+            "roles": len(APP_ROLES),
+        },
+        info=info,
         apps=[(k, v["label"]) for k, v in APP_GROUPS.items()],
         roles=list(APP_ROLES),
         error=error, new_link=new_link,
         status_items=config_status(), config_ok=all(ok for _, ok in config_status()),
         settings_saved=os.path.exists(SETTINGS_PATH),
         settings_path=SETTINGS_PATH,
+    ), status)
+
+
+def _admin_accounts_page(error=None, info=None, status=200):
+    accounts = list_accounts()
+    return make_response(render_template(
+        "admin.html", app_name=APP_NAME, state="accounts",
+        accounts=accounts, error=error, info=info,
+        stats={"accounts": sum(1 for a in accounts if a["state"] == "active"),
+               "accounts_total": len(accounts)},
     ), status)
 
 
@@ -2234,6 +2507,10 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         max_roles=MAX_ROLES,
         turnstile_active=bool(cfg["turnstile_site_key"] and cfg["turnstile_secret_key"]),
         tab=_requested_tab(),
+        audit_formats=AUDIT_LOG_FORMATS,
+        session_since=time.strftime("%Y-%m-%d %H:%M",
+                                    time.localtime(session.get("since") or time.time())),
+        session_ip=session.get("ip") or "",
         error=error, info=info,
     ), status)
 
@@ -2395,6 +2672,12 @@ def admin_save_settings():
     security = (form.get("smtp_security") or "").strip()
     if security in {k for k, _ in SMTP_SECURITY_CHOICES}:
         cfg["smtp_security"] = security
+
+    log_format = (form.get("audit_log_format") or "").strip()
+    if log_format in AUDIT_LOG_FORMATS:
+        cfg["audit_log_format"] = log_format
+    if "notify_password_change_present" in form:
+        cfg["notify_password_change"] = form.get("notify_password_change") == "1"
 
     if "smtp_port" in form:
         raw_port = (form.get("smtp_port") or "").strip()
@@ -2616,6 +2899,226 @@ def admin_revoke_invite(inv_id):
     return redirect(url_for("admin_home"))
 
 
+def _managed_account_or_404(username: str) -> dict:
+    if not USERNAME_RE.fullmatch(username or ""):
+        abort(404)
+    acc = get_account(username)
+    if acc is None:
+        abort(404)
+    return acc
+
+
+def _role_group_ids() -> set:
+    ids = set()
+    for role in APP_ROLES:
+        try:
+            ids.add(group_id_for(role["group"]))
+        except LookupError:
+            continue
+    return ids
+
+
+@app.route("/admin/accounts", methods=["GET"])
+def admin_accounts():
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    done = request.args.get("done")
+    return _admin_accounts_page(
+        info=t(DASHBOARD_DONE_MESSAGES[done]) if done in DASHBOARD_DONE_MESSAGES else None)
+
+
+@app.route("/admin/accounts/<username>/remove-access", methods=["POST"])
+@limiter.limit("30 per hour")
+def admin_account_remove_access(username):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    _managed_account_or_404(username)
+    try:
+        groups = _guard_managed_user(username)
+        managed = _role_group_ids()
+        removed = []
+        for gid, name in groups:
+            if gid in managed:
+                _graphql(REMOVE_FROM_GROUP, {"u": username, "g": gid})
+                removed.append(name or str(gid))
+    except PermissionError as e:
+        audit("account_access", "refused", ip, username=username, reason=str(e),
+              admin=session.get("admin_user"))
+        return _admin_accounts_page(error=t("This account is protected and cannot be changed here."),
+                                   status=403)
+    except Exception as e:
+        audit("account_access", "ldap_failed", ip, username=username, error=type(e).__name__,
+              admin=session.get("admin_user"))
+        return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
+                                   status=502)
+    set_account_state(username, "access_removed")
+    audit("account_access", "removed", ip, username=username, groups=",".join(removed) or "none",
+          admin=session.get("admin_user"))
+    return redirect(url_for("admin_accounts", done="access_removed"))
+
+
+@app.route("/admin/accounts/<username>/delete", methods=["POST"])
+@limiter.limit("30 per hour")
+def admin_account_delete(username):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    _managed_account_or_404(username)
+    if request.form.get("confirm_username", "").strip().lower() != username:
+        return _admin_accounts_page(error=t("Type the username to confirm the deletion."),
+                                    status=400)
+    try:
+        _guard_managed_user(username)
+        _graphql(DELETE_USER, {"u": username})
+    except PermissionError as e:
+        audit("account_delete", "refused", ip, username=username, reason=str(e),
+              admin=session.get("admin_user"))
+        return _admin_accounts_page(error=t("This account is protected and cannot be changed here."),
+                                   status=403)
+    except Exception as e:
+        audit("account_delete", "ldap_failed", ip, username=username, error=type(e).__name__,
+              admin=session.get("admin_user"))
+        return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
+                                   status=502)
+    set_account_state(username, "deleted")
+    audit("account_delete", "deleted", ip, username=username, admin=session.get("admin_user"))
+    return redirect(url_for("admin_accounts", done="deleted"))
+
+
+AUDIT_LINE_RE = re.compile(
+    r"^(?P<time>\d{4}-\d{2}-\d{2}[ T][0-9:,.+\-]+) \[AUDIT\] \[(?P<level>[A-Z]+)\] "
+    r"(?P<event>\S+) result=(?P<result>\S+) ip=(?P<ip>\S+)(?: (?P<rest>.*))?$")
+AUDIT_PAIR_RE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)=("([^"]*)"|\S+)')
+AUDIT_SCAN_BYTES = 8 * 1024 * 1024
+AUDIT_PAGE_SIZES = (50, 100, 250, 500)
+AUDIT_LEVELS = ("INFO", "WARNING", "ERROR")
+
+
+def _parse_audit_line(line: str):
+    line = line.strip()
+    if not line:
+        return None
+    if line.startswith("{"):
+        try:
+            data = json.loads(line)
+        except ValueError:
+            return None
+        if not isinstance(data, dict) or "event" not in data:
+            return None
+        fields = {k: str(v) for k, v in data.items()
+                  if k not in ("time", "level", "event", "result", "ip", "source")}
+        return {"time": str(data.get("time", "")), "level": str(data.get("level", "")),
+                "event": str(data.get("event", "")), "result": str(data.get("result", "")),
+                "ip": str(data.get("ip", "")), "fields": fields}
+    m = AUDIT_LINE_RE.match(line)
+    if not m:
+        return None
+    fields = {}
+    for key, raw, quoted in AUDIT_PAIR_RE.findall(m.group("rest") or ""):
+        fields[key] = quoted if raw.startswith('"') else raw
+    return {"time": m.group("time").replace("T", " ").split(",")[0][:19],
+            "level": m.group("level"), "event": m.group("event"),
+            "result": m.group("result"), "ip": m.group("ip"), "fields": fields}
+
+
+def _audit_tail_lines() -> list:
+    """Newest-first lines from the audit log and its rotations, capped in size."""
+    lines, budget = [], AUDIT_SCAN_BYTES
+    for path in [AUDIT_LOG_PATH] + [f"{AUDIT_LOG_PATH}.{i}" for i in range(1, 11)]:
+        if budget <= 0:
+            break
+        try:
+            size = os.path.getsize(path)
+            with open(path, "rb") as f:
+                if size > budget:
+                    f.seek(size - budget)
+                    f.readline()
+                chunk = f.read(budget)
+        except OSError:
+            continue
+        budget -= len(chunk)
+        lines.extend(reversed(chunk.decode("utf-8", "replace").splitlines()))
+    return lines
+
+
+def read_audit(filters: dict, limit: int):
+    q = (filters.get("q") or "").lower()
+    events, results, matched, entries = set(), set(), 0, []
+    for line in _audit_tail_lines():
+        entry = _parse_audit_line(line)
+        if entry is None:
+            continue
+        events.add(entry["event"])
+        results.add(entry["result"])
+        if filters.get("event") and entry["event"] != filters["event"]:
+            continue
+        if filters.get("result") and entry["result"] != filters["result"]:
+            continue
+        if filters.get("level") and entry["level"] != filters["level"]:
+            continue
+        if filters.get("ip") and entry["ip"] != filters["ip"]:
+            continue
+        if q and q not in line.lower():
+            continue
+        matched += 1
+        if len(entries) < limit:
+            entries.append(entry)
+    return entries, matched, sorted(events), sorted(results)
+
+
+@app.route("/admin/audit", methods=["GET"])
+def admin_audit():
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    args = request.args
+    filters = {
+        "q": CONTROL_CHARS_RE.sub("", args.get("q", ""))[:100].strip(),
+        "event": args.get("event", "")[:64],
+        "result": args.get("result", "")[:64],
+        "level": args.get("level", "") if args.get("level") in AUDIT_LEVELS else "",
+        "ip": "",
+    }
+    try:
+        filters["ip"] = str(ipaddress.ip_address(args.get("ip", "").strip()))
+    except ValueError:
+        pass
+    try:
+        limit = int(args.get("limit", "100"))
+    except ValueError:
+        limit = 100
+    if limit not in AUDIT_PAGE_SIZES:
+        limit = 100
+    entries, matched, events, results = read_audit(filters, limit)
+    for e in entries:
+        e["ip_link"] = url_for("admin_audit", **{**{k: v for k, v in filters.items() if v},
+                                                  "ip": e["ip"]})
+    return make_response(render_template(
+        "admin.html", app_name=APP_NAME, state="audit",
+        entries=entries, matched=matched, events=events, results=results,
+        levels=AUDIT_LEVELS, filters=filters, limit=limit, page_sizes=AUDIT_PAGE_SIZES,
+        audit_path=AUDIT_LOG_PATH, audit_exists=os.path.exists(AUDIT_LOG_PATH)))
+
+
+@app.route("/admin/sessions/revoke", methods=["POST"])
+@limiter.limit("10 per hour")
+def admin_revoke_sessions():
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    user = session.get("admin_user") or ADMIN_USERNAME
+    update_settings({"session_epoch": SESSION_EPOCH + 1})
+    _open_admin_session(user)
+    audit("admin_sessions", "revoked", ip, admin=user, epoch=SESSION_EPOCH)
+    return redirect(url_for("admin_settings", tab="admin", info="Other sessions signed out."))
+
+
 @app.after_request
 def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -2626,7 +3129,8 @@ def security_headers(resp):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     resp.headers.setdefault(
         "Content-Security-Policy",
-        _csp(bool(g.get("turnstile"))))
+        _csp(bool(g.get("turnstile")),
+             admin=request.path == "/admin" or request.path.startswith("/admin/")))
     if request.path.startswith(("/invite/", "/verify", "/admin", "/reset/",
                                 "/password-reset")):
         resp.headers["Cache-Control"] = "no-store"

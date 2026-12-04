@@ -12,4 +12,10 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-Build and push image
+tests/
+crowdsec/
+requirements-dev.txt
+pytest.ini
+.pytest_cache/
+.gitignore
+*.md

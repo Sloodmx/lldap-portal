@@ -1,0 +1,14 @@
+name: sloodmx/lldap-portal
+description: "Parser and scenarios for lldap-portal (LLDAP invitations and password reset)"
+author: sloodmx
+parsers:
+  - sloodmx/lldap-portal-logs
+scenarios:
+  - sloodmx/lldap-portal-admin-bf
+  - sloodmx/lldap-portal-admin-probe
+  - sloodmx/lldap-portal-invite-bf
+  - sloodmx/lldap-portal-abuse
+tags:
+  - lldap
+  - ldap
+  - bruteforce
