@@ -304,4 +304,12 @@ FR_EXTRA = {
     'It was not me': "Ce n'était pas moi",
     'Hello {name},\n\nThe password of your {app} account was just changed.\n\nDate: {when}\nIP address: {ip}\n\nIf it was not you, request a new reset link right away and contact the administrator.': "Bonjour {name},\n\nLe mot de passe de ton compte {app} vient d'être modifié.\n\nDate : {when}\nAdresse IP : {ip}\n\nSi ce n'était pas toi, demande tout de suite un nouveau lien de réinitialisation et contacte l'administrateur.",
     '[{app}] Your password was changed': '[{app}] Ton mot de passe a été modifié',
+    'Invalid username: 3 to 32 characters, lowercase letters, digits, dot, hyphen or underscore.': "Nom d'utilisateur invalide : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou tiret bas.",
+    'Password must be at least {n} characters.': 'Le mot de passe doit contenir au moins {n} caractères.',
+    'Password must contain at least one uppercase letter.': 'Le mot de passe doit contenir au moins une majuscule.',
+    'Password must contain at least one digit.': 'Le mot de passe doit contenir au moins un chiffre.',
+    'Password must contain at least one special character (e.g. ! ? # -).': 'Le mot de passe doit contenir au moins un caractère spécial (ex. ! ? # -).',
+    'Password is required.': 'Mot de passe requis.',
+    'The two passwords do not match.': 'Les deux mots de passe ne correspondent pas.',
+    'Invalid password.': 'Mot de passe invalide.',
 }

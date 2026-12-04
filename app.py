@@ -1637,38 +1637,38 @@ def send_test_email(to_email: str):
 
 def _identity_problem(username: str, display_name: str, email: str):
     if not USERNAME_RE.fullmatch(username):
-        return ("Invalid username: 3 to 32 characters, "
-                "lettres minuscules, chiffres, point, tiret ou tiret bas.")
+        return t("Invalid username: 3 to 32 characters, lowercase letters, digits, "
+                 "dot, hyphen or underscore.")
     if not DISPLAY_NAME_RE.fullmatch(display_name):
-        return "Invalid display name: 1 to 80 characters."
+        return t("Invalid display name: 1 to 80 characters.")
     if (len(email) > 254 or CONTROL_CHARS_RE.search(email)
             or not EMAIL_RE.fullmatch(email)):
-        return "Invalid email address."
+        return t("Invalid email address.")
     return None
 
 
 def password_policy_problem(password: str):
     if len(password) < MIN_PASSWORD_LEN:
-        return f"Password must be at least {MIN_PASSWORD_LEN} characters."
+        return t("Password must be at least {n} characters.", n=MIN_PASSWORD_LEN)
     if not any(c.isupper() for c in password):
-        return "Le mot de passe doit contenir au moins une majuscule."
+        return t("Password must contain at least one uppercase letter.")
     if not any(c.isdigit() for c in password):
-        return "Le mot de passe doit contenir au moins un chiffre."
+        return t("Password must contain at least one digit.")
     if not any(not c.isalnum() for c in password):
-        return "Password must contain at least one special character (e.g. ! ? # -)."
+        return t("Password must contain at least one special character (e.g. ! ? # -).")
     return None
 
 
 def _password_problem(password: str, confirm: str):
     if not password:
-        return "Mot de passe requis."
+        return t("Password is required.")
     if password != confirm:
-        return "Les deux mots de passe ne correspondent pas."
+        return t("The two passwords do not match.")
     policy = password_policy_problem(password)
     if policy:
         return policy
     if len(password) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(password):
-        return "Mot de passe invalide."
+        return t("Invalid password.")
     return None
 
 
@@ -1720,6 +1720,28 @@ def turnstile_context() -> dict:
     return {"turnstile_site_key": TURNSTILE_SITE_KEY}
 
 
+# Tokens Cloudflare already accepted, so that the same form delivered twice
+# (browser or proxy retry, back/forward cache) is not refused as a duplicate.
+# Bound to the client IP and kept no longer than a token is valid.
+TURNSTILE_TOKEN_TTL = 300
+_turnstile_seen: dict[str, tuple[str, float]] = {}
+_turnstile_seen_lock = threading.Lock()
+
+
+def _turnstile_seen_ok(token: str, ip: str) -> bool:
+    now = time.monotonic()
+    with _turnstile_seen_lock:
+        for k in [k for k, (_, exp) in _turnstile_seen.items() if exp <= now]:
+            del _turnstile_seen[k]
+        entry = _turnstile_seen.get(_hash(token))
+    return entry is not None and entry[0] == ip
+
+
+def _turnstile_remember(token: str, ip: str):
+    with _turnstile_seen_lock:
+        _turnstile_seen[_hash(token)] = (ip, time.monotonic() + TURNSTILE_TOKEN_TTL)
+
+
 def turnstile_ok(ip: str) -> bool:
     if not turnstile_enabled():
         return True
@@ -1727,6 +1749,9 @@ def turnstile_ok(ip: str) -> bool:
     if not token or len(token) > TURNSTILE_TOKEN_MAX:
         audit("turnstile", "missing_token", ip)
         return False
+    if _turnstile_seen_ok(token, ip):
+        audit("turnstile", "reused", ip)
+        return True
     fields = {"secret": TURNSTILE_SECRET_KEY, "response": token}
     try:
         ipaddress.ip_address(ip)
@@ -1743,6 +1768,7 @@ def turnstile_ok(ip: str) -> bool:
         audit("turnstile", "unreachable", ip, error=type(e).__name__)
         return False
     if result.get("success") is True:
+        _turnstile_remember(token, ip)
         return True
     codes = ",".join(str(c) for c in (result.get("error-codes") or [])[:5])
     audit("turnstile", "rejected", ip, codes=codes)
@@ -2184,21 +2210,27 @@ def invite_flow(code):
     confirm = request.form.get("confirm", "")
     display_name = username
 
+    # Check the fields first: a typo must not use up the anti-bot token.
+    problem = _identity_problem(username, display_name, email)
+    reason = "identity"
+    if problem is None:
+        problem, reason = _password_problem(password, confirm), "password"
+    if problem is not None:
+        audit("signup", "invalid_form", ip, invite=inv["id"], reason=reason)
+        return _form_page(code, labels, error=problem, username=username,
+                          email=email, status=400)
+
     if not turnstile_ok(ip):
         return _form_page(code, labels, error=t(TURNSTILE_ERROR), username=username,
                           email=email, status=400)
 
-    problem = (_identity_problem(username, display_name, email)
-               or _password_problem(password, confirm))
-    if problem is None:
-        try:
-            if ldap_user_exists(username):
-                problem = t(CONFLICT_MSG)
-            elif ldap_user_exists(email):
-                problem = t(CONFLICT_MSG)
-        except Exception as e:
-            audit("signup", "ldap_failed", ip, error=type(e).__name__)
-            problem = t("Service temporarily unavailable. Try again in a few moments.")
+    try:
+        if ldap_user_exists(username) or ldap_user_exists(email):
+            problem = t(CONFLICT_MSG)
+            audit("signup", "conflict", ip, invite=inv["id"], username=username)
+    except Exception as e:
+        audit("signup", "ldap_failed", ip, error=type(e).__name__)
+        problem = t("Service temporarily unavailable. Try again in a few moments.")
     if problem is not None:
         return _form_page(code, labels, error=problem, username=username,
                           email=email, status=400)
@@ -2540,14 +2572,14 @@ def admin_setup():
 
     problem = None
     if not USERNAME_RE.fullmatch(username):
-        problem = ("Invalid username: 3 to 32 characters, "
-                   "lettres minuscules, chiffres, point, tiret ou tiret bas.")
+        problem = t("Invalid username: 3 to 32 characters, lowercase letters, digits, "
+                    "dot, hyphen or underscore.")
     elif password != confirm:
-        problem = "Les deux mots de passe ne correspondent pas."
+        problem = t("The two passwords do not match.")
     elif password_policy_problem(password) is not None:
         problem = password_policy_problem(password)
     elif len(password) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(password):
-        problem = "Mot de passe invalide."
+        problem = t("Invalid password.")
     if problem:
         return _admin_setup_page(error=problem, username=username, status=400)
 
@@ -2745,12 +2777,12 @@ def admin_save_settings():
     if new_pass:
         if new_pass != form.get("admin_confirm_password", ""):
             return _admin_settings_page(
-                cfg, error="Les deux mots de passe ne correspondent pas.", status=400)
+                cfg, error=t("The two passwords do not match."), status=400)
         policy = password_policy_problem(new_pass)
         if policy:
             return _admin_settings_page(cfg, error=policy, status=400)
         if len(new_pass) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(new_pass):
-            return _admin_settings_page(cfg, error="Mot de passe invalide.", status=400)
+            return _admin_settings_page(cfg, error=t("Invalid password."), status=400)
         cfg["admin_password_hash"] = generate_password_hash(new_pass)
 
     if ROLE_FIELD_LABEL in form:
