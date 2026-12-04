@@ -1,0 +1,39 @@
+# Parses the lldap-portal audit log, in either the text or the JSON format.
+#   text: 2026-12-04T03:00:00-0500 [AUDIT] [WARNING] admin_login result=failed ip=203.0.113.50 username=root
+#   json: {"time": "...", "level": "WARNING", "source": "lldap-portal", "event": "admin_login", "result": "failed", "ip": "203.0.113.50", ...}
+# The acquisition must set `labels: type: lldap-portal` (see acquis.yaml).
+onsuccess: next_stage
+filter: "evt.Parsed.program == 'lldap-portal'"
+name: sloodmx/lldap-portal-logs
+description: "Parse lldap-portal audit events"
+nodes:
+  - grok:
+      pattern: '^%{TIMESTAMP_ISO8601:timestamp} \[AUDIT\] \[%{WORD:level}\] %{NOTSPACE:event} result=%{NOTSPACE:result} ip=%{IP:source_ip}(?: %{GREEDYDATA:details})?$'
+      apply_on: message
+  - filter: "evt.Parsed.message startsWith '{' && JsonExtract(evt.Parsed.message, 'source') == 'lldap-portal'"
+    statics:
+      - parsed: timestamp
+        expression: JsonExtract(evt.Parsed.message, "time")
+      - parsed: level
+        expression: JsonExtract(evt.Parsed.message, "level")
+      - parsed: event
+        expression: JsonExtract(evt.Parsed.message, "event")
+      - parsed: result
+        expression: JsonExtract(evt.Parsed.message, "result")
+      - parsed: source_ip
+        expression: JsonExtract(evt.Parsed.message, "ip")
+      - parsed: username
+        expression: JsonExtract(evt.Parsed.message, "username")
+statics:
+  - meta: service
+    value: lldap-portal
+  - meta: log_type
+    value: lldap_portal
+  - meta: source_ip
+    expression: evt.Parsed.source_ip
+  - meta: event
+    expression: evt.Parsed.event
+  - meta: result
+    expression: evt.Parsed.result
+  - target: evt.StrTime
+    expression: evt.Parsed.timestamp

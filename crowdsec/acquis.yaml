@@ -1,0 +1,15 @@
+# Copy to /etc/crowdsec/acquis.d/lldap-portal.yaml (or mount it in the CrowdSec container).
+# Reads the container output, where both audit formats are printed.
+source: docker
+container_name:
+  - lldap-portal
+labels:
+  type: lldap-portal
+
+# Alternative: read the audit file from the data volume instead. Use one source
+# only, otherwise every event is counted twice.
+#
+# filenames:
+#   - /path/to/lldap-portal/data/audit.log
+# labels:
+#   type: lldap-portal

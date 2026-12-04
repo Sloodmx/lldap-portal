@@ -1,0 +1,22 @@
+type: leaky
+name: sloodmx/lldap-portal-invite-bf
+description: "Guessing invitation links or verification codes"
+filter: |
+  evt.Meta.log_type == 'lldap_portal' && (
+    (evt.Meta.event == 'invite' && evt.Meta.result == 'invalid_invite') ||
+    (evt.Meta.event == 'signup' && evt.Meta.result in ['wrong_code', 'locked', 'address_limited']) ||
+    (evt.Meta.event in ['reset_link', 'password_change'] && evt.Meta.result in ['invalid_token', 'invalid_format'])
+  )
+groupby: evt.Meta.source_ip
+capacity: 8
+leakspeed: 1m
+blackhole: 5m
+labels:
+  service: lldap-portal
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110
+  behavior: "http:bruteforce"
+  label: "lldap-portal invitation / code guessing"
+  remediation: true

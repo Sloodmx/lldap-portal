@@ -1,0 +1,21 @@
+type: leaky
+name: sloodmx/lldap-portal-abuse
+description: "Repeated rate-limit hits, anti-bot failures or cross-origin form posts"
+filter: |
+  evt.Meta.log_type == 'lldap_portal' && (
+    evt.Meta.result in ['rate_limited', 'origin_rejected'] ||
+    (evt.Meta.event == 'turnstile' && evt.Meta.result in ['rejected', 'missing_token'])
+  )
+groupby: evt.Meta.source_ip
+capacity: 10
+leakspeed: 30s
+blackhole: 5m
+labels:
+  service: lldap-portal
+  confidence: 2
+  spoofable: 0
+  classification:
+    - attack.T1499
+  behavior: "http:spam"
+  label: "lldap-portal abuse"
+  remediation: true

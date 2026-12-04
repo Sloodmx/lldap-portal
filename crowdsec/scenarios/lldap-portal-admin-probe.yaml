@@ -1,0 +1,17 @@
+type: leaky
+name: sloodmx/lldap-portal-admin-probe
+description: "Repeated access to /admin from an address outside the admin allowlist"
+filter: "evt.Meta.log_type == 'lldap_portal' && evt.Meta.event == 'admin_access' && evt.Meta.result == 'ip_denied'"
+groupby: evt.Meta.source_ip
+capacity: 3
+leakspeed: 5m
+blackhole: 10m
+labels:
+  service: lldap-portal
+  confidence: 2
+  spoofable: 0
+  classification:
+    - attack.T1595
+  behavior: "http:scan"
+  label: "lldap-portal admin probing"
+  remediation: true

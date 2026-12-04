@@ -155,7 +155,7 @@ h2 {
 select.jelly-input {
   appearance: none;
   padding-right: 2.5em;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a3a3a3' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("/static/img/chevron.svg");
   background-repeat: no-repeat;
   background-position: right .9em center;
 }

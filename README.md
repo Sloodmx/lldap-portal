@@ -53,11 +53,13 @@ services:
 docker compose up -d --build
 ```
 
+A hardened variant is in [`docker-compose.example.yml`](docker-compose.example.yml): read-only root filesystem, every Linux capability dropped, `no-new-privileges`, a non-root user, memory/CPU/PID limits and a port published on `127.0.0.1` only. It runs the container directly as UID 1000, so the data folder must belong to that user first (`sudo chown -R 1000:1000 ./data`).
+
 ### 3. First visit
 
 Open `http://<host>:<port>/admin`:
 
-1. Create the administrator account (username and password, 12 characters minimum). There is no admin password to put in the compose file.
+1. Create the administrator account (username and password, 10 characters minimum). There is no admin password to put in the compose file.
 2. Open the **Configuration** tab and fill in SMTP and LDAP/LLDAP settings, then save.
 3. Send a test email to check the SMTP setup.
 4. Create an invite and share the generated link.
@@ -78,6 +80,7 @@ Other files in the same folder:
 | --- | --- |
 | `settings.json` | All configuration and the admin password hash |
 | `invites.json` | Active invites (hashes of the codes, uses, expiry) |
+| `accounts.json` | Accounts created through an invite (username, email, invite, state) |
 | `audit.log` | Audit log (logins, invites, errors), no secrets |
 | `.secret_key` | Session signing key (0600, regenerated if missing) |
 
@@ -102,8 +105,8 @@ Everything is set in the web interface (`/admin` → **Configuration**):
 | LDAP directory | LDAP URL, base DN, GraphQL URL, technical account and password, timeout |
 | Password reset | Service account, allowed groups, cooldown between requests, login page link |
 | Invitation roles | Roles offered when creating an invite (display name and LLDAP group) |
-| Administrator access | Username, new password |
-| Test | Send a test email |
+| Administrator access | Username, new password (current password required), sign out all other sessions |
+| Diagnostics | Test email, audit log format (text or JSON), data files |
 
 Secrets (SMTP password, LLDAP technical account password) are never shown again in the browser or written to the audit log. Leaving a secret field empty keeps the existing value.
 
@@ -222,6 +225,28 @@ docker compose config -q                    # validate the compose file
 curl -i http://localhost:5000/healthz      # health check
 ```
 
+## Administration
+
+- **Invitations**: create a link (shown once, with a copy button), see uses, expiry and the accounts each link created, revoke or clear old links.
+- **Accounts**: every account created through an invite, with its invite and roles. *Remove access* takes it out of the role groups; *Delete* removes it from LLDAP (you type the username to confirm). Accounts in `lldap_admin`, `lldap_password_manager` or `lldap_strict_readonly`, and the portal's own service accounts, are always refused.
+- **Audit log**: search and filter by event, result, level or IP (click an IP to see only its events). Reads `audit.log` and its rotations.
+- **Password changed email**: after a reset, the user gets an email with the date and IP, and a link to react if it was not them (can be turned off under *Password reset*).
+
+## CrowdSec
+
+The [`crowdsec/`](crowdsec/) folder has a parser and four scenarios (admin brute force, admin probing from outside the allowlist, invite/code guessing, general abuse) built on the audit log. See [`crowdsec/README.md`](crowdsec/README.md).
+
+## Development
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q
+bandit -q -ll -r app.py entrypoint.py
+pip-audit -r requirements.txt
+```
+
+CI runs the same checks on every push and pull request, then builds the image and scans it with Trivy before pushing it to GHCR. Dependabot keeps Python packages, the base image and the actions up to date.
+
 ## Security
 
 - Rate limiting on every sensitive route (Flask-Limiter)
@@ -233,6 +258,8 @@ curl -i http://localhost:5000/healthz      # health check
 - Identical response whether or not an account exists during password reset
 - No reset link by email for `lldap_admin` / `lldap_password_manager` members or for the portal's own service accounts; a new link invalidates the previous one
 - Changing the admin username or password requires the current password
+- Admin sessions can be revoked server-side (*Sign out all other sessions*); a password change signs everyone out
+- Users are emailed when their password changes
 - Changing the SMTP or LLDAP address requires typing the related password again, so saved secrets are never sent to a new server
 - The container drops root privileges at startup
 

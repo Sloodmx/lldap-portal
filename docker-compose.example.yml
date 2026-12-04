@@ -1,0 +1,47 @@
+# Hardened example. Copy to docker-compose.yml and adjust the paths and networks.
+#
+# Before the first start, give the data folder to the container user:
+#   mkdir -p ./data && sudo chown -R 1000:1000 ./data && sudo chmod 700 ./data
+services:
+  lldap-portal:
+    image: ghcr.io/sloodmx/lldap-portal:latest
+    container_name: lldap-portal
+    restart: unless-stopped
+    # Run directly as the unprivileged user: no root step, so every capability can go.
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      DATA_DIR: /app/data
+      TZ: ${TZ:-America/Toronto}
+    volumes:
+      - ./data:/app/data
+    # Publish on localhost only and let the reverse proxy reach it,
+    # or remove `ports` and put the proxy on the same Docker network.
+    ports:
+      - "127.0.0.1:5000:5000"
+    networks:
+      - lldap
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=2)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  lldap:
+    external: true   # the network your LLDAP container is on
