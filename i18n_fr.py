@@ -216,4 +216,9 @@ FR_EXTRA = {
     "Hello {name}, you asked to reset your {app} password. Click the button below:": "Bonjour {name}, tu as demandé à réinitialiser ton mot de passe {app}. Clique sur le bouton ci-dessous :",
     "Email subject too long (max {n} characters).": "Objet du courriel trop long (maximum {n} caractères).",
     "Email text too long (max {n} characters).": "Texte du courriel trop long (maximum {n} caractères).",
+    "Current administrator password": "Mot de passe admin actuel",
+    "Required only to change the administrator username or password.": "Requis seulement pour changer le nom d'utilisateur ou le mot de passe admin.",
+    "Enter the current administrator password to change the administrator username or password.": "Entre le mot de passe admin actuel pour changer le nom d'utilisateur ou le mot de passe admin.",
+    "Changing {field} requires typing the related password(s) again: {secrets}.": "Changer {field} exige de saisir à nouveau le ou les mots de passe associés : {secrets}.",
+    "Invalid logo URL: it must start with https://": "URL du logo invalide : elle doit commencer par https://",
 }

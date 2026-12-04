@@ -18,6 +18,7 @@ import unicodedata
 import urllib.request
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 from logging.handlers import RotatingFileHandler
 from urllib.parse import urlencode, urlparse
 
@@ -715,24 +716,47 @@ def _is_trusted_hop(addr: str) -> bool:
     return any(ip in net for net in TRUSTED_PROXY_NETS)
 
 
+# Published Cloudflare edge ranges (https://www.cloudflare.com/ips/).
+# CF-Connecting-IP is only honoured when the request really came through one
+# of them; otherwise anyone reaching the reverse proxy directly could forge it.
+CLOUDFLARE_NETS = [ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+    "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+    "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+    "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32",
+    "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+)]
+
+
+def _is_cloudflare(ip) -> bool:
+    return any(ip in net for net in CLOUDFLARE_NETS)
+
+
 def get_client_ip() -> str:
     remote = request.remote_addr or "0.0.0.0"
     if not _is_trusted_hop(remote):
         return remote
-    try:
-        return str(ipaddress.ip_address((request.headers.get("CF-Connecting-IP") or "").strip()))
-    except ValueError:
-        pass
     hops = [h.strip() for h in (request.headers.get("X-Forwarded-For") or "").split(",")
             if h.strip()]
+    client = None
     for hop in reversed(hops):
         try:
             ip = ipaddress.ip_address(hop)
         except ValueError:
             break
         if not _is_trusted_hop(hop):
-            return str(ip)
-    return remote
+            client = ip
+            break
+    if client is None:
+        return remote
+    if _is_cloudflare(client):
+        try:
+            return str(ipaddress.ip_address(
+                (request.headers.get("CF-Connecting-IP") or "").strip()))
+        except ValueError:
+            pass
+    return str(client)
 
 
 limiter = Limiter(
@@ -766,7 +790,9 @@ def _origin_ok() -> bool:
     source = (request.headers.get("Origin")
               or request.headers.get("Referer") or "").strip()
     if not source:
-        return True
+        # Browsers always send Origin on POST; only tolerate its absence on
+        # public forms (non-browser clients), never on the admin area.
+        return not request.path.startswith("/admin")
     return _is_same_origin(source)
 
 
@@ -1204,6 +1230,9 @@ def group_id_for(reference: str):
     return found
 
 
+HTTP_RESPONSE_MAX = 1024 * 1024
+
+
 def _lldap_token() -> str:
     body = json.dumps({"username": LLDAP_ADMIN_USERNAME,
                        "password": LDAP_BIND_PASSWORD}).encode()
@@ -1212,7 +1241,7 @@ def _lldap_token() -> str:
         headers={"Content-Type": "application/json"}, method="POST",
     )
     with urllib.request.urlopen(req, timeout=LDAP_TIMEOUT) as r:
-        token = json.loads(r.read().decode()).get("token")
+        token = json.loads(r.read(HTTP_RESPONSE_MAX).decode()).get("token")
     if not token:
         raise RuntimeError("LLDAP login refused")
     return token
@@ -1228,7 +1257,7 @@ def _graphql(query: str, variables: dict) -> dict:
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=LDAP_TIMEOUT) as r:
-        data = json.loads(r.read().decode())
+        data = json.loads(r.read(HTTP_RESPONSE_MAX).decode())
     if data.get("errors"):
         raise RuntimeError("GraphQL: " + str(data["errors"][0].get("message", "erreur")))
     return data["data"]
@@ -1414,7 +1443,7 @@ def send_code_email(to_email: str, display_name: str, code: str, lang: str = Non
         msg["Subject"] = _mail_fill(custom_subject, app=APP_NAME, name=display_name, code=code)
     else:
         msg["Subject"] = t("[{app}] Verification code", lang=doc_lang, app=APP_NAME)
-    msg["From"] = f"{APP_NAME} <{SMTP_FROM}>"
+    msg["From"] = formataddr((APP_NAME, SMTP_FROM))
     msg["To"] = to_email
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))
@@ -1424,7 +1453,7 @@ def send_code_email(to_email: str, display_name: str, code: str, lang: str = Non
 def send_test_email(to_email: str):
     msg = MIMEMultipart("alternative")
     msg["Subject"] = t("[{app}] SMTP configuration test", app=APP_NAME)
-    msg["From"] = f"{APP_NAME} <{SMTP_FROM or SMTP_USER}>"
+    msg["From"] = formataddr((APP_NAME, SMTP_FROM or SMTP_USER))
     msg["To"] = to_email
     msg.attach(MIMEText(
         t("This is a test email sent from the configuration page of {app}.\n\nIf you receive this message, the SMTP settings are correct.", app=APP_NAME),
@@ -1631,11 +1660,24 @@ def find_user(query: str):
         conn.unbind()
 
 
+# Accounts that can administer the directory never get a reset link by email:
+# a compromised mailbox must not turn into a directory takeover.
+PRIVILEGED_RESET_GROUPS = frozenset({"lldap_admin", "lldap_password_manager"})
+
+
 def _reset_group_allowed(groups: list) -> bool:
+    names = {_cn(g).lower() for g in groups}
+    if names.intersection(PRIVILEGED_RESET_GROUPS):
+        return False
     if not RESET_ALLOWED_GROUPS:
         return True
-    names = {_cn(g).lower() for g in groups}
     return bool(names.intersection(RESET_ALLOWED_GROUPS))
+
+
+def _is_service_account(uid: str) -> bool:
+    uid = (uid or "").lower()
+    return bool(uid) and uid in {(RESET_BIND_USER or "").lower(),
+                                 (LLDAP_ADMIN_USERNAME or "").lower()}
 
 
 _resets: dict[str, dict] = {}
@@ -1646,7 +1688,9 @@ def create_reset_token(user_dn: str, uid: str) -> str:
     token = secrets.token_urlsafe(32)
     now = time.monotonic()
     with _resets_lock:
-        for k in [k for k, v in _resets.items() if v["expires"] <= now]:
+        # Expired links, and any older link for the same account, stop working.
+        for k in [k for k, v in _resets.items()
+                  if v["expires"] <= now or (v["uid"] == uid and not v["busy"])]:
             del _resets[k]
         _resets[_hash(token)] = {"dn": user_dn, "uid": uid,
                                  "expires": now + RESET_TTL_SECONDS, "busy": False}
@@ -1673,7 +1717,10 @@ def finish_reset(token: str, success: bool):
     key = _hash(token)
     with _resets_lock:
         if success:
-            _resets.pop(key, None)
+            entry = _resets.pop(key, None)
+            if entry is not None:
+                for k in [k for k, v in _resets.items() if v["uid"] == entry["uid"]]:
+                    del _resets[k]
         elif key in _resets:
             _resets[key]["busy"] = False
 
@@ -1731,7 +1778,7 @@ def send_reset_email(to_email: str, username: str, reset_url: str, lang: str = N
         msg["Subject"] = _mail_fill(custom_subject, app=APP_NAME, name=username)
     else:
         msg["Subject"] = t("[{app}] Reset your password", lang=doc_lang, app=APP_NAME)
-    msg["From"] = f"{APP_NAME} <{SMTP_FROM or SMTP_USER}>"
+    msg["From"] = formataddr((APP_NAME, SMTP_FROM or SMTP_USER))
     msg["To"] = to_email
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))
@@ -1745,7 +1792,7 @@ def _process_reset(query_input: str, ip: str):
             audit("reset_request", "user_not_found", ip, identifier=_ref(query_input))
             return
         uid, email = user["uid"], user["mail"]
-        if not _reset_group_allowed(user["groups"]):
+        if _is_service_account(uid) or not _reset_group_allowed(user["groups"]):
             audit("reset_request", "not_in_group", ip, identifier=_ref(query_input),
                   username=uid,
                   groups=", ".join(_cn(g) for g in user["groups"]) or "aucun")
@@ -2101,6 +2148,27 @@ def _roles_from_form(form) -> tuple:
     return roles, None
 
 
+ENDPOINT_SECRETS = {
+    "smtp_host": ("smtp_pass",),
+    "lldap_http_url": ("lldap_admin_password",),
+    "lldap_url": ("lldap_admin_password", "reset_bind_password"),
+}
+
+
+def _endpoint_id(field: str, value) -> tuple:
+    value = (value or "").strip().lower()
+    if field == "smtp_host":
+        return (value,)
+    try:
+        parsed = urlparse(value)
+        return (parsed.hostname or "", parsed.port)
+    except ValueError:
+        return (value,)
+
+
+SETTINGS_INFO_MESSAGES = ("Settings saved.",)
+
+
 def _admin_dashboard(error=None, new_link=None, status=200):
     return make_response(render_template(
         "admin.html", app_name=APP_NAME, state="dashboard",
@@ -2259,7 +2327,9 @@ def admin_logout():
 def admin_settings():
     if not _is_admin():
         return redirect(url_for("admin_home"))
-    return _admin_settings_page(info=request.args.get("info"))
+    info = request.args.get("info")
+    return _admin_settings_page(
+        info=t(info) if info in SETTINGS_INFO_MESSAGES else None)
 
 
 @app.route("/admin/settings", methods=["POST"])
@@ -2332,10 +2402,29 @@ def admin_save_settings():
                               and int(raw_port) == SMTP_DEFAULT_PORTS.get(old_security)):
             cfg["smtp_port"] = SMTP_DEFAULT_PORTS.get(cfg["smtp_security"], 587)
 
+    new_secrets = set()
     for key in SECRET_KEYS:
         new_value = (form.get(key) or "").strip()
         if new_value:
             cfg[key] = new_value
+            new_secrets.add(key)
+
+    # A stored secret is never sent to a new destination unless it is typed
+    # again: otherwise a hijacked admin session could point the SMTP or LLDAP
+    # address at its own server and collect the saved passwords.
+    old_cfg = get_settings()
+    for endpoint, secrets_needed in ENDPOINT_SECRETS.items():
+        if _endpoint_id(endpoint, cfg.get(endpoint)) == _endpoint_id(
+                endpoint, old_cfg.get(endpoint)):
+            continue
+        missing = [k for k in secrets_needed
+                   if old_cfg.get(k) and k not in new_secrets]
+        if missing:
+            return _admin_settings_page(
+                cfg, error=t("Changing {field} requires typing the related password(s) "
+                             "again: {secrets}.", field=endpoint,
+                             secrets=", ".join(missing)),
+                status=400)
 
     for key in ("reset_bind_user", "lldap_admin_username"):
         if cfg.get(key) and not SERVICE_ACCOUNT_RE.fullmatch(cfg[key]):
@@ -2350,13 +2439,26 @@ def admin_save_settings():
         return _admin_settings_page(cfg, error=t("Invalid Turnstile secret key."), status=400)
 
     admin_user = (form.get("admin_username") or "").strip().lower()
+    new_pass = form.get("admin_new_password", "")
+    if (admin_user and admin_user != ADMIN_USERNAME) or new_pass:
+        current = form.get("admin_current_password", "")
+        try:
+            current_ok = (len(current) <= MAX_PASSWORD_LEN
+                          and check_password_hash(ADMIN_PASSWORD_HASH, current))
+        except ValueError:
+            current_ok = False
+        if not current_ok:
+            audit("settings", "failed", ip, admin=session.get("admin_user"),
+                  reason="current_password")
+            return _admin_settings_page(
+                cfg, error=t("Enter the current administrator password to change "
+                             "the administrator username or password."), status=400)
     if admin_user:
         if not USERNAME_RE.fullmatch(admin_user):
             return _admin_settings_page(
                 cfg, error=t("Invalid admin username: 3 to 32 characters."), status=400)
         cfg["admin_username"] = admin_user
 
-    new_pass = form.get("admin_new_password", "")
     if new_pass:
         if new_pass != form.get("admin_confirm_password", ""):
             return _admin_settings_page(
@@ -2389,6 +2491,11 @@ def admin_save_settings():
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return _admin_settings_page(
                 cfg, error="URL GraphQL invalide : ex. http://lldap:17170", status=400)
+    if cfg["logo_url"]:
+        parsed = urlparse(cfg["logo_url"])
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return _admin_settings_page(
+                cfg, error=t("Invalid logo URL: it must start with https://"), status=400)
     if cfg["login_url"]:
         parsed = urlparse(cfg["login_url"])
         if parsed.scheme not in ("http", "https") or not parsed.netloc:

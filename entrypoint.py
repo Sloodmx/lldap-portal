@@ -48,8 +48,9 @@ def main() -> None:
         try:
             drop_privileges()
         except OSError as e:
-            print(f"[entrypoint] cannot drop privileges: {e}",
+            print(f"[entrypoint] cannot drop privileges: {e} - refusing to run as root",
                   file=sys.stderr)
+            sys.exit(1)
     else:
         print(f"[entrypoint] already without privileges (uid={os.geteuid()}): "
               f"permissions of {DATA_DIR} unchanged", file=sys.stderr)
