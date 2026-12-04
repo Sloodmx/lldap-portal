@@ -146,9 +146,10 @@ On the **Invites** page, each role is a checkbox. The display name in the applic
 
 Leave **Public URL** empty. The app accepts requests from any host (`http://localhost:5000`, `http://192.168.x.x:5000`, a domain name, or a reverse proxy), and invite links use the address the browser actually used.
 
-- Only POST requests whose `Origin` points to a different host are rejected (CSRF protection). A missing `Origin` header is accepted.
+- POST requests whose `Origin` points to a different host are rejected (CSRF protection). A missing `Origin`/`Referer` is accepted on public forms but rejected in the admin area.
 - Session and sign-up cookies are marked `Secure` only when the public URL starts with `https://`, so they keep working over plain HTTP on a local network.
-- Behind a reverse proxy, `X-Forwarded-Proto` and `X-Forwarded-Host` are only trusted for the addresses listed in **Trusted proxies**.
+- Behind a reverse proxy, `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` are only trusted for the addresses listed in **Trusted proxies**.
+- `CF-Connecting-IP` is only honoured when the request reached your proxy from a published Cloudflare IP range, so it cannot be forged by someone hitting the origin directly.
 
 ## Password reset
 
@@ -230,6 +231,9 @@ curl -i http://localhost:5000/healthz      # health check
 - Security headers (CSP, HSTS over HTTPS, `X-Frame-Options`, and others)
 - Files created with `0600` permissions, secrets never redisplayed
 - Identical response whether or not an account exists during password reset
+- No reset link by email for `lldap_admin` / `lldap_password_manager` members or for the portal's own service accounts; a new link invalidates the previous one
+- Changing the admin username or password requires the current password
+- Changing the SMTP or LLDAP address requires typing the related password again, so saved secrets are never sent to a new server
 - The container drops root privileges at startup
 
 Password policy: at least 10 characters, with an uppercase letter, a digit and a special character.

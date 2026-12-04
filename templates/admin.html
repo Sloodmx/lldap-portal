@@ -429,6 +429,12 @@
                      value="{{ values.admin_username }}">
             </div>
             <div class="field">
+              <label class="jelly-label" for="admin_current_password">{{ _("Current administrator password") }}</label>
+              <input class="jelly-input" type="password" id="admin_current_password"
+                     name="admin_current_password" maxlength="256" autocomplete="current-password">
+              <span class="label-hint">{{ _("Required only to change the administrator username or password.") }}</span>
+            </div>
+            <div class="field">
               <label class="jelly-label" for="admin_new_password">{{ _("New administrator password") }}</label>
               <input class="jelly-input" type="password" id="admin_new_password" name="admin_new_password"
                      minlength="10" maxlength="256" autocomplete="new-password"
@@ -469,7 +475,7 @@
                 {% endfor %}
               </ul>
               <p class="settings-note">
-                {{ _("Configuration saved in <code>{path}</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP, LLDAP technical account and service account passwords are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path)|safe }}
+                {{ _("Configuration saved in <code>{path}</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP, LLDAP technical account and service account passwords are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}
               </p>
             </div>
 

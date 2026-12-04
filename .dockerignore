@@ -1,0 +1,15 @@
+# Keep local data (settings.json, .secret_key, invites.json, audit.log)
+# and repository metadata out of the image.
+.git
+.github
+.dockerignore
+data/
+*.log
+*.tmp
+.env
+.env.*
+__pycache__/
+*.pyc
+.venv/
+venv/
+Build and push image
