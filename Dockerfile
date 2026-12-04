@@ -10,6 +10,11 @@ ARG APP_GID=1000
 
 WORKDIR /app
 
+# Pull Debian security fixes that are newer than the base image.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --gid ${APP_GID} appuser \
  && useradd --uid ${APP_UID} --gid appuser --no-create-home --shell /usr/sbin/nologin appuser
 
