@@ -1113,6 +1113,18 @@ def set_account_state(username: str, state: str):
         _write_accounts(items)
 
 
+def remove_accounts(usernames) -> int:
+    drop = set(usernames)
+    if not drop:
+        return 0
+    with _accounts_lock:
+        items = _read_accounts()
+        kept = [a for a in items if a.get("username") not in drop]
+        if len(kept) != len(items):
+            _write_accounts(kept)
+        return len(items) - len(kept)
+
+
 def list_accounts() -> list:
     with _accounts_lock:
         items = _read_accounts()
@@ -1346,6 +1358,43 @@ ADD_TO_GROUP = ("mutation($u: String!, $g: Int!) "
 DELETE_USER = "mutation($u: String!) { deleteUser(userId: $u) { __typename } }"
 GROUPS_QUERY = "query { groups { id displayName } }"
 USER_GROUPS_QUERY = "query($u: String!) { user(userId: $u) { id groups { id displayName } } }"
+USERS_QUERY = "query { users { id } }"
+ACCOUNTS_SYNC_INTERVAL = 60
+_accounts_synced_at = 0.0
+_accounts_sync_lock = threading.Lock()
+
+
+def sync_accounts(force: bool = False):
+    """Forget accounts that no longer exist in LLDAP.
+
+    Returns the number removed, or None when LLDAP could not be asked (in
+    which case nothing is removed). Runs at most once a minute unless forced.
+    """
+    global _accounts_synced_at
+    with _accounts_sync_lock:
+        now = time.monotonic()
+        if not force and now - _accounts_synced_at < ACCOUNTS_SYNC_INTERVAL:
+            return 0
+        with _accounts_lock:
+            known = {a.get("username") for a in _read_accounts()}
+        if not known:
+            _accounts_synced_at = now
+            return 0
+        try:
+            data = _graphql(USERS_QUERY, {}) or {}
+            users = data.get("users")
+            if not isinstance(users, list):
+                raise ValueError("unexpected answer")
+            existing = {str(u.get("id", "")).lower() for u in users if isinstance(u, dict)}
+        except Exception as e:
+            logging.getLogger("app").warning("accounts sync skipped: %s", type(e).__name__)
+            return None
+        _accounts_synced_at = now
+        gone = sorted(u for u in known if u and u.lower() not in existing)
+        removed = remove_accounts(gone)
+        if removed:
+            audit("account_sync", "removed", "-", count=removed, usernames=",".join(gone)[:250])
+        return removed
 REMOVE_FROM_GROUP = ("mutation($u: String!, $g: Int!) "
                      "{ removeUserFromGroup(userId: $u, groupId: $g) { __typename } }")
 
@@ -2538,6 +2587,7 @@ DASHBOARD_DONE_MESSAGES = {
 
 
 def _admin_dashboard(error=None, new_link=None, status=200, info=None):
+    sync_accounts()
     invites = list_invites()
     by_invite = accounts_by_invite()
     for inv in invites:
@@ -2563,10 +2613,11 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
 
 
 def _admin_accounts_page(error=None, info=None, status=200):
+    synced = sync_accounts(force=True)
     accounts = list_accounts()
     return make_response(render_template(
         "admin.html", app_name=APP_NAME, state="accounts",
-        accounts=accounts, error=error, info=info,
+        accounts=accounts, error=error, info=info, sync_failed=synced is None,
         stats={"accounts": sum(1 for a in accounts if a["state"] == "active"),
                "accounts_total": len(accounts)},
     ), status)
@@ -3107,7 +3158,7 @@ def admin_account_delete(username):
               admin=session.get("admin_user"))
         return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
-    set_account_state(username, "deleted")
+    remove_accounts([username])
     audit("account_delete", "deleted", ip, username=username, admin=session.get("admin_user"))
     return redirect(url_for("admin_accounts", done="deleted"))
 

@@ -223,7 +223,10 @@
       </dl>
     </header>
     {{ alerts() }}
-    <p class="lede">{{ _("Accounts created through an invitation. Removing access takes the account out of the role groups but keeps it in LLDAP; deleting removes it from LLDAP for good. Administrator and service accounts are always refused.") }}</p>
+    {% if sync_failed %}
+    <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached, so accounts deleted directly in LLDAP may still be listed.") }}</div>
+    {% endif %}
+    <p class="lede">{{ _("Accounts created through an invitation that still exist in LLDAP. Removing access takes the account out of the role groups but keeps it; deleting removes it from LLDAP for good. Accounts deleted directly in LLDAP disappear from this list automatically. Administrator and service accounts are always refused.") }}</p>
 
     <section class="panel panel--flush">
       {% if accounts %}

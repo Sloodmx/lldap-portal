@@ -106,7 +106,7 @@ def test_remove_access_and_delete(app_module, admin, monkeypatch):
     r = admin.post("/admin/accounts/marco/delete", data={"confirm_username": "marco"},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
-    assert app_module.get_account("marco")["state"] == "deleted"
+    assert app_module.get_account("marco") is None   # gone from the list once deleted
 
 
 def test_privileged_account_is_refused(app_module, admin, monkeypatch):
@@ -139,3 +139,22 @@ def test_audit_viewer_filters(app_module, admin):
 def test_admin_pages_render(admin):
     for url in ("/admin", "/admin/accounts", "/admin/audit", "/admin/settings?tab=diag"):
         assert admin.get(url, environ_base=LOCAL).status_code == 200
+
+
+# --- accounts list follows LLDAP -------------------------------------------
+
+def test_accounts_missing_in_lldap_are_forgotten(app_module, admin, monkeypatch):
+    _make_account(app_module, "kept")
+    _make_account(app_module, "gone")
+    monkeypatch.setattr(app_module, "_graphql",
+                        lambda q, v: {"users": [{"id": "kept"}, {"id": "admin"}]})
+    page = admin.get("/admin/accounts", environ_base=LOCAL).data.decode()
+    assert "kept@example.org" in page and "gone@example.org" not in page
+    assert app_module.get_account("gone") is None
+
+
+def test_accounts_kept_when_lldap_unreachable(app_module, admin):
+    _make_account(app_module, "kept")
+    page = admin.get("/admin/accounts", environ_base=LOCAL).data.decode()
+    assert "kept@example.org" in page
+    assert "alert--warn" in page
