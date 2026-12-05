@@ -42,6 +42,11 @@ def app_module(monkeypatch):
         "roles": json.dumps([{"label": "Media", "group": "media"}]),
         "session_epoch": 0, "audit_log_format": "text", "notify_password_change": True,
     })
+    portal._accounts_synced_at = 0.0
+
+    def no_lldap(query, variables):
+        raise RuntimeError("LLDAP not available in tests")
+    monkeypatch.setattr(portal, "_graphql", no_lldap)
     sent = []
     monkeypatch.setattr(portal, "_smtp_send", lambda to, msg: sent.append((to, msg)))
     portal.test_sent_mail = sent

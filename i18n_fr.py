@@ -353,4 +353,6 @@ FR_EXTRA = {
     'Wrong address? Start over': 'Mauvaise adresse ? Recommencer',
     'You can now sign in with your new password.': 'Tu peux maintenant te connecter avec ton nouveau mot de passe.',
     'Your account has been created. Sign in with this username and the password you chose:': "Ton compte est créé. Connecte-toi avec ce nom d'utilisateur et le mot de passe que tu as choisi :",
+    'LLDAP could not be reached, so accounts deleted directly in LLDAP may still be listed.': 'LLDAP est injoignable : des comptes supprimés directement dans LLDAP peuvent encore apparaître.',
+    'Accounts created through an invitation that still exist in LLDAP. Removing access takes the account out of the role groups but keeps it; deleting removes it from LLDAP for good. Accounts deleted directly in LLDAP disappear from this list automatically. Administrator and service accounts are always refused.': "Comptes créés avec une invitation qui existent encore dans LLDAP. Retirer l'accès sort le compte des groupes des rôles mais le garde ; supprimer l'efface de LLDAP pour de bon. Les comptes supprimés directement dans LLDAP disparaissent automatiquement de cette liste. Les comptes administrateurs et de service sont toujours refusés.",
 }
