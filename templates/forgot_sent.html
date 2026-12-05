@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/css/fonts.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <link rel="stylesheet" href="/theme.css">
+  <script src="/static/js/forms.js" defer></script>
 </head>
 <body>
   <div class="blob-container">
@@ -32,20 +33,22 @@
         <h2>{{ _("Check your emails") }}</h2>
 
         <p class="body-text">
-          {{ _("If an account is linked to") }}<br>
-          <!--email_off--><span class="email-highlight">{{ email }}</span><!--/email_off--><br>
-          {{ _("you will receive a reset link shortly.") }}
+          {{ _("If an account matches") }}
+          <!--email_off--><span class="email-highlight">{{ email }}</span><!--/email_off-->{{ _(", a reset link is on its way.") }}
         </p>
 
-        <div class="info-box">
-          {{ _("The link is valid for <strong>24 hours</strong> and can only be used once.")|safe }}<br>
-          {{ _("Also check your <strong>spam</strong> folder.")|safe }}<br>
-          {{ _("You can request a new link once every {minutes} minutes.", minutes=cooldown_minutes) }}
-        </div>
+        <ul class="checklist">
+          <li>{{ _("The link is valid for <strong>24 hours</strong> and works only once.")|safe }}</li>
+          <li>{{ _("Nothing after a few minutes? Check your <strong>spam</strong> folder.")|safe }}</li>
+          <li>{{ _("Only the most recent link works if you ask more than once.") }}</li>
+        </ul>
 
-        <p class="back-link">
-          <a href="{{ url_for('forgot_password') }}">{{ _("← Make another request") }}</a>
-        </p>
+        <a class="jelly-btn jelly-btn--ghost" href="{{ url_for('forgot_password') }}"
+           data-countdown="{{ cooldown_seconds }}"
+           data-wait="{{ _('New request possible in {t}') }}"
+           data-ready="{{ _('Make another request') }}">{{ _("Make another request") }}</a>
+        <p class="field-hint centered">{{ _("You can request a new link once every {minutes} minutes.", minutes=cooldown_minutes) }}</p>
+        {% if login_url %}<p class="back-link"><a href="{{ login_url }}">{{ _("← Back to sign-in") }}</a></p>{% endif %}
       </div>
     </div>
 

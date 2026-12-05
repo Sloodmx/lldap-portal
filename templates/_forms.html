@@ -1,0 +1,62 @@
+{#- Shared pieces for the public forms. -#}
+
+{% macro field_error(name, error, error_field) -%}
+  {%- if error and error_field == name -%}
+  <p class="field-error" id="{{ name }}-error" role="alert">{{ error }}</p>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro invalid_attrs(name, error_field) -%}
+  {%- if error_field == name %} aria-invalid="true" aria-describedby="{{ name }}-error" autofocus{% endif -%}
+{%- endmacro %}
+
+{% macro eye_icon() -%}
+<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+<svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.6 17.6 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+{%- endmacro %}
+
+{#- Password + confirmation with live rules, match hint and show/hide. -#}
+{% macro password_fields(rules, error, error_field, password_label, focus=false) -%}
+<div class="field">
+  <label class="jelly-label" for="password">{{ password_label }}</label>
+  <div class="pw-wrap">
+    <input class="jelly-input" type="password" id="password" name="password"
+           minlength="10" maxlength="256" autocomplete="new-password" required
+           aria-describedby="password-rules{% if error_field == 'password' %} password-error{% endif %}"
+           {%- if error_field == 'password' %} aria-invalid="true" autofocus{% elif focus and not error_field %} autofocus{% endif %}>
+    <button type="button" class="pw-toggle" data-toggle-password="password confirm" aria-pressed="false" hidden
+            aria-label="{{ _('Show password') }}" title="{{ _('Show password') }}"
+            data-show="{{ _('Show password') }}" data-hide="{{ _('Hide password') }}">{{ eye_icon() }}</button>
+  </div>
+  {{ field_error("password", error, error_field) }}
+  <ul class="rules" id="password-rules" data-rules-for="password" data-min="10"
+      data-missing="{{ _('Missing:') }}" aria-label="{{ _('Password rules') }}">
+    {% for key, label in rules %}<li data-rule="{{ key }}">{{ label }}</li>{% endfor %}
+  </ul>
+</div>
+<div class="field">
+  <label class="jelly-label" for="confirm">{{ _("Confirm password") }}</label>
+  <input class="jelly-input" type="password" id="confirm" name="confirm"
+         minlength="10" maxlength="256" autocomplete="new-password" required
+         data-match-for="password" data-mismatch="{{ _('The two passwords do not match.') }}"
+         {{- invalid_attrs("confirm", error_field) }}>
+  <p class="match-hint" id="confirm-match" hidden aria-live="polite"
+     data-ok="{{ _('Passwords match') }}" data-bad="{{ _('Passwords do not match yet') }}"></p>
+  {{ field_error("confirm", error, error_field) }}
+</div>
+{%- endmacro %}
+
+{#- Signup progress: account details, email code, done. -#}
+{% macro steps(current) -%}
+<ol class="steps" aria-label="{{ _('Steps') }}">
+  {% for key, label in [("form", _("Account")), ("verify", _("Email code")), ("done", _("Done"))] %}
+  {% set index = loop.index %}
+  {% set current_index = {"form": 1, "verify": 2, "done": 3}[current] %}
+  <li class="{{ 'is-done' if index < current_index else ('is-current' if index == current_index else '') }}"
+      {%- if index == current_index %} aria-current="step"{% endif %}>
+    <span class="step-dot" aria-hidden="true">{% if index < current_index %}✓{% else %}{{ index }}{% endif %}</span>
+    <span class="step-label">{{ label }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

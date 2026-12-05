@@ -414,6 +414,18 @@
                      placeholder="https://auth.example.com/logo.png" value="{{ values.logo_url }}">
               <span class="hint">{{ _("Optional. Image shown at the top of the pages. Leave empty for no logo.") }}</span>
             </div>
+            <div class="field">
+              <label for="service_url">{{ _("Link after signup") }}</label>
+              <input class="input" type="url" id="service_url" name="service_url" maxlength="200"
+                     placeholder="https://jellyflix.org" value="{{ values.service_url }}">
+              <span class="hint">{{ _("Button shown once the account is created. Empty: the sign-in page link is used, if set.") }}</span>
+            </div>
+            <div class="field">
+              <label for="service_label">{{ _("Button name") }}</label>
+              <input class="input" type="text" id="service_label" name="service_label" maxlength="40"
+                     placeholder="Jellyfin" value="{{ values.service_label }}">
+              <span class="hint">{{ _("Shown as “Open {name}”.") }}</span>
+            </div>
           </div>
         </section>
         <section class="group">
