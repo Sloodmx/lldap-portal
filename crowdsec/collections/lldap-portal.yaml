@@ -1,13 +1,13 @@
-name: sloodmx/lldap-portal
+name: lldap-portal/collection
 description: "Parser and scenarios for lldap-portal (LLDAP invitations and password reset)"
-author: sloodmx
+author: lldap-portal
 parsers:
-  - sloodmx/lldap-portal-logs
+  - lldap-portal/logs
 scenarios:
-  - sloodmx/lldap-portal-admin-bf
-  - sloodmx/lldap-portal-admin-probe
-  - sloodmx/lldap-portal-invite-bf
-  - sloodmx/lldap-portal-abuse
+  - lldap-portal/admin-bf
+  - lldap-portal/admin-probe
+  - lldap-portal/invite-bf
+  - lldap-portal/abuse
 tags:
   - lldap
   - ldap

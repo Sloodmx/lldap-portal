@@ -6,7 +6,7 @@ A small self-hosted web app that adds the missing self-service pieces to [LLDAP]
 - **Password reset**: users request a link by email (valid 24 hours, single use) and choose a new password. They get an email when it changes.
 - **Administration console**: invitations, accounts created through them, an audit log viewer and every setting, all from `/admin`. No configuration file to edit by hand.
 
-It is built for small private communities (a media server shared with family and friends, for example) and is designed to sit on the internet behind a reverse proxy and Cloudflare.
+It is built for small private communities (self-hosted services shared with family and friends, for example) and is designed to sit on the internet behind a reverse proxy and Cloudflare.
 
 ## Contents
 
@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
     environment:
       DATA_DIR: /app/data
-      TZ: America/Toronto
+      TZ: Etc/UTC
     ports:
       - "5000:5000"
     volumes:
@@ -97,7 +97,7 @@ docker compose pull lldap-portal && docker compose up -d lldap-portal
 
 1. **Account**: username, email, password and confirmation. The password rules (10 characters, an uppercase letter, a digit, a special character) are listed under the field and tick green as you type, and a hint shows whether the confirmation matches. Errors appear under the field they concern. A button shows or hides the passwords.
 2. **Email code**: a 6-digit code is sent to the address (shown masked, e.g. `ma•••@example.org`). The code is valid 10 minutes, can be resent after a countdown, and *Wrong address? Start over* returns to the form.
-3. **Done**: the username is shown again with an **Open Jellyfin** button (link and label configurable).
+3. **Done**: the username is shown again with a button to your service, e.g. **Open Media library** (link and label configurable).
 
 Pages are available in **English and French** (set for everyone under Configuration → General), and every step keeps working without JavaScript; the scripts only add the live checks and countdowns.
 
@@ -163,7 +163,7 @@ LDAP cannot create users, so account management goes through LLDAP's web API (po
 
 ### Roles
 
-Each role has a **display name** (what people see, e.g. `Media`) and an **LLDAP group** (exact group name such as `jellyfin`, or its numeric ID).
+Each role has a **display name** (what people see, e.g. `Media`) and an **LLDAP group** (exact group name such as `media`, or its numeric ID).
 
 - **Add**: fill the empty row at the bottom and save.
 - **Rename**: change the display name; existing invites keep working.
@@ -188,7 +188,7 @@ All optional. They only pre-fill the configuration until it is first saved in th
 | `SETTINGS_PATH`, `INVITES_PATH`, `ACCOUNTS_PATH`, `AUDIT_LOG_PATH` | Override individual file locations |
 | `SECRET_KEY` | Session signing key (otherwise generated in `.secret_key`) |
 | `APP_NAME`, `APP_URL`, `APP_LOGO_URL`, `DEFAULT_LANG`, `APP_ACCENT_COLOR`, `APP_BUTTON_BORDER_COLOR` | General settings |
-| `SERVICE_URL`, `SERVICE_LABEL` | Button on the signup confirmation page |
+| `SERVICE_URL`, `SERVICE_LABEL` | Button on the signup confirmation page (“Open <label>”, or “Continue” without a label) |
 | `TRUSTED_PROXIES` | Comma-separated CIDRs allowed to set `X-Forwarded-*` |
 | `ADMIN_ALLOWED_NETS` | Comma-separated CIDRs allowed to open `/admin` (default: localhost and private networks) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TIMEOUT` | Email |
@@ -197,7 +197,6 @@ All optional. They only pre-fill the configuration until it is first saved in th
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Anti-bot |
 | `AUDIT_LOG_FORMAT` | `text` (default) or `json` |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` | Pre-set admin account (hash only) |
-| `LLDAP_GROUP_ID_JELLYFIN`, `LLDAP_GROUP_ID_SILO` | Legacy: migrated to roles on first start |
 
 ## Password reset
 
@@ -262,7 +261,7 @@ All files are created with `0600` permissions. **Back up this folder.**
 Every security-relevant action is written to `audit.log` and to the container output:
 
 ```
-2026-12-04T16:54:45-0500 [AUDIT] [INFO] signup result=invalid_form ip=70.53.212.71 invite=13225fb54185 reason=password_policy
+2026-12-04T16:54:45-0500 [AUDIT] [INFO] signup result=invalid_form ip=203.0.113.42 invite=13225fb54185 reason=password_policy
 2026-12-04T16:13:23-0500 [AUDIT] [WARNING] admin_login result=failed ip=203.0.113.50 username=root
 ```
 
@@ -301,7 +300,7 @@ curl -i http://localhost:5000/healthz
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest -q                         # 35 tests
+python -m pytest -q
 bandit -q -ll -r app.py entrypoint.py i18n.py i18n_fr.py
 pip-audit -r requirements.txt --strict
 ```

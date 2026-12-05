@@ -111,7 +111,7 @@
           <p class="body-text">{{ _("Your account has been created. Sign in with this username and the password you chose:") }}</p>
           <p class="username-chip">{{ username }}</p>
           {% if service_url %}
-          <a class="jelly-btn" href="{{ service_url }}">{{ _("Open {name}", name=service_label) }}</a>
+          <a class="jelly-btn" href="{{ service_url }}">{% if service_label %}{{ _("Open {name}", name=service_label) }}{% else %}{{ _("Continue") }}{% endif %}</a>
           {% elif login_url %}
           <a class="jelly-btn" href="{{ login_url }}">{{ _("Sign in") }}</a>
           {% endif %}

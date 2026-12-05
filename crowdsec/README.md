@@ -5,10 +5,10 @@ so an address that hammers the portal is blocked by your bouncers across the who
 
 | Scenario | Triggers on | Bucket |
 | --- | --- | --- |
-| `sloodmx/lldap-portal-admin-bf` | failed admin logins | 4 per minute |
-| `sloodmx/lldap-portal-admin-probe` | `/admin` opened from outside the admin allowlist | 3 per 5 minutes |
-| `sloodmx/lldap-portal-invite-bf` | invalid invite links, wrong email codes, invalid reset links | 8 per minute |
-| `sloodmx/lldap-portal-abuse` | rate-limit hits, Turnstile failures, cross-origin posts | 10 per 30 s |
+| `lldap-portal/admin-bf` | failed admin logins | 4 per minute |
+| `lldap-portal/admin-probe` | `/admin` opened from outside the admin allowlist | 3 per 5 minutes |
+| `lldap-portal/invite-bf` | invalid invite links, wrong email codes, invalid reset links | 8 per minute |
+| `lldap-portal/abuse` | rate-limit hits, Turnstile failures, cross-origin posts | 10 per 30 s |
 
 The `ip` in the audit log is the real client address (Cloudflare and trusted proxies are
 resolved by the portal), so decisions target the visitor, not your reverse proxy.
@@ -39,7 +39,7 @@ sudo cscli scenarios list | grep lldap
 sudo cscli explain --file ./audit.log --type lldap-portal
 
 # After a few failed admin logins
-sudo cscli alerts list -s sloodmx/lldap-portal-admin-bf
+sudo cscli alerts list -s lldap-portal/admin-bf
 ```
 
 Both audit formats (Configuration → Diagnostics → Audit log format) are supported.

@@ -58,12 +58,12 @@ def test_verify_page_masks_email_and_restart_works(app_module, client, signup_en
 
 
 def test_done_page_links_to_service(app_module, client, signup_env, monkeypatch):
-    app_module.update_settings({"service_url": "https://jellyflix.org", "service_label": "Jellyfin"})
+    app_module.update_settings({"service_url": "https://media.example.com", "service_label": "Media"})
     monkeypatch.setattr(app_module, "_new_code", lambda: "123456")
     monkeypatch.setattr(app_module, "create_account_from_signup", lambda s, ip="-": "ok")
     client.post(f"/invite/{signup_env}", data=_form(), headers=ORIGIN)
     page = client.post("/verify", data={"code": "123456"}, headers=ORIGIN).data.decode()
-    assert 'href="https://jellyflix.org"' in page and "newuser" in page
+    assert 'href="https://media.example.com"' in page and "newuser" in page
 
 
 def test_service_url_must_be_http(admin):
@@ -89,9 +89,9 @@ def test_expired_link_offers_new_request(client):
 
 def test_reset_done_mentions_confirmation(app_module, client, monkeypatch):
     monkeypatch.setattr(app_module, "set_ldap_password", lambda *a, **k: None)
-    app_module.update_settings({"login_url": "https://jellyflix.org"})
+    app_module.update_settings({"login_url": "https://media.example.com"})
     token = app_module.create_reset_token("uid=bob,ou=people", "bob", "bob@example.org")
     page = client.post(f"/reset/{token}", data={"password": "Valid-pass-1", "confirm": "Valid-pass-1"},
                        headers=ORIGIN).data.decode()
-    assert 'href="https://jellyflix.org"' in page
+    assert 'href="https://media.example.com"' in page
     assert "confirmation email" in page

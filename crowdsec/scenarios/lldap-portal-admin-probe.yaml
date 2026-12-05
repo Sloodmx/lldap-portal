@@ -1,5 +1,5 @@
 type: leaky
-name: sloodmx/lldap-portal-admin-probe
+name: lldap-portal/admin-probe
 description: "Repeated access to /admin from an address outside the admin allowlist"
 filter: "evt.Meta.log_type == 'lldap_portal' && evt.Meta.event == 'admin_access' && evt.Meta.result == 'ip_denied'"
 groupby: evt.Meta.source_ip

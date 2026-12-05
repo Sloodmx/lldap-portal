@@ -197,8 +197,6 @@ ENV_DEFAULTS = {
     "lldap_admin_password": _env("LLDAP_ADMIN_PASSWORD"),
     "lldap_http_url": _env("LLDAP_HTTP_URL"),
     "ldap_timeout": _env_int("LDAP_TIMEOUT", 5),
-    "group_jellyfin": _env_int("LLDAP_GROUP_ID_JELLYFIN", 0),
-    "group_silo": _env_int("LLDAP_GROUP_ID_SILO", 0),
     "roles": "",
     "reset_bind_user": _env("RESET_BIND_USER"),
     "reset_bind_password": _env("RESET_BIND_PASSWORD"),
@@ -206,7 +204,7 @@ ENV_DEFAULTS = {
     "reset_cooldown": _env_int("RESET_COOLDOWN_SECONDS", 600),
     "login_url": _env("LOGIN_URL"),
     "service_url": _env("SERVICE_URL"),
-    "service_label": _env("SERVICE_LABEL", "Jellyfin"),
+    "service_label": _env("SERVICE_LABEL"),
     "turnstile_site_key": _env("TURNSTILE_SITE_KEY"),
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
     "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
@@ -265,7 +263,7 @@ RESET_ALLOWED_GROUPS: list = []
 RESET_COOLDOWN = 600
 LOGIN_URL = ""
 SERVICE_URL = ""
-SERVICE_LABEL = "Jellyfin"
+SERVICE_LABEL = ""
 TURNSTILE_SITE_KEY = ""
 TURNSTILE_SECRET_KEY = ""
 AUDIT_LOG_FORMATS = ("text", "json")
@@ -370,27 +368,17 @@ def roles_value(roles: list) -> str:
     return json.dumps(roles, ensure_ascii=False)
 
 
-def legacy_roles(cfg: dict) -> list:
-    out = []
-    if cfg.get("group_jellyfin"):
-        out.append({"key": "jellyfin", "label": "Jellyfin",
-                    "group": str(cfg["group_jellyfin"])})
-    if cfg.get("group_silo"):
-        out.append({"key": "silo", "label": "Silo", "group": str(cfg["group_silo"])})
-    return out
-
-
 def resolve_roles(cfg: dict) -> list:
     raw = cfg.get("roles")
     if isinstance(raw, str):
         if not raw.strip():
-            return legacy_roles(cfg)
+            return []
         try:
             json.loads(raw)
         except ValueError:
-            return legacy_roles(cfg)
+            return []
     elif not isinstance(raw, list) or not raw:
-        return legacy_roles(cfg)
+        return []
     return parse_roles(raw)
 
 
@@ -537,7 +525,7 @@ def _apply_settings(cfg: dict):
     RESET_COOLDOWN = cfg["reset_cooldown"]
     LOGIN_URL = (cfg["login_url"] or "").strip()
     SERVICE_URL = (cfg["service_url"] or "").strip()
-    SERVICE_LABEL = (cfg["service_label"] or "").strip() or "Jellyfin"
+    SERVICE_LABEL = (cfg["service_label"] or "").strip()
     TURNSTILE_SITE_KEY = (cfg["turnstile_site_key"] or "").strip()
     TURNSTILE_SECRET_KEY = (cfg["turnstile_secret_key"] or "").strip()
     AUDIT_LOG_FORMAT = (cfg["audit_log_format"]

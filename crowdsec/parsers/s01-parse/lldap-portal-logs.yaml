@@ -4,7 +4,7 @@
 # The acquisition must set `labels: type: lldap-portal` (see acquis.yaml).
 onsuccess: next_stage
 filter: "evt.Parsed.program == 'lldap-portal'"
-name: sloodmx/lldap-portal-logs
+name: lldap-portal/logs
 description: "Parse lldap-portal audit events"
 nodes:
   - grok:
