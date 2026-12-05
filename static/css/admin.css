@@ -338,6 +338,12 @@ select.input {
 /* ---------- Tables ---------- */
 
 .table-wrap { position: relative; overflow-x: auto; }
+/* An open "Manage" menu must not be clipped by the scroll container
+   (on small screens it becomes a bottom sheet instead, see below). */
+@media (min-width: 821px) {
+  .panel--flush:has(details.menu[open]),
+  .table-wrap:has(details.menu[open]) { overflow: visible; }
+}
 .table { width: 100%; border-collapse: collapse; font-size: .97rem; }
 .table th {
   padding: .65rem 1rem;
@@ -660,6 +666,16 @@ select.input {
   .sidebar-foot { margin: 0 0 0 auto; }
   .sidebar-foot .btn { min-height: 34px; padding: .25rem .8rem; font-size: .92rem; }
   .content { padding-top: 1.5rem; }
+}
+
+@media (max-width: 820px) {
+  .menu-body {
+    position: fixed;
+    left: 1rem; right: 1rem; bottom: 1rem; top: auto;
+    width: auto;
+    z-index: 20;
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, .6);
+  }
 }
 
 @media (max-width: 620px) {
