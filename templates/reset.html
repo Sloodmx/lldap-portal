@@ -1,3 +1,4 @@
+{% import "_forms.html" as f with context %}
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
@@ -8,6 +9,7 @@
   <link rel="stylesheet" href="/static/css/fonts.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <link rel="stylesheet" href="/theme.css">
+  <script src="/static/js/forms.js" defer></script>
 </head>
 <body>
   <div class="blob-container">
@@ -27,22 +29,19 @@
       <div class="card-body{% if state != 'form' %} is-centered{% endif %}">
 
         {% if state == "form" %}
-          {% if error %}
+          {% if error and not error_field %}
           <div class="error-box" role="alert"><p>{{ error }}</p></div>
           {% endif %}
 
-          <form method="POST" action="{{ url_for('reset_password', token=token) }}">
-            <div class="field">
-              <label class="jelly-label" for="password">{{ _("New password") }}</label>
-              <input class="jelly-input" type="password" id="password" name="password"
-                     minlength="10" maxlength="256" autocomplete="new-password" required autofocus>
-            </div>
-            <div class="field">
-              <label class="jelly-label" for="confirm">{{ _("Confirm password") }}</label>
-              <input class="jelly-input" type="password" id="confirm" name="confirm"
-                     minlength="10" maxlength="256" autocomplete="new-password" required>
-            </div>
-            <div class="info-box">{{ _("At least <strong>10 characters</strong>, with an uppercase letter, a digit and a special character.")|safe }}</div>
+          {% if account %}
+          <p class="body-text">{{ _("Choose a new password for the account <strong>{user}</strong>.", user=account|e)|safe }}</p>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('reset_password', token=token) }}" class="form-stack">
+            {# Lets password managers save the new password on the right account. #}
+            <input type="text" name="username" value="{{ account or '' }}" autocomplete="username"
+                   class="visually-hidden" tabindex="-1" aria-hidden="true" readonly>
+            {{ f.password_fields(rules, error, error_field, _("New password"), focus=true) }}
             <button type="submit" class="jelly-btn">{{ _("Change my password") }}</button>
           </form>
 
@@ -52,14 +51,25 @@
               <path d="M20 6L9 17l-5-5"/>
             </svg>
           </div>
-          <h2>{{ _("You're all set") }}</h2>
-          <p class="body-text">{{ _("Your password has been updated. You can now sign in with your new password.") }}</p>
-          <p class="back-link">{% if login_url %}<a href="{{ login_url }}">{{ _("← Back to sign-in") }}</a>{% endif %}</p>
+          <h2>{{ _("Password changed") }}</h2>
+          <p class="body-text">{{ _("You can now sign in with your new password.") }}</p>
+          {% if notified %}
+          <p class="field-hint centered">{{ _("A confirmation email has been sent to you. If you did not make this change, contact the administrator right away.") }}</p>
+          {% endif %}
+          {% if login_url %}
+          <a class="jelly-btn" href="{{ login_url }}">{{ _("Sign in") }}</a>
+          {% endif %}
 
         {% else %}
+          <div class="icon-wrap icon-wrap--muted" aria-hidden="true">
+            <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </div>
           <h2>{{ _("This link is no longer valid") }}</h2>
-          <p class="body-text">{{ _("It has expired, has already been used, or is not valid.") }}</p>
-          <p class="back-link"><a href="{{ url_for('forgot_password') }}">{{ _("← Make a new request") }}</a></p>
+          <p class="body-text">{{ _("It has expired (links last 24 hours), has already been used, or a newer link was sent. Request a new one: it only takes a minute.") }}</p>
+          <a class="jelly-btn" href="{{ url_for('forgot_password') }}">{{ _("Request a new link") }}</a>
+          {% if login_url %}<p class="back-link"><a href="{{ login_url }}">{{ _("← Back to sign-in") }}</a></p>{% endif %}
         {% endif %}
 
       </div>

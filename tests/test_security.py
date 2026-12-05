@@ -75,4 +75,4 @@ def test_admin_pages_allow_only_own_scripts(admin):
     csp = admin.get("/admin", environ_base=LOCAL).headers["Content-Security-Policy"]
     assert "script-src 'self'" in csp
     public = admin.get("/password-reset").headers["Content-Security-Policy"]
-    assert "script-src" not in public
+    assert "script-src 'self'" in public and "unsafe-inline" not in public

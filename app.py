@@ -205,6 +205,8 @@ ENV_DEFAULTS = {
     "reset_allowed_groups": _env("RESET_ALLOWED_GROUPS"),
     "reset_cooldown": _env_int("RESET_COOLDOWN_SECONDS", 600),
     "login_url": _env("LOGIN_URL"),
+    "service_url": _env("SERVICE_URL"),
+    "service_label": _env("SERVICE_LABEL", "Jellyfin"),
     "turnstile_site_key": _env("TURNSTILE_SITE_KEY"),
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
     "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
@@ -262,6 +264,8 @@ RESET_BIND_PASSWORD = ""
 RESET_ALLOWED_GROUPS: list = []
 RESET_COOLDOWN = 600
 LOGIN_URL = ""
+SERVICE_URL = ""
+SERVICE_LABEL = "Jellyfin"
 TURNSTILE_SITE_KEY = ""
 TURNSTILE_SECRET_KEY = ""
 AUDIT_LOG_FORMATS = ("text", "json")
@@ -460,7 +464,7 @@ def _apply_settings(cfg: dict):
     global LLDAP_HTTP_URL, LLDAP_ADMIN_USERNAME, LDAP_BIND_DN, LDAP_BIND_PASSWORD
     global APP_GROUPS, APP_ROLES
     global RESET_BIND_USER, RESET_BIND_DN, RESET_BIND_PASSWORD
-    global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL
+    global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL, SERVICE_URL, SERVICE_LABEL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
     global AUDIT_LOG_FORMAT, NOTIFY_PASSWORD_CHANGE, SESSION_EPOCH
 
@@ -532,6 +536,8 @@ def _apply_settings(cfg: dict):
                             if g.strip()]
     RESET_COOLDOWN = cfg["reset_cooldown"]
     LOGIN_URL = (cfg["login_url"] or "").strip()
+    SERVICE_URL = (cfg["service_url"] or "").strip()
+    SERVICE_LABEL = (cfg["service_label"] or "").strip() or "Jellyfin"
     TURNSTILE_SITE_KEY = (cfg["turnstile_site_key"] or "").strip()
     TURNSTILE_SECRET_KEY = (cfg["turnstile_secret_key"] or "").strip()
     AUDIT_LOG_FORMAT = (cfg["audit_log_format"]
@@ -611,9 +617,10 @@ def _csp(turnstile: bool, admin: bool = False) -> str:
         parsed = urlparse(LOGO_URL)
         if parsed.scheme in ("http", "https") and parsed.netloc:
             img += f" {parsed.scheme}://{parsed.netloc}"
-    extra = ("script-src https://challenges.cloudflare.com; "
-             "frame-src https://challenges.cloudflare.com; ") if turnstile else ""
-    if admin:
+    if turnstile and not admin:
+        extra = ("script-src 'self' https://challenges.cloudflare.com; "
+                 "frame-src https://challenges.cloudflare.com; ")
+    else:
         extra = "script-src 'self'; "
     return ("default-src 'none'; " + extra +
             "style-src 'self'; "
@@ -1176,7 +1183,7 @@ def record_address_failure(email: str):
 
 
 def start_signup(invite: dict, username: str, display_name: str, email: str,
-                 password: str, code: str) -> str:
+                 password: str, code: str, invite_code: str = "") -> str:
     token = secrets.token_urlsafe(32)
     now = time.time()
     with _signups_lock:
@@ -1184,6 +1191,7 @@ def start_signup(invite: dict, username: str, display_name: str, email: str,
         _signups[_hash(token)] = {
             "invite_id": invite["id"],
             "invite_name": invite.get("name", ""),
+            "invite_code": invite_code,
             "apps": list(invite["apps"]),
             "username": username,
             "display_name": display_name,
@@ -1659,17 +1667,45 @@ def password_policy_problem(password: str):
     return None
 
 
-def _password_problem(password: str, confirm: str):
+def _signup_problem(username: str, email: str, password: str, confirm: str):
+    """First problem in the signup form as (field, message, audit reason)."""
+    if not USERNAME_RE.fullmatch(username):
+        return ("username", t("Invalid username: 3 to 32 characters, lowercase letters, "
+                              "digits, dot, hyphen or underscore."), "username")
+    if (len(email) > 254 or CONTROL_CHARS_RE.search(email)
+            or not EMAIL_RE.fullmatch(email)):
+        return "email", t("Invalid email address."), "email"
     if not password:
-        return t("Password is required.")
-    if password != confirm:
-        return t("The two passwords do not match.")
+        return "password", t("Password is required."), "password_missing"
     policy = password_policy_problem(password)
     if policy:
-        return policy
+        return "password", policy, "password_policy"
     if len(password) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(password):
-        return t("Invalid password.")
+        return "password", t("Invalid password."), "password_invalid"
+    if password != confirm:
+        return "confirm", t("The two passwords do not match."), "password_mismatch"
     return None
+
+
+def _reset_password_problem(password: str, confirm: str):
+    if not password:
+        return "password", t("Password is required.")
+    policy = password_policy_problem(password)
+    if policy:
+        return "password", policy
+    if len(password) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(password):
+        return "password", t("Invalid password.")
+    if password != confirm:
+        return "confirm", t("The two passwords do not match.")
+    return None
+
+
+def mask_email(email: str) -> str:
+    local, _, domain = (email or "").partition("@")
+    if not domain:
+        return email
+    shown = local[:1] if len(local) <= 3 else local[:2]
+    return f"{shown}{'•' * 3}@{domain}"
 
 
 def _new_code() -> str:
@@ -1699,14 +1735,28 @@ def _invalid_signup_page(status: int = 410):
 
 
 def _form_page(code: str, labels: list, error=None, username="", email="",
-               status=200):
+               status=200, error_field=None):
     return _invite_page("form", status, action=url_for("invite_flow", code=code),
-                        apps=labels, error=error, username=username, email=email,
+                        apps=labels, error=error, error_field=error_field,
+                        username=username, email=email, rules=password_rules(),
                         **turnstile_context())
 
 
 def _verify_page(s: dict, error=None, info=None, status=200):
-    return _invite_page("verify", status, email=s["email"], error=error, info=info)
+    wait = max(0, math.ceil(CODE_RESEND_SECONDS - (time.time() - s.get("last_sent", 0))))
+    return _invite_page("verify", status, email=s["email"], masked_email=mask_email(s["email"]),
+                        resend_wait=wait, can_restart=bool(s.get("invite_code")),
+                        error=error, info=info)
+
+
+def password_rules() -> list:
+    """Rules shown live under the password field (kept in sync with password_policy_problem)."""
+    return [
+        ("length", t("At least {n} characters", n=MIN_PASSWORD_LEN)),
+        ("upper", t("One uppercase letter")),
+        ("digit", t("One digit")),
+        ("special", t("One special character (! ? # - …)")),
+    ]
 
 
 def turnstile_enabled() -> bool:
@@ -1895,6 +1945,15 @@ def create_reset_token(user_dn: str, uid: str, mail: str = "") -> str:
         _resets[_hash(token)] = {"dn": user_dn, "uid": uid, "mail": mail,
                                  "expires": now + RESET_TTL_SECONDS, "busy": False}
     return token
+
+
+def peek_reset(token: str):
+    """Username behind a usable reset link, without consuming it."""
+    with _resets_lock:
+        entry = _resets.get(_hash(token))
+        if entry and not entry["busy"] and entry["expires"] > time.monotonic():
+            return entry["uid"]
+    return None
 
 
 def is_reset_token_valid(token: str) -> bool:
@@ -2088,6 +2147,8 @@ def _forgot_page(error=None, status=200):
 
 
 def _reset_page(state: str, status: int = 200, **ctx):
+    if state == "form":
+        ctx.setdefault("rules", password_rules())
     return make_response(render_template(
         "reset.html", app_name=APP_NAME, state=state, login_url=LOGIN_URL, **ctx), status)
 
@@ -2124,7 +2185,8 @@ def forgot_password_submit():
     threading.Thread(target=_process_reset, args=(query_input, ip), daemon=True).start()
     return make_response(render_template(
         "forgot_sent.html", app_name=APP_NAME, email=query_input, login_url=LOGIN_URL,
-        cooldown_minutes=max(1, math.ceil(RESET_COOLDOWN / 60))))
+        cooldown_minutes=max(1, math.ceil(RESET_COOLDOWN / 60)),
+        cooldown_seconds=int(RESET_COOLDOWN)))
 
 
 @app.route("/reset/<token>", methods=["GET", "POST"])
@@ -2138,12 +2200,13 @@ def reset_password(token):
 
     ref = _token_ref(token)
 
+    account = peek_reset(token)
     if request.method == "GET":
-        if not is_reset_token_valid(token):
+        if account is None:
             audit("reset_link", "invalid_token", ip, token=ref)
             return _reset_page("invalid", 410)
         audit("reset_link", "opened", ip, token=ref)
-        return _reset_page("form", token=token)
+        return _reset_page("form", token=token, account=account)
 
     if not _origin_ok():
         audit("password_change", "origin_rejected", ip, token=ref)
@@ -2151,10 +2214,12 @@ def reset_password(token):
 
     password = request.form.get("password", "")
     confirm = request.form.get("confirm", "")
-    problem = _password_problem(password, confirm)
-    if problem:
-        audit("password_change", "invalid_password", ip, token=ref)
-        return _reset_page("form", 400, token=token, error=problem)
+    found = _reset_password_problem(password, confirm)
+    if found:
+        field, problem = found
+        audit("password_change", "invalid_password", ip, token=ref, reason=field)
+        return _reset_page("form", 400, token=token, account=account, error=problem,
+                           error_field=field)
 
     entry = begin_reset(token)
     if entry is None:
@@ -2169,12 +2234,12 @@ def reset_password(token):
         if NOTIFY_PASSWORD_CHANGE and entry.get("mail"):
             threading.Thread(target=_notify_password_changed,
                              args=(entry["mail"], entry["uid"], ip), daemon=True).start()
-        return _reset_page("done")
+        return _reset_page("done", notified=bool(NOTIFY_PASSWORD_CHANGE and entry.get("mail")))
     except Exception as e:
         audit("password_change", "ldap_failed", ip, token=ref,
               username=entry["uid"], error=type(e).__name__)
         return _reset_page(
-            "form", 502, token=token,
+            "form", 502, token=token, account=entry["uid"],
             error=t("Could not update the password. Try again in a few moments."))
     finally:
         finish_reset(token, success)
@@ -2211,19 +2276,18 @@ def invite_flow(code):
     display_name = username
 
     # Check the fields first: a typo must not use up the anti-bot token.
-    problem = _identity_problem(username, display_name, email)
-    reason = "identity"
-    if problem is None:
-        problem, reason = _password_problem(password, confirm), "password"
-    if problem is not None:
+    found = _signup_problem(username, email, password, confirm)
+    if found is not None:
+        field, problem, reason = found
         audit("signup", "invalid_form", ip, invite=inv["id"], reason=reason)
-        return _form_page(code, labels, error=problem, username=username,
-                          email=email, status=400)
+        return _form_page(code, labels, error=problem, error_field=field,
+                          username=username, email=email, status=400)
 
     if not turnstile_ok(ip):
         return _form_page(code, labels, error=t(TURNSTILE_ERROR), username=username,
                           email=email, status=400)
 
+    problem = None
     try:
         if ldap_user_exists(username) or ldap_user_exists(email):
             problem = t(CONFLICT_MSG)
@@ -2252,10 +2316,11 @@ def invite_flow(code):
                           error=t("Could not send the email. Try again in a few moments."),
                           username=username, email=email, status=502)
 
-    token = start_signup(inv, username, display_name, email, password, code_digits)
+    token = start_signup(inv, username, display_name, email, password, code_digits,
+                         invite_code=code)
     audit("signup", "code_sent", ip, username=username, invite=inv["id"],
           name=inv.get("name") or None)
-    resp = _invite_page("verify", email=email)
+    resp = _verify_page(get_signup(token) or {"email": email, "last_sent": time.time()})
     _set_signup_cookie(resp, token)
     return resp
 
@@ -2303,7 +2368,8 @@ def verify_code():
         audit("signup", "account_created", ip, username=s["username"],
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
-        resp = _invite_page("done", username=s["username"])
+        resp = _invite_page("done", username=s["username"],
+                            service_url=SERVICE_URL, service_label=SERVICE_LABEL)
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
     if result == "busy":
@@ -2345,9 +2411,7 @@ def resend_code():
     if wait > 0:
         return _verify_page(
             s, status=429,
-            error=f"Attends encore {wait} seconde{'s' if wait > 1 else ''} "
-                  f"avant de demander un nouveau code.",
-        )
+            error=t("Wait {n} more seconds before requesting a new code.", n=wait))
 
     try:
         send_code_email(s["email"], s.get("display_name") or s["username"], new_code)
@@ -2358,6 +2422,27 @@ def resend_code():
                             error=t("Could not send the email. Try again later."))
     audit("signup", "code_resent", ip, username=s["username"])
     return _verify_page(s, info=t("A new code has been sent."))
+
+
+@app.route("/verify/restart", methods=["POST"])
+@limiter.limit("10 per minute; 30 per hour")
+def restart_signup():
+    ip = get_client_ip()
+    if not _origin_ok():
+        audit("signup", "origin_rejected", ip)
+        return t("Origin not allowed."), 403
+    token = request.cookies.get(SIGNUP_COOKIE, "")
+    s = get_signup(token)
+    if s is None or not s.get("invite_code"):
+        return _invalid_signup_page()
+    with _signups_lock:
+        current = _signups.get(_hash(token))
+        if current is not None and not current["busy"]:
+            del _signups[_hash(token)]
+    audit("signup", "restarted", ip, invite=s["invite_id"])
+    resp = redirect(url_for("invite_flow", code=s["invite_code"]))
+    resp.delete_cookie(SIGNUP_COOKIE, path="/")
+    return resp
 
 
 MAIL_BODY_FIELDS = ("mail_code_body", "mail_reset_body")
@@ -2371,7 +2456,7 @@ SETTINGS_TEXT_FIELDS = (
     "mail_code_subject", "mail_reset_subject",
     "smtp_host", "smtp_user", "smtp_from",
     "lldap_url", "lldap_base_dn", "lldap_admin_username", "lldap_http_url",
-    "reset_bind_user", "reset_allowed_groups", "login_url",
+    "reset_bind_user", "reset_allowed_groups", "login_url", "service_url", "service_label",
     "turnstile_site_key",
 )
 SETTINGS_INT_FIELDS = {
@@ -2811,6 +2896,11 @@ def admin_save_settings():
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return _admin_settings_page(
                 cfg, error=t("Invalid logo URL: it must start with https://"), status=400)
+    if cfg["service_url"]:
+        parsed = urlparse(cfg["service_url"])
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return _admin_settings_page(
+                cfg, error=t("Invalid service link: it must start with https://"), status=400)
     if cfg["login_url"]:
         parsed = urlparse(cfg["login_url"])
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
