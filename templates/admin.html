@@ -420,14 +420,14 @@
             <div class="field">
               <label for="service_url">{{ _("Link after signup") }}</label>
               <input class="input" type="url" id="service_url" name="service_url" maxlength="200"
-                     placeholder="https://jellyflix.org" value="{{ values.service_url }}">
+                     placeholder="https://media.example.com" value="{{ values.service_url }}">
               <span class="hint">{{ _("Button shown once the account is created. Empty: the sign-in page link is used, if set.") }}</span>
             </div>
             <div class="field">
               <label for="service_label">{{ _("Button name") }}</label>
               <input class="input" type="text" id="service_label" name="service_label" maxlength="40"
-                     placeholder="Jellyfin" value="{{ values.service_label }}">
-              <span class="hint">{{ _("Shown as “Open {name}”.") }}</span>
+                     placeholder="{{ _('e.g. Media library') }}" value="{{ values.service_label }}">
+              <span class="hint">{{ _("Shown as “Open {name}”. Empty: “Continue”.") }}</span>
             </div>
           </div>
         </section>

@@ -1,5 +1,5 @@
 type: leaky
-name: sloodmx/lldap-portal-admin-bf
+name: lldap-portal/admin-bf
 description: "Brute force on the lldap-portal administrator login"
 filter: "evt.Meta.log_type == 'lldap_portal' && evt.Meta.event == 'admin_login' && evt.Meta.result == 'failed'"
 groupby: evt.Meta.source_ip

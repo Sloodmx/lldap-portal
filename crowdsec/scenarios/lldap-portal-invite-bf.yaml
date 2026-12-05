@@ -1,5 +1,5 @@
 type: leaky
-name: sloodmx/lldap-portal-invite-bf
+name: lldap-portal/invite-bf
 description: "Guessing invitation links or verification codes"
 filter: |
   evt.Meta.log_type == 'lldap_portal' && (

@@ -20,7 +20,7 @@ services:
     cpus: 0.5
     environment:
       DATA_DIR: /app/data
-      TZ: ${TZ:-America/Toronto}
+      TZ: ${TZ:-Etc/UTC}
     volumes:
       - ./data:/app/data
     # Publish on localhost only and let the reverse proxy reach it,
