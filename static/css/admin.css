@@ -20,9 +20,9 @@
   --radius-lg: 14px;
   --radius: 9px;
   --radius-sm: 6px;
-  --sans: "Rajdhani", "Segoe UI", system-ui, sans-serif;
-  --display: "Orbitron", "Rajdhani", sans-serif;
-  --mono: "Share Tech Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: var(--sans);
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,7 +44,7 @@ a { color: var(--text); text-decoration-color: var(--accent); text-underline-off
 a:hover { color: var(--accent-bright); }
 :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
 code, .mono { font-family: var(--mono); font-size: .92em; font-weight: 400; }
-strong { font-weight: 700; }
+strong { font-weight: 600; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -80,7 +80,7 @@ strong { font-weight: 700; }
 .brand-word {
   font-family: var(--display);
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: .04em;
   color: var(--text);
   line-height: 1.25;
@@ -94,7 +94,7 @@ strong { font-weight: 700; }
   padding: .55rem .7rem;
   border-radius: var(--radius);
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
   font-size: 1.02rem;
   text-decoration: none;
   border-left: 3px solid transparent;
@@ -136,7 +136,7 @@ strong { font-weight: 700; }
 .page-head h1 {
   font-family: var(--display);
   font-size: clamp(1.35rem, 2.4vw, 1.75rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: .02em;
   line-height: 1.15;
 }
@@ -199,7 +199,7 @@ strong { font-weight: 700; }
   padding: 1.4rem;
 }
 .panel--flush { padding: 0; overflow: hidden; }
-.panel-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 1rem; }
+.panel-title { font-size: 1.15rem; font-weight: 600; margin-bottom: 1rem; }
 .panel-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 1rem 1.25rem;
@@ -217,7 +217,6 @@ strong { font-weight: 700; }
   margin-bottom: 1.75rem;
   padding: 1.25rem 1.4rem;
   background:
-    linear-gradient(90deg, var(--accent-soft), transparent 70%),
     var(--panel);
   border: 1px dashed var(--accent);
   border-radius: var(--radius-lg);
@@ -260,7 +259,7 @@ strong { font-weight: 700; }
 .stack--tight { gap: .5rem; }
 
 .field { display: grid; gap: .35rem; align-content: start; min-width: 0; }
-.field > label, .choices legend { font-weight: 600; font-size: .95rem; }
+.field > label, .choices legend { font-weight: 500; font-size: .95rem; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 
 .hint { display: block; color: var(--faint); font-size: .88rem; line-height: 1.45; font-weight: 500; }
@@ -317,7 +316,7 @@ select.input {
   border-radius: var(--radius);
   font: inherit;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: .01em;
   text-decoration: none;
   cursor: pointer;
@@ -385,7 +384,7 @@ select.input {
   padding: .05rem .55rem;
   border-radius: 999px;
   font-size: .86rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   border: 1px solid currentColor;
   vertical-align: middle;
@@ -519,7 +518,7 @@ select.input {
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-lg);
 }
-.group > h2 { display: flex; align-items: center; gap: .75rem; font-size: 1.12rem; font-weight: 700; }
+.group > h2 { display: flex; align-items: center; gap: .75rem; font-size: 1.12rem; font-weight: 600; }
 
 .group > .btn { justify-self: start; }
 
@@ -617,7 +616,6 @@ select.input {
   gap: 1.75rem;
   padding: 2rem 1rem;
   background:
-    radial-gradient(40rem 22rem at 50% 0%, var(--accent-soft), transparent 70%),
     var(--bg);
 }
 .gate-brand { display: flex; justify-content: center; }
@@ -629,7 +627,6 @@ select.input {
   padding: 1.75rem;
   background: var(--panel);
   border: 1px solid var(--line-soft);
-  border-top: 3px solid var(--accent);
   border-radius: var(--radius-lg);
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
 }
@@ -691,3 +688,7 @@ select.input {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Sober type: plain system font, no display face, no letter-spaced titles. */
+h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font-weight: 650; }
+.counters dd { font-variant-numeric: tabular-nums; font-weight: 650; }
