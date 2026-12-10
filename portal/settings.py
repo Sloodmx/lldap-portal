@@ -18,6 +18,7 @@ from portal._lazy import LazyModule
 _auditlog = LazyModule("portal.auditlog")
 
 LOGO_URL = ""
+FAVICON_URL = ""
 ACCENT_DEFAULT = "#b10008"
 ACCENT_COLOR = ACCENT_DEFAULT
 BUTTON_BORDER_DEFAULT = "#2e2e2e"
@@ -100,6 +101,7 @@ ENV_DEFAULTS = {
     "app_name": _env("APP_NAME", "LLDAP Portal"),
     "default_lang": _env("DEFAULT_LANG", "en").lower(),
     "logo_url": _env("APP_LOGO_URL"),
+    "favicon_url": _env("APP_FAVICON_URL"),
     "accent_color": _env("APP_ACCENT_COLOR", "#b10008"),
     "button_border_color": _env("APP_BUTTON_BORDER_COLOR", "#2e2e2e"),
     "mail_accent_color": "",
@@ -378,6 +380,7 @@ def update_settings(new_values: dict) -> dict:
 def _apply_settings(cfg: dict):
     global APP_NAME, APP_URL, _APP_NETLOC, _APP_SCHEME, INVITES_PATH, AUDIT_LOG_PATH
     global SMTP_HOST, SMTP_PORT, SMTP_SECURITY, SMTP_USER, SMTP_PASS
+    global FAVICON_URL
     global SMTP_FROM, SMTP_TIMEOUT, LOGO_URL, ACCENT_COLOR, BUTTON_BORDER_COLOR, MAIL_TEMPLATES
     global MAIL_COLORS
     global TRUSTED_PROXY_NETS, ADMIN_USERNAME, ADMIN_PASSWORD_HASH
@@ -391,6 +394,7 @@ def _apply_settings(cfg: dict):
 
     APP_NAME = cfg["app_name"] or "LLDAP Portal"
     LOGO_URL = (cfg["logo_url"] or "").strip()
+    FAVICON_URL = (cfg.get("favicon_url") or "").strip()
     ACCENT_COLOR = cfg["accent_color"] if HEX_COLOR_RE.fullmatch(cfg["accent_color"] or "") else ACCENT_DEFAULT
     BUTTON_BORDER_COLOR = (cfg["button_border_color"]
                            if HEX_COLOR_RE.fullmatch(cfg["button_border_color"] or "")

@@ -41,7 +41,7 @@ MAIL_SUBJECT_FIELDS = ("mail_code_subject", "mail_reset_subject")
 CONTROL_NO_NL_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 
 SETTINGS_TEXT_FIELDS = (
-    "app_name", "app_url", "logo_url", "default_lang", "trusted_proxies", "accent_color",
+    "app_name", "app_url", "logo_url", "favicon_url", "default_lang", "trusted_proxies", "accent_color",
     "button_border_color", "mail_accent_color", "mail_background_color", "mail_outer_color",
     "mail_text_color",
     "mail_code_subject", "mail_reset_subject",
@@ -510,6 +510,11 @@ def admin_save_settings():
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return _admin_settings_page(
                 cfg, error=t("Invalid logo URL: it must start with https://"), status=400)
+    if cfg.get("favicon_url"):
+        parsed = urlparse(cfg["favicon_url"])
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return _admin_settings_page(
+                cfg, error=t("Invalid favicon URL: it must start with https://"), status=400)
     if cfg["service_url"]:
         parsed = urlparse(cfg["service_url"])
         if parsed.scheme not in ("http", "https") or not parsed.netloc:

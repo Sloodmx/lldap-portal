@@ -12,7 +12,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>{% if state == "accounts" %}{{ _("Accounts") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
-  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="icon" href="{{ favicon_url }}">
+  <link rel="alternate icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="stylesheet" href="/static/css/admin.css">
   <link rel="stylesheet" href="/theme.css">
   <script src="/static/js/admin.js" defer></script>
@@ -415,6 +416,12 @@
               <input class="input" type="url" id="logo_url" name="logo_url" maxlength="300"
                      placeholder="https://auth.example.com/logo.png" value="{{ values.logo_url }}">
               <span class="hint">{{ _("Optional. Image shown at the top of the pages. Leave empty for no logo.") }}</span>
+            </div>
+            <div class="field field--wide">
+              <label for="favicon_url">{{ _("Favicon URL") }}</label>
+              <input class="input" type="url" id="favicon_url" name="favicon_url" maxlength="300"
+                     placeholder="https://auth.example.com/favicon.png" value="{{ values.favicon_url }}">
+              <span class="hint">{{ _("Optional. Icon shown in the browser tab. Leave empty for the default LDAP icon.") }}</span>
             </div>
             <div class="field">
               <label for="service_url">{{ _("Link after signup") }}</label>

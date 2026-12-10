@@ -21,7 +21,8 @@ app = Flask("app", root_path=os.path.dirname(os.path.dirname(os.path.abspath(__f
 
 @app.context_processor
 def _inject_ui():
-    return {"_": t, "lang": get_lang(), "logo_url": _conf.LOGO_URL}
+    return {"_": t, "lang": get_lang(), "logo_url": _conf.LOGO_URL,
+            "favicon_url": _conf.FAVICON_URL or "/static/favicon.svg"}
 
 
 _proxy_fix = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1)

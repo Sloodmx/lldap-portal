@@ -18,10 +18,12 @@ _conf = LazyModule("portal.settings")
 
 def _csp(turnstile: bool, admin: bool = False) -> str:
     img = "'self'"
-    if _conf.LOGO_URL:
-        parsed = urlparse(_conf.LOGO_URL)
-        if parsed.scheme in ("http", "https") and parsed.netloc:
-            img += f" {parsed.scheme}://{parsed.netloc}"
+    for url in (_conf.LOGO_URL, _conf.FAVICON_URL):
+        parsed = urlparse(url) if url else None
+        if parsed and parsed.scheme in ("http", "https") and parsed.netloc:
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+            if origin not in img:
+                img += f" {origin}"
     if turnstile and not admin:
         extra = ("script-src 'self' https://challenges.cloudflare.com; "
                  "frame-src https://challenges.cloudflare.com; ")
