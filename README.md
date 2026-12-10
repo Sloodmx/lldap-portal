@@ -246,7 +246,11 @@ All files are created with `0600` permissions. **Back up this folder.**
 ## Security
 
 - Rate limiting on every sensitive route, plus per-address limits on email codes.
-- Optional Cloudflare Turnstile on public forms.
+- Optional Cloudflare Turnstile on public forms. A solved challenge is accepted once (plus one accidental double submit within 10 seconds), and the hostname in Cloudflare's answer must match `APP_URL`.
+- The admin network check (`ADMIN_ALLOWED_NETS`) uses the connection address and trusted `X-Forwarded-For` hops only, never the `CF-Connecting-IP` header, which a client reaching the proxy from a Cloudflare address could forge.
+- Admin login is limited per IP and globally: 20 failed attempts in 15 minutes from any address lock the admin login.
+- Changing the SMTP host, port or security mode requires the SMTP password again, so saved credentials cannot be redirected.
+- Log lines written to stdout are flattened to one line, so no value can forge an extra entry for CrowdSec.
 - CSRF protection: same-origin check on every POST (required on the admin area), `SameSite=Strict` cookies.
 - Strict Content Security Policy (no inline scripts or styles; only the app's own scripts and, when enabled, Turnstile), HSTS over HTTPS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
 - Admin sessions: `HttpOnly`, one-hour absolute lifetime, revocable server-side; changing the admin password signs every session out.

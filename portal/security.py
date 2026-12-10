@@ -67,6 +67,27 @@ def _is_cloudflare(ip) -> bool:
     return any(ip in net for net in CLOUDFLARE_NETS)
 
 
+def _network_client_ip() -> str:
+    """Client IP from the TCP peer and trusted X-Forwarded-For hops only.
+
+    Unlike get_client_ip(), CF-Connecting-IP is never honoured here: it is a request
+    header that anyone able to reach the proxy from a Cloudflare address can set, so
+    it must not decide who reaches the admin area.
+    """
+    remote = request.remote_addr or "0.0.0.0"  # nosec B104 - placeholder address, not a bind
+    if not _is_trusted_hop(remote):
+        return remote
+    for hop in reversed([h.strip() for h in (request.headers.get("X-Forwarded-For") or "").split(",")
+                         if h.strip()]):
+        try:
+            ipaddress.ip_address(hop)
+        except ValueError:
+            break
+        if not _is_trusted_hop(hop):
+            return hop
+    return remote
+
+
 def get_client_ip() -> str:
     remote = request.remote_addr or "0.0.0.0"  # nosec B104 - placeholder address, not a bind
     if not _is_trusted_hop(remote):
@@ -135,7 +156,7 @@ def _admin_ip_ok() -> bool:
     if forwarded and not _is_trusted_hop(request.remote_addr or ""):
         return False
     try:
-        ip = ipaddress.ip_address(get_client_ip())
+        ip = ipaddress.ip_address(_network_client_ip())
     except ValueError:
         return False
     return any(ip in net for net in ADMIN_ALLOWED_NETS)

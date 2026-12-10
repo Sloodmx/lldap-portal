@@ -183,9 +183,9 @@ def _smtp_summary() -> list:
         ("Host", _conf.SMTP_HOST or "(empty)"),
         ("Port", str(_conf.SMTP_PORT)),
         ("Security", labels.get(_conf.SMTP_SECURITY, _conf.SMTP_SECURITY)),
-        ("User", _conf.SMTP_USER or "(empty — no authentication attempted)"),
+        ("User", _conf.SMTP_USER or "(empty: no authentication attempted)"),
         ("Password", "set" if _conf.SMTP_PASS else "(empty)"),
-        ("Sender", _conf.SMTP_FROM or "(empty — the user is used as sender)"),
+        ("Sender", _conf.SMTP_FROM or "(empty: the user is used as sender)"),
     ]
 
 
@@ -270,6 +270,20 @@ def admin_setup():
     return redirect(url_for("admin_home"))
 
 
+
+# Admin login failures from every IP together: the IP-keyed limiter alone can be dodged by
+# rotating addresses, this caps guesses against the single admin account.
+ADMIN_FAIL_MAX, ADMIN_FAIL_WINDOW = 20, 900
+_ADMIN_FAILS: list = []
+
+
+def _admin_login_locked() -> bool:
+    now = time.monotonic()
+    while _ADMIN_FAILS and now - _ADMIN_FAILS[0] > ADMIN_FAIL_WINDOW:
+        _ADMIN_FAILS.pop(0)
+    return len(_ADMIN_FAILS) >= ADMIN_FAIL_MAX
+
+
 @app.route("/admin/login", methods=["POST"])
 @limiter.limit("5 per minute; 20 per hour")
 def admin_login():
@@ -292,7 +306,13 @@ def admin_login():
         pass_ok = check_password_hash(_conf.ADMIN_PASSWORD_HASH, password)
     except ValueError:
         pass_ok = False
+    if _admin_login_locked():
+        audit("admin_login", "locked", ip, username=username)
+        return _admin_login_page(
+            error="Invalid username or password.",
+            username=username, status=429)
     if not (user_ok and pass_ok):
+        _ADMIN_FAILS.append(time.monotonic())
         audit("admin_login", "failed", ip, username=username)
         return _admin_login_page(
             error="Invalid username or password.",
@@ -407,8 +427,9 @@ def admin_save_settings():
     # address at its own server and collect the saved passwords.
     old_cfg = get_settings()
     for endpoint, secrets_needed in ENDPOINT_SECRETS.items():
-        if _endpoint_id(endpoint, cfg.get(endpoint)) == _endpoint_id(
-                endpoint, old_cfg.get(endpoint)):
+        extra = ("smtp_port", "smtp_security") if endpoint == "smtp_host" else ()
+        if _endpoint_id(endpoint, cfg.get(endpoint)) + tuple(str(cfg.get(k)) for k in extra) == \
+                _endpoint_id(endpoint, old_cfg.get(endpoint)) + tuple(str(old_cfg.get(k)) for k in extra):
             continue
         missing = [k for k in secrets_needed
                    if old_cfg.get(k) and k not in new_secrets]

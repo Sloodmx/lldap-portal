@@ -6,7 +6,7 @@ import re
 import threading
 import time
 import urllib.request
-from urllib.parse import urlencode
+from urllib.parse import urlparse, urlencode
 
 from flask import g, request
 
@@ -36,7 +36,7 @@ def turnstile_context() -> dict:
 # Tokens Cloudflare already accepted, so that the same form delivered twice
 # (browser or proxy retry, back/forward cache) is not refused as a duplicate.
 # Bound to the client IP and kept no longer than a token is valid.
-TURNSTILE_TOKEN_TTL = 300
+TURNSTILE_TOKEN_TTL = 10  # only absorbs an accidental double submit
 _turnstile_seen: dict[str, tuple[str, float]] = {}
 _turnstile_seen_lock = threading.Lock()
 
@@ -46,7 +46,7 @@ def _turnstile_seen_ok(token: str, ip: str) -> bool:
     with _turnstile_seen_lock:
         for k in [k for k, (_, exp) in _turnstile_seen.items() if exp <= now]:
             del _turnstile_seen[k]
-        entry = _turnstile_seen.get(_hash(token))
+        entry = _turnstile_seen.pop(_hash(token), None)  # one extra use at most
     return entry is not None and entry[0] == ip
 
 
@@ -79,6 +79,10 @@ def turnstile_ok(ip: str) -> bool:
             result = json.loads(r.read(65536).decode("utf-8"))
     except Exception as e:
         audit("turnstile", "unreachable", ip, error=type(e).__name__)
+        return False
+    host = urlparse(_conf.APP_URL).hostname if _conf.APP_URL else None
+    if result.get("success") is True and host and result.get("hostname") not in (host, None):
+        audit("turnstile", "rejected", ip, codes="hostname-mismatch")
         return False
     if result.get("success") is True:
         _turnstile_remember(token, ip)

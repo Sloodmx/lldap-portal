@@ -84,7 +84,7 @@ def _log_data_dir_state():
     if _data_dir_writable():
         logger.info("data folder writable: %s", DATA_DIR)
     else:
-        logger.error("data folder NOT writable: %s — %s",
+        logger.error("data folder NOT writable: %s: %s",
                      DATA_DIR, _data_dir_hint())
     logger.info("files present in %s: %s", DATA_DIR,
                 ", ".join(label for label, _p, ok in data_files_status() if ok)
@@ -125,6 +125,21 @@ def audit(event: str, result: str, ip: str, **fields):
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+
+
+class _OneLineFilter(logging.Filter):
+    """Flattens CR/LF in every record so no value can forge an extra log line
+    (CrowdSec reads this container's stdout)."""
+
+    def filter(self, record):
+        msg = record.getMessage()
+        if "\n" in msg or "\r" in msg:
+            record.msg, record.args = msg.replace("\r", "\\r").replace("\n", "\\n"), None
+        return True
+
+
+for _h in logging.getLogger().handlers:
+    _h.addFilter(_OneLineFilter())
 
 for _p in (SETTINGS_PATH, _conf.INVITES_PATH, _conf.AUDIT_LOG_PATH):
     if os.path.exists(_p):
