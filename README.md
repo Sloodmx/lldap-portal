@@ -1,5 +1,7 @@
 # LLDAP Portal
 
+[![Trivy scan](https://github.com/Sloodmx/lldap-portal/actions/workflows/trivy.yml/badge.svg?branch=main)](https://github.com/Sloodmx/lldap-portal/actions/workflows/trivy.yml)
+
 A small self-hosted web app that adds the missing self-service pieces to [LLDAP](https://github.com/lldap/lldap):
 
 - **Invitations**: you create a link, the invited person picks a username and password, confirms their email with a 6-digit code, and the account is created in LLDAP and added to the groups of the roles you chose.
