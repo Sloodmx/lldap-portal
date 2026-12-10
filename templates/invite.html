@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ _("Invitation") }}</title>
-  <link rel="icon" href="{{ favicon_url }}">
-  <link rel="alternate icon" type="image/x-icon" href="/static/favicon.ico">
+  {% if custom_favicon %}<link rel="icon" href="{{ favicon_url }}">{% else %}<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="alternate icon" type="image/x-icon" href="/static/favicon.ico">{% endif %}
   <link rel="stylesheet" href="/static/css/app.css">
   <link rel="stylesheet" href="/static/css/invite.css">
   <link rel="stylesheet" href="/theme.css">
