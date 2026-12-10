@@ -1,0 +1,201 @@
+"""LLDAP access: LDAP (ldap3) and the GraphQL admin API."""
+
+import json
+import logging
+import threading
+import time
+import urllib.request
+
+from ldap3 import Server, Connection
+from ldap3.utils.conv import escape_filter_chars
+
+from portal.settings import _GROUP_CACHE, _GROUP_CACHE_LOCK, _GROUP_CACHE_TTL
+from portal.auditlog import audit
+from portal.storage import _accounts_lock, _read_accounts, remove_accounts
+from portal._lazy import LazyModule
+
+_conf = LazyModule("portal.settings")
+_reset = LazyModule("portal.reset")
+_routes_admin = LazyModule("portal.routes_admin")
+
+def _ldap_connect(bind_dn: str = None, bind_password: str = None) -> Connection:
+    dn = _conf.LDAP_BIND_DN if bind_dn is None else bind_dn
+    password = _conf.LDAP_BIND_PASSWORD if bind_password is None else bind_password
+    if not _conf.LDAP_HOST or not _conf.LDAP_BASE_DN or not dn or not password:
+        raise RuntimeError("LDAP directory not configured")
+    server = Server(_conf.LDAP_HOST, port=_conf.LDAP_PORT, use_ssl=_conf.LDAP_USE_SSL,
+                    connect_timeout=_conf.LDAP_TIMEOUT)
+    conn = Connection(server, user=dn, password=password,
+                      receive_timeout=_conf.LDAP_TIMEOUT)
+    if not conn.bind():
+        conn.unbind()
+        raise RuntimeError("LDAP bind refused")
+    return conn
+
+
+def ldap_user_exists(value: str) -> bool:
+    q = escape_filter_chars(value)
+    conn = _ldap_connect()
+    try:
+        conn.search(_conf.LDAP_BASE_DN, f"(&(objectClass=person)(|(uid={q})(mail={q})))",
+                    attributes=["uid"])
+        if conn.result.get("result") != 0:
+            raise RuntimeError("LDAP search refused")
+        return len(conn.entries) > 0
+    finally:
+        conn.unbind()
+
+
+def set_ldap_password(user_dn: str, new_password: str,
+                      bind_dn: str = None, bind_password: str = None):
+    conn = _ldap_connect(bind_dn, bind_password)
+    try:
+        conn.extend.standard.modify_password(user_dn, None, new_password)
+        if conn.result.get("result") != 0:
+            raise RuntimeError(
+                f"LDAP {conn.result.get('result')}: {conn.result.get('description')}"
+            )
+    finally:
+        conn.unbind()
+
+
+CREATE_USER = "mutation($user: CreateUserInput!) { createUser(user: $user) { __typename } }"
+ADD_TO_GROUP = ("mutation($u: String!, $g: Int!) "
+                "{ addUserToGroup(userId: $u, groupId: $g) { __typename } }")
+DELETE_USER = "mutation($u: String!) { deleteUser(userId: $u) { __typename } }"
+GROUPS_QUERY = "query { groups { id displayName } }"
+USER_GROUPS_QUERY = "query($u: String!) { user(userId: $u) { id groups { id displayName } } }"
+USERS_QUERY = "query { users { id } }"
+ACCOUNTS_SYNC_INTERVAL = 60
+_accounts_synced_at = 0.0
+_accounts_sync_lock = threading.Lock()
+
+
+def sync_accounts(force: bool = False):
+    """Forget accounts that no longer exist in LLDAP.
+
+    Returns the number removed, or None when LLDAP could not be asked (in
+    which case nothing is removed). Runs at most once a minute unless forced.
+    """
+    global _accounts_synced_at
+    with _accounts_sync_lock:
+        now = time.monotonic()
+        if not force and now - _accounts_synced_at < ACCOUNTS_SYNC_INTERVAL:
+            return 0
+        with _accounts_lock:
+            known = {a.get("username") for a in _read_accounts()}
+        if not known:
+            _accounts_synced_at = now
+            return 0
+        try:
+            data = _graphql(USERS_QUERY, {}) or {}
+            users = data.get("users")
+            if not isinstance(users, list):
+                raise ValueError("unexpected answer")
+            existing = {str(u.get("id", "")).lower() for u in users if isinstance(u, dict)}
+        except Exception as e:
+            logging.getLogger("app").warning("accounts sync skipped: %s", type(e).__name__)
+            return None
+        _accounts_synced_at = now
+        gone = sorted(u for u in known if u and u.lower() not in existing)
+        removed = remove_accounts(gone)
+        if removed:
+            audit("account_sync", "removed", "-", count=removed, usernames=",".join(gone)[:250])
+        return removed
+REMOVE_FROM_GROUP = ("mutation($u: String!, $g: Int!) "
+                     "{ removeUserFromGroup(userId: $u, groupId: $g) { __typename } }")
+
+
+def lldap_user_groups(username: str) -> list:
+    data = _graphql(USER_GROUPS_QUERY, {"u": username}) or {}
+    user = data.get("user") or {}
+    out = []
+    for g in user.get("groups") or []:
+        try:
+            out.append((int(g["id"]), str(g.get("displayName") or "")))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def _guard_managed_user(username: str) -> list:
+    """Return the user's groups, refusing anything the portal must not touch."""
+    if _reset._is_service_account(username):
+        raise PermissionError("service account")
+    groups = lldap_user_groups(username)
+    for gid, name in groups:
+        if gid in _routes_admin.RESERVED_GROUP_IDS or name.lower() in _routes_admin.RESERVED_GROUP_NAMES:
+            raise PermissionError("privileged account")
+    return groups
+
+
+def lldap_group_map() -> dict:
+    now = time.time()
+    with _GROUP_CACHE_LOCK:
+        if _GROUP_CACHE["map"] and now - _GROUP_CACHE["at"] < _GROUP_CACHE_TTL:
+            return dict(_GROUP_CACHE["map"])
+    groups = (_graphql(GROUPS_QUERY, {}) or {}).get("groups") or []
+    mapping = {}
+    for g in groups:
+        try:
+            gid = int(g["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        name = str(g.get("displayName") or "").strip()
+        if name:
+            mapping[name.lower()] = gid
+    with _GROUP_CACHE_LOCK:
+        _GROUP_CACHE["at"] = time.time()
+        _GROUP_CACHE["map"] = dict(mapping)
+    return mapping
+
+
+def group_id_for(reference: str):
+    ref = (reference or "").strip()
+    if not ref:
+        raise LookupError("no LLDAP group is set for this role")
+    if ref.isdigit():
+        return int(ref)
+    try:
+        mapping = lldap_group_map()
+    except Exception as e:
+        raise LookupError(
+            f"impossible de lire les groupes de l'annuaire ({type(e).__name__}) : "
+            "the group must be given by its numeric ID") from e
+    found = mapping.get(ref.lower())
+    if found is None:
+        raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+    return found
+
+
+HTTP_RESPONSE_MAX = 1024 * 1024
+
+
+def _lldap_token() -> str:
+    body = json.dumps({"username": _conf.LLDAP_ADMIN_USERNAME,
+                       "password": _conf.LDAP_BIND_PASSWORD}).encode()
+    req = urllib.request.Request(
+        f"{_conf.LLDAP_HTTP_URL}/auth/simple/login", data=body,
+        headers={"Content-Type": "application/json"}, method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=_conf.LDAP_TIMEOUT) as r:  # nosec B310 - http(s) only, checked on save
+        token = json.loads(r.read(HTTP_RESPONSE_MAX).decode()).get("token")
+    if not token:
+        raise RuntimeError("LLDAP login refused")
+    return token
+
+
+def _graphql(query: str, variables: dict) -> dict:
+    token = _lldap_token()
+    body = json.dumps({"query": query, "variables": variables}).encode()
+    req = urllib.request.Request(
+        f"{_conf.LLDAP_HTTP_URL}/api/graphql", data=body,
+        headers={"Authorization": f"Bearer {token}",
+                 "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=_conf.LDAP_TIMEOUT) as r:  # nosec B310 - http(s) only, checked on save
+        data = json.loads(r.read(HTTP_RESPONSE_MAX).decode())
+    if data.get("errors"):
+        raise RuntimeError("GraphQL: " + str(data["errors"][0].get("message", "erreur")))
+    return data["data"]

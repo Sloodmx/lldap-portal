@@ -1,0 +1,441 @@
+"""JSON file storage: invites, managed accounts and in-memory signups."""
+
+import hmac
+import json
+import logging
+import math
+import os
+import secrets
+import threading
+import time
+
+from i18n import t
+
+from portal.settings import ACCOUNTS_PATH, DataDirError, _data_dir_hint
+from portal.constants import (
+    CODE_MAX_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL, CONTROL_CHARS_RE,
+    INVITE_CODE_ALPHABET, INVITE_CODE_LEN, MAX_CODES_PER_ADDRESS_HOUR,
+    MAX_CODES_PER_INVITE, SIGNUP_TOKEN_RE, SIGNUP_TTL)
+from portal.auditlog import audit
+from portal.security import _code_hash, _hash
+from portal._lazy import LazyModule
+
+_conf = LazyModule("portal.settings")
+_directory = LazyModule("portal.directory")
+_routes_admin = LazyModule("portal.routes_admin")
+
+_invites_lock = threading.Lock()
+
+
+def _read_invites() -> list:
+    try:
+        with open(_conf.INVITES_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+
+
+def _write_invites(items: list):
+    tmp = _conf.INVITES_PATH + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(_conf.INVITES_PATH) or ".", exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, _conf.INVITES_PATH)
+    except OSError as e:
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+
+
+def _invite_usable(inv: dict) -> bool:
+    return (not inv["revoked"]
+            and inv["uses_left"] > 0
+            and inv["expires_at"] > time.time())
+
+
+def find_invite_by_code(code: str):
+    h = _hash(code)
+    with _invites_lock:
+        for inv in _read_invites():
+            if hmac.compare_digest(inv["code_hash"], h) and _invite_usable(inv):
+                return dict(inv)
+    return None
+
+
+INVITE_NAME_MAX = 80
+
+
+def clean_invite_name(raw) -> str:
+    text = CONTROL_CHARS_RE.sub(" ", str(raw or "")).replace('"', "'")
+    return " ".join(text.split())[:INVITE_NAME_MAX]
+
+
+def create_invite(apps: list, uses: int, days: int, name: str = ""):
+    code = "".join(secrets.choice(INVITE_CODE_ALPHABET) for _ in range(INVITE_CODE_LEN))
+    inv = {
+        "id": secrets.token_hex(6),
+        "name": clean_invite_name(name),
+        "code_hash": _hash(code),
+        "apps": apps,
+        "uses_total": uses,
+        "uses_left": uses,
+        "expires_at": time.time() + days * 86400,
+        "created_at": time.time(),
+        "revoked": False,
+    }
+    with _invites_lock:
+        items = _read_invites()
+        items.append(inv)
+        _write_invites(items)
+    return inv["id"], code
+
+
+def list_invites() -> list:
+    now = time.time()
+    with _invites_lock:
+        items = _read_invites()
+    out = []
+    for inv in sorted(items, key=lambda i: i["created_at"], reverse=True):
+        if inv["revoked"]:
+            status = "Revoked"
+        elif inv["expires_at"] <= now:
+            status = "Expired"
+        elif inv["uses_left"] <= 0:
+            status = "Used up"
+        else:
+            status = "Active"
+        out.append({
+            "id": inv["id"],
+            "name": inv.get("name", ""),
+            "apps": ", ".join(_conf.APP_GROUPS.get(a, {}).get("label", a) for a in inv["apps"]),
+            "uses_left": inv["uses_left"],
+            "uses_total": inv["uses_total"],
+            "expires": time.strftime("%Y-%m-%d %H:%M", time.localtime(inv["expires_at"])),
+            "status": status,
+            "active": status == "Active",
+            "uses_used": inv["uses_total"] - inv["uses_left"],
+        })
+    return out
+
+
+def revoke_invite(invite_id: str) -> bool:
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if inv["id"] == invite_id:
+                inv["revoked"] = True
+                _write_invites(items)
+                return True
+    return False
+
+
+def purge_inactive_invites() -> int:
+    with _invites_lock:
+        items = _read_invites()
+        keep = [inv for inv in items if _invite_usable(inv)]
+        removed = len(items) - len(keep)
+        if removed:
+            _write_invites(keep)
+    return removed
+
+
+def reserve_invite(invite_id: str) -> bool:
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if inv["id"] == invite_id:
+                if not _invite_usable(inv):
+                    return False
+                inv["uses_left"] -= 1
+                _write_invites(items)
+                return True
+    return False
+
+
+def reserve_code_send(invite_id: str) -> bool:
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if inv["id"] == invite_id:
+                if inv.get("codes_sent", 0) >= MAX_CODES_PER_INVITE:
+                    return False
+                inv["codes_sent"] = inv.get("codes_sent", 0) + 1
+                _write_invites(items)
+                return True
+    return False
+
+
+def release_invite(invite_id: str):
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if inv["id"] == invite_id:
+                inv["uses_left"] += 1
+                _write_invites(items)
+                return
+
+
+_accounts_lock = threading.Lock()
+ACCOUNT_STATES = ("active", "access_removed", "deleted")
+
+
+def _read_accounts() -> list:
+    try:
+        with open(ACCOUNTS_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:
+        logging.getLogger("app").error("accounts file unreadable (%s): %s", ACCOUNTS_PATH, e)
+        return []
+
+
+def _write_accounts(items: list):
+    tmp = ACCOUNTS_PATH + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(ACCOUNTS_PATH) or ".", exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, ACCOUNTS_PATH)
+    except OSError as e:
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+
+
+def record_account(s: dict, ip: str):
+    item = {
+        "username": s["username"],
+        "email": s["email"],
+        "invite_id": s["invite_id"],
+        "invite_name": s.get("invite_name", ""),
+        "apps": list(s["apps"]),
+        "created_at": time.time(),
+        "ip": ip,
+        "state": "active",
+        "changed_at": None,
+    }
+    with _accounts_lock:
+        items = [a for a in _read_accounts() if a.get("username") != s["username"]]
+        items.append(item)
+        _write_accounts(items)
+
+
+def get_account(username: str):
+    with _accounts_lock:
+        for a in _read_accounts():
+            if a.get("username") == username:
+                return dict(a)
+    return None
+
+
+def set_account_state(username: str, state: str):
+    with _accounts_lock:
+        items = _read_accounts()
+        for a in items:
+            if a.get("username") == username:
+                a["state"] = state
+                a["changed_at"] = time.time()
+        _write_accounts(items)
+
+
+def remove_accounts(usernames) -> int:
+    drop = set(usernames)
+    if not drop:
+        return 0
+    with _accounts_lock:
+        items = _read_accounts()
+        kept = [a for a in items if a.get("username") not in drop]
+        if len(kept) != len(items):
+            _write_accounts(kept)
+        return len(items) - len(kept)
+
+
+def list_accounts() -> list:
+    with _accounts_lock:
+        items = _read_accounts()
+    out = []
+    for a in sorted(items, key=lambda i: i.get("created_at", 0), reverse=True):
+        state = a.get("state") if a.get("state") in ACCOUNT_STATES else "active"
+        out.append({
+            "username": a.get("username", ""),
+            "email": a.get("email", ""),
+            "invite_id": a.get("invite_id", ""),
+            "invite_name": a.get("invite_name", ""),
+            "apps": ", ".join(_conf.APP_GROUPS.get(k, {}).get("label", k) for k in a.get("apps", [])),
+            "created": time.strftime("%Y-%m-%d %H:%M", time.localtime(a.get("created_at", 0))),
+            "state": state,
+        })
+    return out
+
+
+def accounts_by_invite() -> dict:
+    out: dict = {}
+    for a in list_accounts():
+        out.setdefault(a["invite_id"], []).append(a["username"])
+    return out
+
+
+_signups: dict[str, dict] = {}
+_signups_lock = threading.Lock()
+
+
+def _prune_signups(now: float):
+    for k in [k for k, s in _signups.items() if s["expires"] <= now]:
+        del _signups[k]
+
+
+_addr_lock = threading.Lock()
+_addr_sends: dict[str, list] = {}
+_addr_fails: dict[str, dict] = {}
+
+
+def address_send_allowed(email: str) -> bool:
+    key = _hash(email.lower())
+    now = time.time()
+    with _addr_lock:
+        times = [t for t in _addr_sends.get(key, []) if now - t < 3600]
+        allowed = len(times) < MAX_CODES_PER_ADDRESS_HOUR
+        if allowed:
+            times.append(now)
+        _addr_sends[key] = times
+        return allowed
+
+
+def address_locked(email: str) -> bool:
+    with _addr_lock:
+        rec = _addr_fails.get(_hash(email.lower()))
+        return bool(rec and rec["until"] > time.time())
+
+
+def record_address_failure(email: str):
+    key = _hash(email.lower())
+    now = time.time()
+    with _addr_lock:
+        rec = _addr_fails.setdefault(key, {"fails": 0, "until": 0.0})
+        if 0 < rec["until"] <= now:
+            rec["fails"], rec["until"] = 0, 0.0
+        rec["fails"] += 1
+        if rec["fails"] >= CODE_MAX_ATTEMPTS:
+            rec["fails"], rec["until"] = 0, now + CODE_TTL
+
+
+def start_signup(invite: dict, username: str, display_name: str, email: str,
+                 password: str, code: str, invite_code: str = "") -> str:
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _signups_lock:
+        _prune_signups(now)
+        _signups[_hash(token)] = {
+            "invite_id": invite["id"],
+            "invite_name": invite.get("name", ""),
+            "invite_code": invite_code,
+            "apps": list(invite["apps"]),
+            "username": username,
+            "display_name": display_name,
+            "email": email,
+            "password": password,
+            "code_hash": _code_hash(code),
+            "code_expires": now + CODE_TTL,
+            "last_sent": now,
+            "attempts": 0,
+            "busy": False,
+            "expires": now + SIGNUP_TTL,
+        }
+    return token
+
+
+def get_signup(token: str):
+    if not SIGNUP_TOKEN_RE.fullmatch(token or ""):
+        return None
+    with _signups_lock:
+        s = _signups.get(_hash(token))
+        if s is None or s["expires"] <= time.time():
+            return None
+        return dict(s)
+
+
+def check_code(token: str, code: str) -> str:
+    now = time.time()
+    key = _hash(token)
+    with _signups_lock:
+        s = _signups.get(key)
+        if s is None or s["expires"] <= now:
+            return "missing"
+        if s["busy"]:
+            return "busy"
+        if s["code_expires"] <= now:
+            return "expired"
+        s["attempts"] += 1
+        if hmac.compare_digest(s["code_hash"], _code_hash(code)):
+            s["busy"] = True
+            return "ok"
+        if s["attempts"] >= CODE_MAX_ATTEMPTS:
+            del _signups[key]
+            return "locked"
+        return "wrong"
+
+
+def set_new_code(token: str, code: str) -> int:
+    now = time.time()
+    with _signups_lock:
+        s = _signups.get(_hash(token))
+        if s is None or s["expires"] <= now:
+            return -1
+        wait = CODE_RESEND_SECONDS - (now - s["last_sent"])
+        if wait > 0:
+            return math.ceil(wait)
+        s["code_hash"] = _code_hash(code)
+        s["code_expires"] = now + CODE_TTL
+        s["last_sent"] = now
+        return 0
+
+
+def create_account_from_signup(s: dict, ip: str = "-") -> str:
+    username = s["username"]
+    display_name = s.get("display_name") or username
+    invite_id = s["invite_id"]
+
+    if not reserve_invite(invite_id):
+        return "exhausted"
+
+    created = False
+    try:
+        _directory._graphql(_directory.CREATE_USER, {"user": {"id": username, "email": s["email"],
+                                        "displayName": display_name}})
+        created = True
+        _directory.set_ldap_password(f"uid={username},{_conf.LDAP_BASE_DN}", s["password"])
+        for app_key in s["apps"]:
+            role = _conf.APP_GROUPS.get(app_key)
+            if role is None:
+                audit("signup", "role_absent", ip=ip, username=username,
+                      role=app_key)
+                continue
+            gid = _directory.group_id_for(role["group"])
+            if gid in _routes_admin.RESERVED_GROUP_IDS:
+                raise LookupError("group reserved for LLDAP administration")
+            _directory._graphql(_directory.ADD_TO_GROUP, {"u": username, "g": gid})
+    except Exception as e:
+        if created:
+            try:
+                _directory._graphql(_directory.DELETE_USER, {"u": username})
+            except Exception:
+                audit("signup", "rollback_failed", ip=ip, username=username)
+        release_invite(invite_id)
+        audit("signup", "ldap_failed", ip=ip, username=username,
+              error=type(e).__name__, detail=str(e))
+        return "failed"
+    return "ok"
+
+
+def finish_signup(token: str, success: bool):
+    key = _hash(token or "")
+    with _signups_lock:
+        if success:
+            _signups.pop(key, None)
+        elif key in _signups:
+            _signups[key]["busy"] = False

@@ -1,0 +1,230 @@
+"""Password reset logic: user lookup, reset tokens and notifications."""
+
+import math
+import re
+import secrets
+import threading
+import time
+
+from flask import make_response, render_template
+from ldap3.utils.conv import escape_filter_chars
+
+from portal.constants import EMAIL_RE
+from portal.auditlog import audit
+from portal.security import _hash
+from portal.directory import _ldap_connect
+from portal.mail import send_password_changed_email, send_reset_email
+from portal.turnstile import turnstile_context
+from portal._lazy import LazyModule
+
+_conf = LazyModule("portal.settings")
+_routes_public = LazyModule("portal.routes_public")
+
+MAX_IDENTIFIER_LEN = 254
+RESET_TOKEN_RE = re.compile(r"[a-zA-Z0-9_-]{8,128}")
+RESET_TTL_SECONDS = 24 * 3600
+RESET_PUBLIC_ERROR = "The password reset service is temporarily unavailable."
+
+_reset_cooldowns: dict[str, float] = {}
+_reset_cooldowns_lock = threading.Lock()
+
+
+def reserve_reset_slot(identifier: str) -> int:
+    now = time.monotonic()
+    key = _hash(identifier)
+    with _reset_cooldowns_lock:
+        for k in [k for k, t in _reset_cooldowns.items() if now - t >= _conf.RESET_COOLDOWN]:
+            del _reset_cooldowns[k]
+        last = _reset_cooldowns.get(key)
+        if last is not None:
+            return max(1, math.ceil(_conf.RESET_COOLDOWN - (now - last)))
+        _reset_cooldowns[key] = now
+        return 0
+
+
+def _ref(value: str) -> str:
+    return _hash(value)[:10]
+
+
+def _token_ref(token: str) -> str:
+    return _hash(token)[:10]
+
+
+def reset_problem():
+    if not _conf.RESET_BIND_DN or not _conf.RESET_BIND_PASSWORD:
+        return "reset service account missing"
+    if not _conf.LDAP_HOST or not _conf.LDAP_BASE_DN:
+        return "LDAP directory incomplete"
+    if not _conf.APP_URL:
+        return "public URL missing (required for reset links)"
+    return None
+
+
+def _first(entry, name: str) -> str:
+    try:
+        value = entry[name].value
+    except Exception:
+        return ""
+    if isinstance(value, (list, tuple)):
+        value = value[0] if value else ""
+    return str(value or "").strip()
+
+
+def _all(entry, name: str) -> list:
+    try:
+        return [str(v) for v in entry[name].values]
+    except Exception:
+        return []
+
+
+def _cn(dn: str) -> str:
+    return dn.split(",")[0].split("=", 1)[-1]
+
+
+def find_user(query: str):
+    q = escape_filter_chars(query)
+    conn = _ldap_connect(_conf.RESET_BIND_DN, _conf.RESET_BIND_PASSWORD)
+    try:
+        conn.search(_conf.LDAP_BASE_DN, f"(&(objectClass=person)(|(uid={q})(mail={q})))",
+                    attributes=["uid", "mail", "memberOf"])
+        if conn.result.get("result") != 0:
+            raise RuntimeError("LDAP search refused")
+        if len(conn.entries) != 1:
+            return None
+        entry = conn.entries[0]
+        uid = _first(entry, "uid")
+        if not uid:
+            return None
+        return {
+            "dn": entry.entry_dn,
+            "uid": uid,
+            "mail": _first(entry, "mail").lower(),
+            "groups": [g.lower() for g in _all(entry, "memberOf")],
+        }
+    finally:
+        conn.unbind()
+
+
+# Accounts that can administer the directory never get a reset link by email:
+# a compromised mailbox must not turn into a directory takeover.
+PRIVILEGED_RESET_GROUPS = frozenset({"lldap_admin", "lldap_password_manager"})
+
+
+def _reset_group_allowed(groups: list) -> bool:
+    names = {_cn(g).lower() for g in groups}
+    if names.intersection(PRIVILEGED_RESET_GROUPS):
+        return False
+    if not _conf.RESET_ALLOWED_GROUPS:
+        return True
+    return bool(names.intersection(_conf.RESET_ALLOWED_GROUPS))
+
+
+def _is_service_account(uid: str) -> bool:
+    uid = (uid or "").lower()
+    return bool(uid) and uid in {(_conf.RESET_BIND_USER or "").lower(),
+                                 (_conf.LLDAP_ADMIN_USERNAME or "").lower()}
+
+
+_resets: dict[str, dict] = {}
+_resets_lock = threading.Lock()
+
+
+def create_reset_token(user_dn: str, uid: str, mail: str = "") -> str:
+    token = secrets.token_urlsafe(32)
+    now = time.monotonic()
+    with _resets_lock:
+        # Expired links, and any older link for the same account, stop working.
+        for k in [k for k, v in _resets.items()
+                  if v["expires"] <= now or (v["uid"] == uid and not v["busy"])]:
+            del _resets[k]
+        _resets[_hash(token)] = {"dn": user_dn, "uid": uid, "mail": mail,
+                                 "expires": now + RESET_TTL_SECONDS, "busy": False}
+    return token
+
+
+def peek_reset(token: str):
+    """Username behind a usable reset link, without consuming it."""
+    with _resets_lock:
+        entry = _resets.get(_hash(token))
+        if entry and not entry["busy"] and entry["expires"] > time.monotonic():
+            return entry["uid"]
+    return None
+
+
+def is_reset_token_valid(token: str) -> bool:
+    with _resets_lock:
+        entry = _resets.get(_hash(token))
+        return bool(entry and not entry["busy"]
+                    and entry["expires"] > time.monotonic())
+
+
+def begin_reset(token: str):
+    with _resets_lock:
+        entry = _resets.get(_hash(token))
+        if not entry or entry["busy"] or entry["expires"] <= time.monotonic():
+            return None
+        entry["busy"] = True
+        return {"dn": entry["dn"], "uid": entry["uid"], "mail": entry.get("mail", "")}
+
+
+def finish_reset(token: str, success: bool):
+    key = _hash(token)
+    with _resets_lock:
+        if success:
+            entry = _resets.pop(key, None)
+            if entry is not None:
+                for k in [k for k, v in _resets.items() if v["uid"] == entry["uid"]]:
+                    del _resets[k]
+        elif key in _resets:
+            _resets[key]["busy"] = False
+
+
+def _notify_password_changed(email: str, uid: str, ip: str):
+    try:
+        send_password_changed_email(email, uid, ip)
+        audit("password_change", "notified", ip, username=uid, email=_ref(email))
+    except Exception as e:
+        audit("password_change", "mail_failed", ip, username=uid, error=type(e).__name__)
+
+
+def _process_reset(query_input: str, ip: str):
+    try:
+        user = find_user(query_input)
+        if not user:
+            audit("reset_request", "user_not_found", ip, identifier=_ref(query_input))
+            return
+        uid, email = user["uid"], user["mail"]
+        if _is_service_account(uid) or not _reset_group_allowed(user["groups"]):
+            audit("reset_request", "not_in_group", ip, identifier=_ref(query_input),
+                  username=uid,
+                  groups=", ".join(_cn(g) for g in user["groups"]) or "aucun")
+            return
+        if not email or not EMAIL_RE.fullmatch(email):
+            audit("reset_request", "no_valid_email", ip, identifier=_ref(query_input),
+                  username=uid)
+            return
+        wait = reserve_reset_slot(uid)
+        if wait:
+            audit("reset_request", "cooldown", ip, identifier=_ref(query_input),
+                  username=uid, retry_after=wait)
+            return
+        token = create_reset_token(user["dn"], uid, email)
+        send_reset_email(email, uid, f"{_conf.APP_URL}/reset/{token}")
+        audit("reset_request", "email_sent", ip, identifier=_ref(query_input),
+              username=uid, email=_ref(email), token=_token_ref(token))
+    except Exception as e:
+        audit("reset_request", "error", ip, identifier=_ref(query_input),
+              error=type(e).__name__)
+
+
+def _forgot_page(error=None, status=200):
+    return make_response(render_template(
+        "forgot.html", app_name=_conf.APP_NAME, error=error, login_url=_conf.LOGIN_URL,
+        **turnstile_context()), status)
+
+
+def _reset_page(state: str, status: int = 200, **ctx):
+    if state == "form":
+        ctx.setdefault("rules", _routes_public.password_rules())
+    return make_response(render_template(
+        "reset.html", app_name=_conf.APP_NAME, state=state, login_url=_conf.LOGIN_URL, **ctx), status)

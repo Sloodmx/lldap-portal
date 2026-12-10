@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ _("Email sent") }}</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
-  <link rel="stylesheet" href="/static/css/fonts.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <link rel="stylesheet" href="/theme.css">
   <script src="/static/js/forms.js" defer></script>
@@ -51,8 +50,6 @@
         {% if login_url %}<p class="back-link"><a href="{{ login_url }}">{{ _("← Back to sign-in") }}</a></p>{% endif %}
       </div>
     </div>
-
-    <p class="jelly-footer">{{ _("Secure password reset powered by {app}", app=app_name)|upper }}</p>
   </div>
 </body>
 </html>

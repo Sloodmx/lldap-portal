@@ -1,5 +1,7 @@
 # LLDAP Portal
 
+[![Trivy scan](https://github.com/Sloodmx/lldap-portal/actions/workflows/trivy.yml/badge.svg?branch=main)](https://github.com/Sloodmx/lldap-portal/actions/workflows/trivy.yml)
+
 A small self-hosted web app that adds the missing self-service pieces to [LLDAP](https://github.com/lldap/lldap):
 
 - **Invitations**: you create a link, the invited person picks a username and password, confirms their email with a 6-digit code, and the account is created in LLDAP and added to the groups of the roles you chose.
@@ -244,7 +246,11 @@ All files are created with `0600` permissions. **Back up this folder.**
 ## Security
 
 - Rate limiting on every sensitive route, plus per-address limits on email codes.
-- Optional Cloudflare Turnstile on public forms.
+- Optional Cloudflare Turnstile on public forms. A solved challenge is accepted once (plus one accidental double submit within 10 seconds), and the hostname in Cloudflare's answer must match `APP_URL`.
+- The admin network check (`ADMIN_ALLOWED_NETS`) uses the connection address and trusted `X-Forwarded-For` hops only, never the `CF-Connecting-IP` header, which a client reaching the proxy from a Cloudflare address could forge.
+- Admin login is limited per IP and globally: 20 failed attempts in 15 minutes from any address lock the admin login.
+- Changing the SMTP host, port or security mode requires the SMTP password again, so saved credentials cannot be redirected.
+- Log lines written to stdout are flattened to one line, so no value can forge an extra entry for CrowdSec.
 - CSRF protection: same-origin check on every POST (required on the admin area), `SameSite=Strict` cookies.
 - Strict Content Security Policy (no inline scripts or styles; only the app's own scripts and, when enabled, Turnstile), HSTS over HTTPS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
 - Admin sessions: `HttpOnly`, one-hour absolute lifetime, revocable server-side; changing the admin password signs every session out.
@@ -301,7 +307,7 @@ curl -i http://localhost:5000/healthz
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
-bandit -q -ll -r app.py entrypoint.py i18n.py i18n_fr.py
+bandit -q -ll -r app.py portal entrypoint.py i18n.py i18n_fr.py
 pip-audit -r requirements.txt --strict
 ```
 
@@ -310,7 +316,9 @@ On every push and pull request, GitHub Actions runs the tests, Bandit and pip-au
 Project layout:
 
 ```
-app.py               Flask app (routes, LDAP/GraphQL, email, audit)
+app.py               WSGI entry point (gunicorn app:app), facade over portal/
+portal/              Flask app: settings, security, storage, LDAP/GraphQL,
+                     email, Turnstile, password reset, public and admin routes
 entrypoint.py        Fixes data folder ownership and drops privileges
 i18n.py, i18n_fr.py  Translations (English keys, French strings)
 templates/           Public pages, admin console, shared form macros

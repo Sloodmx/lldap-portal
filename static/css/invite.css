@@ -18,7 +18,7 @@
   border-radius: .5em;
   background-color: rgba(22,22,22,.85);
   color: #cfcfcf;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--font, system-ui, sans-serif);
   font-weight: 600;
   letter-spacing: .5px;
   text-decoration: none;
@@ -155,7 +155,7 @@ select.jelly-input { appearance: none; }
   border-radius: .5em;
   background-color: rgba(22,22,22,.85);
   color: #cfcfcf;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--font, system-ui, sans-serif);
   font-weight: 600;
   letter-spacing: .5px;
   cursor: pointer;
@@ -198,7 +198,7 @@ select.jelly-input { appearance: none; }
   border-radius: .5em;
   background-color: rgba(22,22,22,.85);
   color: #cfcfcf;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--font, system-ui, sans-serif);
   font-weight: 600;
   letter-spacing: .5px;
   cursor: pointer;
