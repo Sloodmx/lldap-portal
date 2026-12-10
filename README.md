@@ -303,7 +303,7 @@ curl -i http://localhost:5000/healthz
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
-bandit -q -ll -r app.py entrypoint.py i18n.py i18n_fr.py
+bandit -q -ll -r app.py portal entrypoint.py i18n.py i18n_fr.py
 pip-audit -r requirements.txt --strict
 ```
 
@@ -312,7 +312,9 @@ On every push and pull request, GitHub Actions runs the tests, Bandit and pip-au
 Project layout:
 
 ```
-app.py               Flask app (routes, LDAP/GraphQL, email, audit)
+app.py               WSGI entry point (gunicorn app:app), facade over portal/
+portal/              Flask app: settings, security, storage, LDAP/GraphQL,
+                     email, Turnstile, password reset, public and admin routes
 entrypoint.py        Fixes data folder ownership and drops privileges
 i18n.py, i18n_fr.py  Translations (English keys, French strings)
 templates/           Public pages, admin console, shared form macros

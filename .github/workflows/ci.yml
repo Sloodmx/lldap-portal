@@ -29,7 +29,7 @@ jobs:
         run: python -m pytest -q
 
       - name: Bandit (static security analysis)
-        run: bandit -q -ll -r app.py entrypoint.py i18n.py i18n_fr.py
+        run: bandit -q -ll -r app.py portal entrypoint.py i18n.py i18n_fr.py
 
       - name: pip-audit (known vulnerabilities in dependencies)
         run: pip-audit -r requirements.txt --strict
