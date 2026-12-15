@@ -738,3 +738,19 @@ body::after {
   gap: .3rem 1.1rem;
 }
 .rules li { white-space: nowrap; }
+/* Corner logo: bigger. Logos are often drawn on a wide canvas with empty
+   margins (the Jellyflix one fills about 75% x 40% of it), so the image is
+   sized by height and nudged so the drawing itself sits in the corner. */
+.page-header img {
+  top: 0;
+  left: max(4px, 2.2vw);
+  height: 120px;
+  max-height: none;
+  max-width: 320px;
+  width: auto;
+}
+body { padding-top: 104px; }
+@media (max-width: 520px) {
+  .page-header img { top: -6px; left: 0; height: 88px; max-height: none; max-width: 220px; }
+  body { padding-top: 76px; }
+}
