@@ -730,3 +730,11 @@ body::after {
 .card-body.is-centered { text-align: left; }
 .card-body.is-centered .icon-wrap { margin-left: 0; margin-right: auto; }
 .card-body.is-centered h2 { font-size: 1.1rem; }
+/* Password rules: each rule stays on one line ("Un caractère spécial (! ? # - …)"
+   was split in the two-column grid); rules wrap as whole items instead. */
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1.1rem;
+}
+.rules li { white-space: nowrap; }
