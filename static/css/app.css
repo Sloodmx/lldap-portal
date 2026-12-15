@@ -570,3 +570,163 @@ a.jelly-btn:hover { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .rules li::before { transition: none; }
 }
+
+
+/* ==========================================================================
+   Streaming theme (matches the Jellyflix skin for Jellyfin)
+   Logo in the top-left corner, one dark translucent panel over a darkened
+   backdrop, Inter, bold left-aligned title, translucent inputs, solid accent
+   button. The backdrop image is optional (Settings > Background image URL).
+   ========================================================================== */
+@font-face {
+  font-family: "Portal Inter";
+  src: url("/static/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --font: "Portal Inter", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --surface: transparent;
+  --surface-2: rgba(255, 255, 255, .06);
+  --border-strong: rgba(255, 255, 255, .16);
+  --text-muted: rgba(255, 255, 255, .62);
+  --radius-sm: 8px;
+}
+html {
+  background: #141414;
+  min-height: 100%;
+}
+body {
+  position: relative;
+  background: #141414;
+  font-weight: 400;
+}
+/* Backdrop: the configured image, darkened toward the panel. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+body::before {
+  background: var(--page-bg-image, none) center / cover no-repeat;
+}
+body::after {
+  background:
+    radial-gradient(ellipse at center, rgba(20, 20, 20, .45) 0%, rgba(20, 20, 20, .92) 75%),
+    linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 22%);
+}
+.page-wrapper {
+  position: relative;
+  z-index: 1;
+  max-width: 440px;
+  gap: 0;
+  padding: 44px 40px 30px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(14, 14, 16, .86) 0%, rgba(8, 8, 10, .94) 100%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  animation: portal-in .35s cubic-bezier(.2, .8, .2, 1) both;
+}
+/* Opacity only: a transform would trap the fixed logo inside the panel. */
+@keyframes portal-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* Logo pinned in the corner, like the streaming app header. */
+.page-header {
+  align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 22px;
+}
+.page-header img {
+  position: fixed;
+  top: 22px;
+  left: max(16px, 3.5vw);
+  max-width: 190px;
+  max-height: 48px;
+  width: auto;
+  z-index: 2;
+}
+.server-title {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.subtitle {
+  max-width: none;
+  font-size: .95rem;
+  line-height: 1.5;
+}
+.card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.card-body,
+.card-body.is-centered {
+  padding: 0;
+}
+.jelly-label {
+  font-size: .8rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .62);
+}
+.jelly-input {
+  min-height: 50px;
+  padding: .7em 1em;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.jelly-input:hover { border-color: rgba(255, 255, 255, .3); }
+.jelly-input:focus {
+  border-color: #fff;
+  box-shadow: none;
+  background: rgba(255, 255, 255, .08);
+}
+.jelly-input::placeholder { color: rgba(255, 255, 255, .4); }
+.jelly-btn {
+  min-height: 46px;
+  margin-top: 1.5rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.jelly-btn--ghost {
+  background: rgba(255, 255, 255, .1);
+  border-color: transparent;
+}
+.jelly-btn--ghost:hover { background: rgba(255, 255, 255, .18); border-color: transparent; }
+.back-link a {
+  color: rgba(255, 255, 255, .7);
+  font-weight: 500;
+}
+.back-link a:hover { color: #fff; }
+.error-box { border-radius: 6px; }
+.turnstile-wrap { margin-top: 1.1rem; }
+/* Steps (invitation): a quiet row above the panel content. */
+.steps { width: 100%; justify-content: flex-start; margin-bottom: 18px; }
+@media (max-width: 520px) {
+  body { align-items: flex-start; padding-top: 88px; }
+  .page-wrapper {
+    padding: 30px 22px 24px;
+    border-radius: 12px;
+  }
+  .page-header img { top: 18px; max-height: 40px; }
+  .server-title { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-wrapper { animation: none; }
+}
+/* Status panels (done, invalid, email sent): left-aligned like the forms. */
+.card-body.is-centered { text-align: left; }
+.card-body.is-centered .icon-wrap { margin-left: 0; margin-right: auto; }
+.card-body.is-centered h2 { font-size: 1.1rem; }

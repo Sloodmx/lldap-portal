@@ -95,6 +95,10 @@ docker compose pull lldap-portal && docker compose up -d lldap-portal
 | `/admin` | Administrator | Invitations, accounts, audit log, configuration |
 | `/healthz` | Monitoring | `200` when the app and its data folder are healthy, `503` otherwise |
 
+### Look
+
+The public pages use a streaming sign-in look: logo in the top-left corner, one dark panel with a bold title, Inter font and a solid accent button. Set **Background image URL** (Settings > General) to put an image behind them, darkened toward the panel; a Jellyfin server's `/Branding/Splashscreen` works well. The font is bundled (Inter, SIL Open Font License), nothing is loaded from a third party.
+
 ### Signup flow
 
 1. **Account**: username, email, password and confirmation. The password rules (10 characters, an uppercase letter, a digit, a special character) are listed under the field and tick green as you type, and a hint shows whether the confirmation matches. Errors appear under the field they concern. A button shows or hides the passwords.
@@ -189,7 +193,7 @@ All optional. They only pre-fill the configuration until it is first saved in th
 | `APP_UID`, `APP_GID` | User the container drops to (default 1000) |
 | `SETTINGS_PATH`, `INVITES_PATH`, `ACCOUNTS_PATH`, `AUDIT_LOG_PATH` | Override individual file locations |
 | `SECRET_KEY` | Session signing key (otherwise generated in `.secret_key`) |
-| `APP_NAME`, `APP_URL`, `APP_LOGO_URL`, `APP_FAVICON_URL`, `DEFAULT_LANG`, `APP_ACCENT_COLOR`, `APP_BUTTON_BORDER_COLOR` | General settings |
+| `APP_NAME`, `APP_URL`, `APP_LOGO_URL`, `APP_FAVICON_URL`, `APP_BACKGROUND_URL`, `DEFAULT_LANG`, `APP_ACCENT_COLOR`, `APP_BUTTON_BORDER_COLOR` | General settings |
 | `SERVICE_URL`, `SERVICE_LABEL` | Button on the signup confirmation page (“Open <label>”, or “Continue” without a label) |
 | `TRUSTED_PROXIES` | Comma-separated CIDRs allowed to set `X-Forwarded-*` |
 | `ADMIN_ALLOWED_NETS` | Comma-separated CIDRs allowed to open `/admin` (default: localhost and private networks) |

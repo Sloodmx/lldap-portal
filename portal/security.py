@@ -18,7 +18,7 @@ _conf = LazyModule("portal.settings")
 
 def _csp(turnstile: bool, admin: bool = False) -> str:
     img = "'self'"
-    for url in (_conf.LOGO_URL, _conf.FAVICON_URL):
+    for url in (_conf.LOGO_URL, _conf.FAVICON_URL, _conf.BACKGROUND_URL):
         parsed = urlparse(url) if url else None
         if parsed and parsed.scheme in ("http", "https") and parsed.netloc:
             origin = f"{parsed.scheme}://{parsed.netloc}"

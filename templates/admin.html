@@ -423,6 +423,12 @@
                      placeholder="https://auth.example.com/favicon.png" value="{{ values.favicon_url }}">
               <span class="hint">{{ _("Optional. Icon shown in the browser tab. Leave empty for the default LDAP icon.") }}</span>
             </div>
+            <div class="field field--wide">
+              <label for="background_url">{{ _("Background image URL") }}</label>
+              <input class="input" type="url" id="background_url" name="background_url" maxlength="300"
+                     placeholder="https://media.example.com/Branding/Splashscreen" value="{{ values.background_url }}">
+              <span class="hint">{{ _("Optional. Image behind the public pages, darkened like a streaming sign-in page (Jellyfin's splash screen works well). Leave empty for a plain dark background.") }}</span>
+            </div>
             <div class="field">
               <label for="service_url">{{ _("Link after signup") }}</label>
               <input class="input" type="url" id="service_url" name="service_url" maxlength="200"

@@ -691,3 +691,21 @@ select.input {
 /* Sober type: plain system font, no display face, no letter-spaced titles. */
 h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font-weight: 650; }
 .counters dd { font-variant-numeric: tabular-nums; font-weight: 650; }
+
+
+/* Streaming theme: same font and darker palette as the public pages. */
+@font-face {
+  font-family: "Portal Inter";
+  src: url("/static/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --bg: #141414;
+  --panel: #1b1b1d;
+  --raised: #242427;
+  --line: #2f2f33;
+  --line-soft: #252528;
+  --sans: "Portal Inter", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+body.admin { font-weight: 400; }
