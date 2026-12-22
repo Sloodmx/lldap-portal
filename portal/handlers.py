@@ -9,7 +9,7 @@ from i18n import t
 from portal.webapp import app
 from portal.settings import DataDirError, _data_dir_writable
 from portal.auditlog import audit
-from portal.security import _csp, get_client_ip
+from portal.security import _csp, get_client_ip, safe_path
 from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
@@ -32,9 +32,19 @@ def security_headers(resp):
     return resp
 
 
+def _log_exception(exc_info):
+    # Flask's default message contains the full path, so a crash on /reset/<token>
+    # would write a working link to the container logs.
+    app.logger.error("Exception on %s [%s]", safe_path(request.path), request.method,
+                     exc_info=exc_info)
+
+
+app.log_exception = _log_exception
+
+
 @app.errorhandler(DataDirError)
 def data_dir_handler(e):
-    audit("data_dir", "error", get_client_ip(), path=request.path)
+    audit("data_dir", "error", get_client_ip(), path=safe_path(request.path))
     logging.getLogger("app").error("data folder: %s", e)
     admin_ctx = request.path.startswith("/admin")
     body = render_template(
@@ -50,7 +60,7 @@ def data_dir_handler(e):
 
 @app.errorhandler(429)
 def ratelimit_handler(e):
-    audit("rate_limited", "rate_limited", get_client_ip(), path=request.path)
+    audit("rate_limited", "rate_limited", get_client_ip(), path=safe_path(request.path))
     return t("Too many attempts. Try again later."), 429
 
 

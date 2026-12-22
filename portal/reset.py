@@ -105,9 +105,10 @@ def find_user(query: str):
         conn.unbind()
 
 
-# Accounts that can administer the directory never get a reset link by email:
+# Accounts that can administer or read the whole directory never get a reset link by email:
 # a compromised mailbox must not turn into a directory takeover.
-PRIVILEGED_RESET_GROUPS = frozenset({"lldap_admin", "lldap_password_manager"})
+PRIVILEGED_RESET_GROUPS = frozenset({"lldap_admin", "lldap_password_manager",
+                                     "lldap_strict_readonly"})
 
 
 def _reset_group_allowed(groups: list) -> bool:
@@ -177,6 +178,13 @@ def finish_reset(token: str, success: bool):
                     del _resets[k]
         elif key in _resets:
             _resets[key]["busy"] = False
+
+
+def forget_resets(uid: str):
+    """Drop every link of an account: its username may be taken by someone else later."""
+    with _resets_lock:
+        for k in [k for k, v in _resets.items() if v["uid"].lower() == uid.lower()]:
+            del _resets[k]
 
 
 def _notify_password_changed(email: str, uid: str, ip: str):

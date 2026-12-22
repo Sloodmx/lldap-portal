@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import secrets
+import tempfile
 import threading
 import unicodedata
 from urllib.parse import urlparse
@@ -44,12 +45,11 @@ def _data_dir_hint() -> str:
 
 
 def _data_dir_writable() -> bool:
-    probe = os.path.join(DATA_DIR, ".write-test")
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
-        with open(probe, "w", encoding="utf-8") as f:
-            f.write("ok")
-        os.remove(probe)
+        # A unique name: parallel health checks must not delete each other's file.
+        with tempfile.NamedTemporaryFile(dir=DATA_DIR, prefix=".write-test-") as f:
+            f.write(b"ok")
         return True
     except OSError:
         return False
@@ -247,6 +247,12 @@ def _parse_networks(value: str) -> list:
     return nets
 
 
+def ldap_tls_options() -> tuple:
+    """(verify the ldaps:// certificate, CA file or None), from the environment."""
+    verify = _env("LDAP_TLS_VERIFY", "true").lower() not in ("0", "false", "no", "off")
+    return verify, _env("LDAP_CA_FILE") or None
+
+
 ADMIN_ALLOWED_NETS = _parse_networks(_env(
     "ADMIN_ALLOWED_NETS",
     "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"))
@@ -320,8 +326,15 @@ def role_apps(roles: list) -> dict:
             for r in roles}
 
 
+# True when settings.json exists but could not be used. The defaults then have no
+# administrator password, which must not reopen the first-run setup page to anyone.
+SETTINGS_UNREADABLE = False
+
+
 def load_settings() -> dict:
+    global SETTINGS_UNREADABLE
     cfg = dict(ENV_DEFAULTS)
+    unreadable = False
     try:
         with open(SETTINGS_PATH, encoding="utf-8") as f:
             stored = json.load(f)
@@ -331,6 +344,12 @@ def load_settings() -> dict:
         logging.getLogger("app").error("settings file unreadable (%s): %s",
                                        SETTINGS_PATH, e)
         stored = None
+        unreadable = True
+    if stored is not None and not isinstance(stored, dict):
+        logging.getLogger("app").error("settings file invalid (%s): not a JSON object",
+                                       SETTINGS_PATH)
+        unreadable = True
+    SETTINGS_UNREADABLE = unreadable
     if isinstance(stored, dict):
         for key in ENV_DEFAULTS:
             if key in stored:

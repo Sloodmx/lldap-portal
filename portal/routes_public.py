@@ -43,7 +43,7 @@ def _labels(apps: list) -> list:
 
 def _set_signup_cookie(resp, token: str):
     resp.set_cookie(SIGNUP_COOKIE, token, max_age=SIGNUP_TTL,
-                    secure=_cookie_secure(),
+                    secure=_cookie_secure() or request.is_secure,
                     httponly=True, samesite="Strict", path="/")
 
 
@@ -142,6 +142,10 @@ def reset_password(token):
     if not _origin_ok():
         audit("password_change", "origin_rejected", ip, token=ref)
         return t("Origin not allowed."), 403
+
+    if account is None:
+        audit("password_change", "invalid_token", ip, token=ref)
+        return _reset_page("invalid", 410)
 
     password = request.form.get("password", "")
     confirm = request.form.get("confirm", "")
