@@ -31,7 +31,8 @@ def fix_ownership() -> None:
             print(f"[entrypoint] symbolic link skipped: {path}", file=sys.stderr)
             continue
         try:
-            os.chown(path, APP_UID, APP_GID)
+            # Never follow a link here: this runs as root in a folder the app can write to.
+            os.chown(path, APP_UID, APP_GID, follow_symlinks=path == DATA_DIR)
         except OSError as e:
             print(f"[entrypoint] chown skipped on {path}: {e}", file=sys.stderr)
 

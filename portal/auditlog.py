@@ -106,7 +106,7 @@ ERROR_RESULTS = {"ldap_failed", "mail_failed", "rollback_failed", "error"}
 
 def _audit_pair(key: str, value) -> str:
     text = CONTROL_CHARS_RE.sub("?", str(value))[:120].replace('"', "'")
-    return f'{key}="{text}"' if " " in text else f"{key}={text}"
+    return f'{key}="{text}"' if any(c.isspace() for c in text) else f"{key}={text}"
 
 
 def audit(event: str, result: str, ip: str, **fields):

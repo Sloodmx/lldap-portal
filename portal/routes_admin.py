@@ -21,7 +21,8 @@ from portal.settings import (
     data_files_status, get_settings, resolve_roles, roles_value, update_settings)
 from portal.constants import CONTROL_CHARS_RE, EMAIL_RE, INVITE_ID_RE, MAX_PASSWORD_LEN, USERNAME_RE
 from portal.auditlog import audit
-from portal.security import _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter
+from portal.security import (
+    _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
     accounts_by_invite, clean_invite_name, create_invite, get_account, list_accounts,
     list_invites, purge_inactive_invites, remove_accounts, revoke_invite,
@@ -30,6 +31,7 @@ from portal.directory import (
     DELETE_USER, REMOVE_FROM_GROUP, _graphql, _guard_managed_user, group_id_for,
     sync_accounts)
 from portal.mail import _smtp_error_detail, send_test_email
+from portal.reset import forget_resets
 from portal.validation import password_policy_problem
 from portal.turnstile import TURNSTILE_SITE_KEY_RE
 from portal._lazy import LazyModule
@@ -116,9 +118,19 @@ def _endpoint_id(field: str, value) -> tuple:
         return (value,)
     try:
         parsed = urlparse(value)
-        return (parsed.hostname or "", parsed.port)
+        # The scheme counts: https -> http would send the saved secret in clear text.
+        return (parsed.scheme, parsed.hostname or "", parsed.port)
     except ValueError:
         return (value,)
+
+
+def _current_password_ok(form) -> bool:
+    current = form.get("admin_current_password", "")
+    try:
+        return (len(current) <= MAX_PASSWORD_LEN
+                and check_password_hash(_conf.ADMIN_PASSWORD_HASH, current))
+    except ValueError:
+        return False
 
 
 SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
@@ -177,6 +189,13 @@ def _admin_setup_page(error=None, username="", status=200):
         username=username, error=error), status)
 
 
+def _setup_blocked_page():
+    return make_response(render_template(
+        "invite.html", app_name=_conf.APP_NAME, state="invalid", title=t("Service unavailable"),
+        error=t("The settings file exists but cannot be read. Restore it from a backup or fix its "
+                "permissions, then restart the container.")), 503)
+
+
 def _smtp_summary() -> list:
     labels = {"starttls": "STARTTLS", "ssl": "SSL", "none": "aucune"}
     return [
@@ -229,6 +248,8 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
 def admin_home():
     if not _is_admin():
         if not _conf.ADMIN_PASSWORD_HASH:
+            if _conf.SETTINGS_UNREADABLE:
+                return _setup_blocked_page()
             return _admin_setup_page()
         return _admin_login_page()
     return _admin_dashboard()
@@ -243,6 +264,10 @@ def admin_setup():
     if not _origin_ok():
         audit("admin_setup", "origin_rejected", ip)
         return t("Origin not allowed."), 403
+
+    if _conf.SETTINGS_UNREADABLE:
+        audit("admin_setup", "failed", ip, reason="settings_unreadable")
+        return _setup_blocked_page()
 
     username = (request.form.get("username") or "").strip().lower()
     password = request.form.get("password", "")
@@ -326,7 +351,7 @@ def admin_login():
 def admin_logout():
     if not _origin_ok():
         return t("Origin not allowed."), 403
-    session.clear()
+    _close_admin_session()
     return redirect(url_for("admin_home"))
 
 
@@ -455,18 +480,21 @@ def admin_save_settings():
     admin_user = (form.get("admin_username") or "").strip().lower()
     new_pass = form.get("admin_new_password", "")
     if (admin_user and admin_user != _conf.ADMIN_USERNAME) or new_pass:
-        current = form.get("admin_current_password", "")
-        try:
-            current_ok = (len(current) <= MAX_PASSWORD_LEN
-                          and check_password_hash(_conf.ADMIN_PASSWORD_HASH, current))
-        except ValueError:
-            current_ok = False
-        if not current_ok:
+        if not _current_password_ok(form):
             audit("settings", "failed", ip, admin=session.get("admin_user"),
                   reason="current_password")
             return _admin_settings_page(
                 cfg, error=t("Enter the current administrator password to change "
                              "the administrator username or password."), status=400)
+    # Reset links are built from the public URL: a hijacked admin session must not be
+    # able to send every user's reset token to another site.
+    if (old_cfg.get("app_url")
+            and _endpoint_id("app_url", cfg["app_url"]) != _endpoint_id("app_url", old_cfg["app_url"])
+            and not _current_password_ok(form)):
+        audit("settings", "failed", ip, admin=session.get("admin_user"), reason="current_password")
+        return _admin_settings_page(
+            cfg, error=t("Changing the public URL requires the current administrator password "
+                         "(Admin access tab)."), status=400)
     if admin_user:
         if not USERNAME_RE.fullmatch(admin_user):
             return _admin_settings_page(
@@ -721,6 +749,7 @@ def admin_account_delete(username):
               admin=session.get("admin_user"))
         return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
+    forget_resets(username)
     remove_accounts([username])
     audit("account_delete", "deleted", ip, username=username, admin=session.get("admin_user"))
     return redirect(url_for("admin_accounts", done="deleted"))
@@ -778,7 +807,7 @@ def _audit_tail_lines() -> list:
         except OSError:
             continue
         budget -= len(chunk)
-        lines.extend(reversed(chunk.decode("utf-8", "replace").splitlines()))
+        lines.extend(reversed(chunk.decode("utf-8", "replace").split("\n")))
     return lines
 
 

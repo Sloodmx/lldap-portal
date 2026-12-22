@@ -150,7 +150,7 @@ Everything is set in the web interface and saved to `settings.json`. Secret fiel
 | Admin access | Admin username and password, sign out other sessions |
 | Diagnostics | Test email, audit log format (text or JSON), data folder and files |
 
-Changing the **SMTP server**, **LDAP URL** or **GraphQL URL** requires typing the related password again, so a saved secret is never sent to a new server.
+Changing the **SMTP server**, **LDAP URL** or **GraphQL URL** requires typing the related password again, so a saved secret is never sent to a new server. Going from `https://` to `http://` or from `ldaps://` to `ldap://` counts as a change. Changing the **public URL** once it is set requires the current administrator password (Admin access tab), because reset links are built from it.
 
 ### Two URLs for LLDAP
 
@@ -160,6 +160,8 @@ LLDAP exposes two interfaces and the portal uses both:
 | --- | --- | --- |
 | **LDAP URL** | Checking that a username or email is free; setting passwords (RFC 3062) | `ldap://lldap:3890` |
 | **GraphQL URL** | Creating the account, adding it to groups, removing access, deleting it, rolling back a failed signup | `http://lldap:17170` |
+
+With `ldaps://`, the server certificate is verified (trusted authority and host name). For a self-signed certificate or a private authority, mount the CA file and set `LDAP_CA_FILE` to its path. `LDAP_TLS_VERIFY=false` turns verification off: anyone on the network path can then read the passwords.
 
 LDAP cannot create users, so account management goes through LLDAP's web API (port 17170), using the technical account. Both URLs must be filled in.
 
@@ -177,7 +179,7 @@ Each role has a **display name** (what people see, e.g. `Media`) and an **LLDAP 
 
 When both keys are filled in, a Turnstile widget protects the signup form and the *Forgot password* page. Add your domain to the widget's hostnames in Cloudflare. To turn it off, empty the site key. The admin login is never behind Turnstile, so you can always fix the keys.
 
-Fields are checked **before** Turnstile, so a typo does not use up the token, and a token Cloudflare already accepted stays valid for 5 minutes from the same IP (a double submit or a back/forward navigation is not rejected as a duplicate).
+Fields are checked **before** Turnstile, so a typo does not use up the token, and a token Cloudflare already accepted can be reused once within 10 seconds from the same IP (an accidental double submit is not rejected as a duplicate).
 
 ### Environment variables
 
@@ -195,6 +197,7 @@ All optional. They only pre-fill the configuration until it is first saved in th
 | `ADMIN_ALLOWED_NETS` | Comma-separated CIDRs allowed to open `/admin` (default: localhost and private networks) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TIMEOUT` | Email |
 | `LLDAP_URL`, `LLDAP_BASE_DN`, `LLDAP_HTTP_URL`, `LLDAP_ADMIN_USERNAME`, `LLDAP_ADMIN_PASSWORD`, `LDAP_TIMEOUT` | Directory |
+| `LDAP_CA_FILE`, `LDAP_TLS_VERIFY` | `ldaps://` only, always read from the environment: CA file to trust, and `false` to skip certificate verification (not recommended) |
 | `RESET_BIND_USER`, `RESET_BIND_PASSWORD`, `RESET_ALLOWED_GROUPS`, `RESET_COOLDOWN_SECONDS`, `LOGIN_URL` | Password reset |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Anti-bot |
 | `AUDIT_LOG_FORMAT` | `text` (default) or `json` |
@@ -212,7 +215,7 @@ All optional. They only pre-fill the configuration until it is first saved in th
 
 - The response never reveals whether an account exists; the lookup and email happen in the background.
 - One request per account per cooldown (10 minutes by default). A new link invalidates the previous ones, and a successful reset invalidates them all.
-- Accounts in `lldap_admin` or `lldap_password_manager`, and the portal's own service accounts, never get a reset link: a compromised mailbox must not become a directory takeover.
+- Accounts in `lldap_admin`, `lldap_password_manager` or `lldap_strict_readonly`, and the portal's own service accounts, never get a reset link: a compromised mailbox must not become a directory takeover.
 - The token is only kept as a hash; the audit log records a short reference, never the token or the password.
 - After a successful change, the user gets a **password changed** email with the date, IP address and an *It was not me* button (can be turned off).
 
@@ -241,19 +244,25 @@ All files are created with `0600` permissions. **Back up this folder.**
 
 ### Admin access
 
-`/admin` answers only to localhost and private networks by default (it returns `404` to everyone else, including requests that arrive through a proxy from a public address). Change the list with the `ADMIN_ALLOWED_NETS` environment variable. If you need remote access, put it behind your VPN or your proxy's own authentication rather than opening it.
+`/admin` answers only to localhost and private networks by default (it returns `404` to everyone else, including requests that arrive through a proxy from a public address). Change the list with the `ADMIN_ALLOWED_NETS` environment variable. An `X-Forwarded-For` entry that is not a plain IP address is refused.
+
+Two setups to avoid, because every visitor then looks like a private address and can open `/admin`: a reverse proxy that does not send `X-Forwarded-For`, and port 5000 published on a host that is reachable from the internet (Docker may replace the visitor's address with its own gateway, notably over IPv6). Publish on `127.0.0.1` as in `docker-compose.example.yml`, or do not publish the port at all.
+
+If you need remote access, put it behind your VPN or your proxy's own authentication rather than opening it.
 
 ## Security
 
-- Rate limiting on every sensitive route, plus per-address limits on email codes.
+- Rate limiting on every sensitive route (IPv6 clients are counted per /64), plus per-address limits on email codes.
 - Optional Cloudflare Turnstile on public forms. A solved challenge is accepted once (plus one accidental double submit within 10 seconds), and the hostname in Cloudflare's answer must match `APP_URL`.
 - The admin network check (`ADMIN_ALLOWED_NETS`) uses the connection address and trusted `X-Forwarded-For` hops only, never the `CF-Connecting-IP` header, which a client reaching the proxy from a Cloudflare address could forge.
 - Admin login is limited per IP and globally: 20 failed attempts in 15 minutes from any address lock the admin login.
 - Changing the SMTP host, port or security mode requires the SMTP password again, so saved credentials cannot be redirected.
+- Reset tokens and invite codes are masked in every log, including rate-limit and crash entries.
+- If `settings.json` exists but cannot be read, the first-run setup page stays closed.
 - Log lines written to stdout are flattened to one line, so no value can forge an extra entry for CrowdSec.
 - CSRF protection: same-origin check on every POST (required on the admin area), `SameSite=Strict` cookies.
 - Strict Content Security Policy (no inline scripts or styles; only the app's own scripts and, when enabled, Turnstile), HSTS over HTTPS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
-- Admin sessions: `HttpOnly`, one-hour absolute lifetime, revocable server-side; changing the admin password signs every session out.
+- Admin sessions: `HttpOnly`, one-hour absolute lifetime, revocable server-side; logging out also invalidates copies of the cookie (until the container restarts); changing the admin password signs every session out.
 - Changing the admin username or password requires the current password.
 - Saved secrets are never sent to a new SMTP or LLDAP address without being typed again.
 - Privileged LLDAP accounts can neither be reset by email nor managed from the Accounts page.

@@ -219,6 +219,8 @@ FR_EXTRA = {
     "Current administrator password": "Mot de passe admin actuel",
     "Required only to change the administrator username or password.": "Requis seulement pour changer le nom d'utilisateur ou le mot de passe admin.",
     "Enter the current administrator password to change the administrator username or password.": "Entre le mot de passe admin actuel pour changer le nom d'utilisateur ou le mot de passe admin.",
+    "Changing the public URL requires the current administrator password (Admin access tab).": "Changer l'URL publique exige le mot de passe admin actuel (onglet Accès admin).",
+    "The settings file exists but cannot be read. Restore it from a backup or fix its permissions, then restart the container.": "Le fichier de configuration existe mais est illisible. Restaure-le depuis une sauvegarde ou corrige ses droits, puis redémarre le conteneur.",
     "Changing {field} requires typing the related password(s) again: {secrets}.": "Changer {field} exige de saisir à nouveau le ou les mots de passe associés : {secrets}.",
     "Invalid logo URL: it must start with https://": "URL du logo invalide : elle doit commencer par https://",
     'Access removed': 'Accès retiré',

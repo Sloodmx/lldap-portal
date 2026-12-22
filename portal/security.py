@@ -3,6 +3,9 @@
 import hashlib
 import hmac
 import ipaddress
+import re
+import secrets
+import threading
 import time
 from urllib.parse import urlparse
 
@@ -16,11 +19,14 @@ from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
 
+CSP_HOST_RE = re.compile(r"(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?")
+
+
 def _csp(turnstile: bool, admin: bool = False) -> str:
     img = "'self'"
     if _conf.LOGO_URL:
         parsed = urlparse(_conf.LOGO_URL)
-        if parsed.scheme in ("http", "https") and parsed.netloc:
+        if parsed.scheme in ("http", "https") and CSP_HOST_RE.fullmatch(parsed.netloc):
             img += f" {parsed.scheme}://{parsed.netloc}"
     if turnstile and not admin:
         extra = ("script-src 'self' https://challenges.cloudflare.com; "
@@ -32,6 +38,14 @@ def _csp(turnstile: bool, admin: bool = False) -> str:
             "font-src 'self'; "
             f"img-src {img}; "
             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+
+
+def safe_path(path: str) -> str:
+    """Request path for the logs, without the secret of a reset or invite link."""
+    for prefix in ("/reset/", "/invite/"):
+        if path.startswith(prefix):
+            return prefix + "***"
+    return path
 
 
 def _hash(value: str) -> str:
@@ -72,7 +86,9 @@ def _network_client_ip() -> str:
 
     Unlike get_client_ip(), CF-Connecting-IP is never honoured here: it is a request
     header that anyone able to reach the proxy from a Cloudflare address can set, so
-    it must not decide who reaches the admin area.
+    it must not decide who reaches the admin area. An X-Forwarded-For entry that is
+    not an IP address gives "" (refused): falling back to the proxy's own, usually
+    private, address would open the admin area to everyone behind that proxy.
     """
     remote = request.remote_addr or "0.0.0.0"  # nosec B104 - placeholder address, not a bind
     if not _is_trusted_hop(remote):
@@ -82,7 +98,7 @@ def _network_client_ip() -> str:
         try:
             ipaddress.ip_address(hop)
         except ValueError:
-            break
+            return ""
         if not _is_trusted_hop(hop):
             return hop
     return remote
@@ -114,8 +130,23 @@ def get_client_ip() -> str:
     return str(client)
 
 
+def _rate_limit_key() -> str:
+    """Client IP, grouped by /64 for IPv6: a single client usually owns a whole /64
+    and could otherwise get a fresh quota with every address in it."""
+    client = get_client_ip()
+    try:
+        ip = ipaddress.ip_address(client)
+    except ValueError:
+        return client
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((int(ip), 64), strict=False))
+    return client
+
+
 limiter = Limiter(
-    get_client_ip,
+    _rate_limit_key,
     app=app,
     default_limits=[],
     storage_uri="memory://",
@@ -166,8 +197,27 @@ def _pw_fingerprint() -> str:
     return _hash(_conf.ADMIN_PASSWORD_HASH or "")[:24]
 
 
+# Sessions closed with "Log out". The cookie itself is self-contained, so without this
+# a copy of it would keep working until it expires.
+_closed_sessions: dict = {}  # session id -> monotonic time after which the cookie is expired anyway
+_closed_sessions_lock = threading.Lock()
+
+
+def _close_admin_session():
+    sid = session.get("sid")
+    if _is_admin():
+        now = time.monotonic()
+        with _closed_sessions_lock:
+            for k in [k for k, until in _closed_sessions.items() if until <= now]:
+                del _closed_sessions[k]
+            _closed_sessions[sid] = now + app.permanent_session_lifetime.total_seconds() + 60
+    session.clear()
+
+
 def _is_admin() -> bool:
+    sid = session.get("sid")
     return (bool(session.get("admin"))
+            and bool(sid) and sid not in _closed_sessions
             and session.get("pw") == _pw_fingerprint()
             and session.get("epoch") == _conf.SESSION_EPOCH)
 
@@ -176,6 +226,7 @@ def _open_admin_session(username: str):
     session.clear()
     session.permanent = True
     session["admin"] = True
+    session["sid"] = secrets.token_urlsafe(16)
     session["admin_user"] = username
     session["pw"] = _pw_fingerprint()
     session["epoch"] = _conf.SESSION_EPOCH
@@ -187,5 +238,5 @@ def _open_admin_session(username: str):
 def _restrict_admin():
     if request.path == "/admin" or request.path.startswith("/admin/"):
         if not _admin_ip_ok():
-            audit("admin_access", "ip_denied", get_client_ip(), path=request.path)
+            audit("admin_access", "ip_denied", get_client_ip(), path=safe_path(request.path))
             abort(404)

@@ -5,14 +5,21 @@ import string
 
 USERNAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,31}")
 DISPLAY_NAME_RE = re.compile(r"[^\x00-\x1f\x7f]{1,80}")
-EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+# Plain addresses only. Characters with a special meaning in mail headers (< > ( ) , ; : ")
+# are refused: "x<victim@example.org>" would be delivered to victim@example.org while being
+# checked, rate limited and stored as another address.
+EMAIL_RE = re.compile(
+    r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9-]*[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]")
 INVITE_CODE_LEN = 10
 INVITE_CODE_ALPHABET = string.ascii_letters + string.digits
 INVITE_CODE_RE = re.compile(r"[A-Za-z0-9]{%d}" % INVITE_CODE_LEN)
 SIGNUP_TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{20,128}")
 INVITE_ID_RE = re.compile(r"[0-9a-f]{12}")
 CODE_RE = re.compile(r"[0-9]{6}")
-CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+# C0 and C1 control characters plus the Unicode line separators, which
+# str.splitlines() and many log viewers treat as a line break.
+CONTROL_CHARS_RE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 SIGNUP_COOKIE = "invite_signup"
 SIGNUP_TTL = 30 * 60

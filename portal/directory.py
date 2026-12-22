@@ -2,11 +2,12 @@
 
 import json
 import logging
+import ssl
 import threading
 import time
 import urllib.request
 
-from ldap3 import Server, Connection
+from ldap3 import Connection, Server, Tls
 from ldap3.utils.conv import escape_filter_chars
 
 from portal.settings import _GROUP_CACHE, _GROUP_CACHE_LOCK, _GROUP_CACHE_TTL
@@ -23,7 +24,12 @@ def _ldap_connect(bind_dn: str = None, bind_password: str = None) -> Connection:
     password = _conf.LDAP_BIND_PASSWORD if bind_password is None else bind_password
     if not _conf.LDAP_HOST or not _conf.LDAP_BASE_DN or not dn or not password:
         raise RuntimeError("LDAP directory not configured")
-    server = Server(_conf.LDAP_HOST, port=_conf.LDAP_PORT, use_ssl=_conf.LDAP_USE_SSL,
+    tls = None
+    if _conf.LDAP_USE_SSL:
+        # ldap3 does not check certificates unless told to.
+        verify, ca_file = _conf.ldap_tls_options()
+        tls = Tls(validate=ssl.CERT_REQUIRED if verify else ssl.CERT_NONE, ca_certs_file=ca_file)
+    server = Server(_conf.LDAP_HOST, port=_conf.LDAP_PORT, use_ssl=_conf.LDAP_USE_SSL, tls=tls,
                     connect_timeout=_conf.LDAP_TIMEOUT)
     conn = Connection(server, user=dn, password=password,
                       receive_timeout=_conf.LDAP_TIMEOUT)
