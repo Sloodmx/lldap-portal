@@ -70,6 +70,7 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: secret,misconfig
+          trivyignores: .trivyignore
           format: sarif
           output: trivy-repo.sarif
 
