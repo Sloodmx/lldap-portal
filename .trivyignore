@@ -1,0 +1,4 @@
+# DS-0002 (image runs as root): the entrypoint starts as root only to fix the ownership of
+# DATA_DIR, then drops to APP_UID/APP_GID (default 1000) before starting the app. The hardened
+# docker-compose.example.yml runs the container directly as user 1000:1000 with read_only.
+DS-0002
