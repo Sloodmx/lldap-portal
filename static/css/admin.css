@@ -450,6 +450,17 @@ select.input {
 }
 .filters-actions { display: flex; gap: .5rem; grid-column: 1 / -1; }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .9rem 1rem;
+  border-top: 1px solid var(--line-soft);
+}
+.pagination .btn { min-width: 6rem; }
+.pagination-info { color: var(--muted); font-size: .9rem; }
+
 /* ---------- Settings ---------- */
 
 .settings { display: block; }
@@ -595,6 +606,7 @@ select.input {
 .files em { font-style: normal; font-size: .9rem; color: var(--faint); }
 .files .is-ok em { color: var(--ok); }
 .files .is-missing em { color: var(--bad); }
+.files .is-off em { color: var(--bad); }
 
 .savebar {
   position: sticky;

@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 from i18n import set_default_language, t
 
 from portal.webapp import app
+from portal.fsutil import atomic_write_text
 from portal._lazy import LazyModule
 
 _auditlog = LazyModule("portal.auditlog")
@@ -36,12 +37,12 @@ SETTINGS_PATH = os.environ.get("SETTINGS_PATH") or os.path.join(DATA_DIR, "setti
 def _data_dir_hint() -> str:
     uid = os.environ.get("APP_UID", "1000")
     gid = os.environ.get("APP_GID", "1000")
-    return (
-        f"Impossible d'enregistrer dans le dossier de données ({DATA_DIR}). "
-        "Le conteneur n'a pas les droits d'écriture. Sur l'hôte, exécute "
-        f"« sudo chown -R {uid}:{gid} ./data » puis redémarre le conteneur "
-        "(ou ajuste APP_UID/APP_GID et la ligne « user: » du compose)."
-    )
+    return t(
+        "Cannot write to the data folder ({path}). The container does not have "
+        "write permission. On the host, run “sudo chown -R {uid}:{gid} ./data”, "
+        "then restart the container (or adjust APP_UID/APP_GID and the “user:” "
+        "line in the compose file).",
+        path=DATA_DIR, uid=uid, gid=gid)
 
 
 def _data_dir_writable() -> bool:
@@ -69,14 +70,7 @@ def _load_secret_key() -> str:
         pass
     key = secrets.token_hex(32)
     try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(key)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
+        atomic_write_text(path, key)
     except OSError as e:
         logging.getLogger("app").warning("session key not persisted: %s", e)
     return key
@@ -158,7 +152,7 @@ SMTP_SECURITY_CHOICES = (
 
 LANG_CHOICES = (("en", "English"), ("fr", "Français"))
 
-_settings_lock = threading.Lock()
+_settings_lock = threading.RLock()
 _settings: dict = dict(ENV_DEFAULTS)
 
 
@@ -241,7 +235,7 @@ def _parse_networks(value: str) -> list:
         if not part:
             continue
         try:
-            nets.append(ipaddress.ip_network(part, strict=False))
+            nets.append(ipaddress.ip_network(part, strict=True))
         except ValueError:
             logging.getLogger("app").warning("proxy ignored (invalid format): %s", part)
     return nets
@@ -278,6 +272,28 @@ def _role_key(label: str, taken: set) -> str:
     return key
 
 
+RESERVED_GROUP_NAMES = frozenset({"lldap_admin", "lldap_password_manager",
+                                   "lldap_strict_readonly"})
+RESERVED_GROUP_IDS = frozenset({1, 2, 3})
+
+
+def normalize_role_group(group: str):
+    """Canonical numeric group reference or None when reserved/invalid."""
+    group = (group or "").strip()
+    if not group:
+        return None
+    if group.isdigit():
+        if not group.isascii():
+            return None
+        gid = int(group)
+        if gid in RESERVED_GROUP_IDS or gid <= 0:
+            return None
+        return str(gid)
+    if group.lower() in RESERVED_GROUP_NAMES:
+        return None
+    return group
+
+
 def parse_roles(raw) -> list:
     if isinstance(raw, str):
         try:
@@ -291,8 +307,11 @@ def parse_roles(raw) -> list:
         if not isinstance(item, dict):
             continue
         label = str(item.get("label") or "").strip()[:ROLE_LABEL_MAX]
-        group = str(item.get("group") or "").strip()[:ROLE_GROUP_MAX]
-        if not label or not group or label.lower() in labels:
+        raw_group = str(item.get("group") or "").strip()
+        group = normalize_role_group(raw_group)
+        if not label or group is None or label.lower() in labels:
+            continue
+        if len(raw_group) > ROLE_GROUP_MAX:
             continue
         key = str(item.get("key") or "").strip()
         if not ROLE_KEY_RE.fullmatch(key) or key in keys:
@@ -331,26 +350,55 @@ def role_apps(roles: list) -> dict:
 SETTINGS_UNREADABLE = False
 
 
+_MISSING = object()
+
+
+def _stored_type_ok(key: str, value) -> bool:
+    default = ENV_DEFAULTS[key]
+    if isinstance(default, bool):
+        return isinstance(value, bool)
+    if isinstance(default, int):
+        return isinstance(value, int) and not isinstance(value, bool)
+    return isinstance(value, str)
+
+
 def load_settings() -> dict:
     global SETTINGS_UNREADABLE
     cfg = dict(ENV_DEFAULTS)
     unreadable = False
+    stored = _MISSING
     try:
         with open(SETTINGS_PATH, encoding="utf-8") as f:
             stored = json.load(f)
     except FileNotFoundError:
-        stored = None
+        stored = _MISSING
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("settings file unreadable (%s): %s",
                                        SETTINGS_PATH, e)
-        stored = None
         unreadable = True
-    if stored is not None and not isinstance(stored, dict):
-        logging.getLogger("app").error("settings file invalid (%s): not a JSON object",
-                                       SETTINGS_PATH)
-        unreadable = True
+    if stored is not _MISSING and not unreadable:
+        if not isinstance(stored, dict):
+            logging.getLogger("app").error("settings file invalid (%s): not a JSON object",
+                                           SETTINGS_PATH)
+            unreadable = True
+        else:
+            for key in ENV_DEFAULTS:
+                if key in stored and not _stored_type_ok(key, stored[key]):
+                    logging.getLogger("app").error(
+                        "settings file invalid (%s): bad type for %s",
+                        SETTINGS_PATH, key)
+                    unreadable = True
+                    break
+            if not unreadable and not (
+                    isinstance(stored.get("admin_password_hash"), str)
+                    and stored.get("admin_password_hash")):
+                if not (os.environ.get("ADMIN_PASSWORD_HASH") or "").strip():
+                    logging.getLogger("app").error(
+                        "settings file invalid (%s): missing administrator password hash",
+                        SETTINGS_PATH)
+                    unreadable = True
     SETTINGS_UNREADABLE = unreadable
-    if isinstance(stored, dict):
+    if isinstance(stored, dict) and not unreadable:
         for key in ENV_DEFAULTS:
             if key in stored:
                 cfg[key] = _coerce(key, stored[key])
@@ -362,15 +410,9 @@ class DataDirError(RuntimeError):
 
 
 def save_settings(cfg: dict):
-    tmp = SETTINGS_PATH + ".tmp"
     try:
-        os.makedirs(os.path.dirname(SETTINGS_PATH) or ".", exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, SETTINGS_PATH)
+        text = json.dumps(cfg, ensure_ascii=False, indent=2)
+        atomic_write_text(SETTINGS_PATH, text)
     except OSError as e:
         raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
 
@@ -382,11 +424,22 @@ def get_settings() -> dict:
 
 def update_settings(new_values: dict) -> dict:
     with _settings_lock:
-        cfg = dict(_settings)
+        old = dict(_settings)
+        cfg = dict(old)
         cfg.update(new_values)
         old_audit = AUDIT_LOG_PATH
-        save_settings(cfg)
-        _apply_settings(cfg)
+        applied = False
+        try:
+            _apply_settings(cfg)
+            applied = True
+            save_settings(cfg)
+        except Exception:
+            if applied:
+                try:
+                    _apply_settings(old)
+                except Exception:
+                    logging.getLogger("app").exception("cannot restore previous settings")
+            raise
         _settings.clear()
         _settings.update(cfg)
     if AUDIT_LOG_PATH != old_audit:
@@ -432,18 +485,28 @@ def _apply_settings(cfg: dict):
         "reset_body": cfg["mail_reset_body"] or "",
     }
     set_default_language(cfg["default_lang"])
-    APP_URL = (cfg["app_url"] or "").rstrip("/")
-    _APP_NETLOC = urlparse(APP_URL).netloc
-    _APP_SCHEME = urlparse(APP_URL).scheme
+    _APP_SCHEME, _APP_NETLOC, APP_URL = "", "", ""
+    raw_app_url = (cfg["app_url"] or "").strip()
+    if raw_app_url:
+        try:
+            parsed_app = urlparse(raw_app_url)
+            if parsed_app.hostname:
+                APP_URL = raw_app_url.rstrip("/")
+                _APP_NETLOC = parsed_app.netloc
+                _APP_SCHEME = parsed_app.scheme.lower()
+        except ValueError:
+            logging.getLogger("app").error("invalid public URL ignored in settings")
     app.config["SESSION_COOKIE_SECURE"] = _cookie_secure()
     INVITES_PATH = cfg["invites_path"] or os.path.join(DATA_DIR, "invites.json")
     AUDIT_LOG_PATH = cfg["audit_log_path"] or os.path.join(DATA_DIR, "audit.log")
 
+    # Assign secrets BEFORE their destination so a concurrent request can never
+    # see a new host with an old secret.
+    SMTP_PASS = cfg["smtp_pass"]
+    SMTP_USER = cfg["smtp_user"]
     SMTP_HOST = cfg["smtp_host"]
     SMTP_PORT = cfg["smtp_port"]
     SMTP_SECURITY = cfg["smtp_security"]
-    SMTP_USER = cfg["smtp_user"]
-    SMTP_PASS = cfg["smtp_pass"]
     SMTP_FROM = cfg["smtp_from"]
     SMTP_TIMEOUT = cfg["smtp_timeout"]
 
@@ -451,13 +514,20 @@ def _apply_settings(cfg: dict):
     ADMIN_USERNAME = (cfg["admin_username"] or "admin").lower()
     ADMIN_PASSWORD_HASH = cfg["admin_password_hash"]
 
-    url = urlparse(cfg["lldap_url"] or "")
-    if cfg["lldap_url"] and url.scheme in ("ldap", "ldaps") and url.hostname:
-        LDAP_USE_SSL = url.scheme == "ldaps"
-        LDAP_HOST = url.hostname
-        LDAP_PORT = url.port or (636 if LDAP_USE_SSL else 389)
-    else:
-        LDAP_USE_SSL, LDAP_HOST, LDAP_PORT = False, None, 389
+    LDAP_BIND_PASSWORD = cfg["lldap_admin_password"]
+    RESET_BIND_PASSWORD = cfg["reset_bind_password"]
+    LDAP_USE_SSL, LDAP_HOST, LDAP_PORT = False, None, 389
+    raw_ldap_url = (cfg["lldap_url"] or "").strip()
+    if raw_ldap_url:
+        try:
+            ldap_parsed = urlparse(raw_ldap_url)
+            ldap_port = ldap_parsed.port
+            if ldap_parsed.scheme in ("ldap", "ldaps") and ldap_parsed.hostname:
+                LDAP_USE_SSL = ldap_parsed.scheme == "ldaps"
+                LDAP_HOST = ldap_parsed.hostname
+                LDAP_PORT = ldap_port or (636 if LDAP_USE_SSL else 389)
+        except ValueError:
+            logging.getLogger("app").error("invalid LDAP URL ignored in settings")
     LDAP_BASE_DN = cfg["lldap_base_dn"]
     LDAP_TIMEOUT = cfg["ldap_timeout"]
 
@@ -465,12 +535,10 @@ def _apply_settings(cfg: dict):
     LLDAP_ADMIN_USERNAME = cfg["lldap_admin_username"]
     LDAP_BIND_DN = (f"uid={LLDAP_ADMIN_USERNAME},{LDAP_BASE_DN}"
                     if LLDAP_ADMIN_USERNAME and LDAP_BASE_DN else "")
-    LDAP_BIND_PASSWORD = cfg["lldap_admin_password"]
 
     RESET_BIND_USER = (cfg["reset_bind_user"] or "").strip()
     RESET_BIND_DN = (f"uid={RESET_BIND_USER},{LDAP_BASE_DN}"
                      if RESET_BIND_USER and LDAP_BASE_DN else "")
-    RESET_BIND_PASSWORD = cfg["reset_bind_password"]
     RESET_ALLOWED_GROUPS = [g.strip().lower()
                             for g in (cfg["reset_allowed_groups"] or "").split(",")
                             if g.strip()]
@@ -483,7 +551,10 @@ def _apply_settings(cfg: dict):
     AUDIT_LOG_FORMAT = (cfg["audit_log_format"]
                         if cfg["audit_log_format"] in AUDIT_LOG_FORMATS else "text")
     NOTIFY_PASSWORD_CHANGE = bool(cfg["notify_password_change"])
-    SESSION_EPOCH = int(cfg["session_epoch"] or 0)
+    try:
+        SESSION_EPOCH = int(cfg["session_epoch"] or 0)
+    except (TypeError, ValueError):
+        SESSION_EPOCH = 0
     _auditlog._audit_apply_format()
 
     APP_ROLES = resolve_roles(cfg)
@@ -495,12 +566,13 @@ def _apply_settings(cfg: dict):
 
 def config_status(cfg: dict = None) -> list:
     cfg = cfg or get_settings()
+    smtp_ok = bool(cfg["smtp_host"] and (cfg["smtp_from"] or cfg["smtp_user"]))
+    ldap_ok = bool(cfg["lldap_url"] and cfg["lldap_base_dn"]
+                   and cfg["lldap_admin_username"] and cfg["lldap_admin_password"])
     return [
         ("Public URL", bool(cfg["app_url"])),
-        ("Email sending (SMTP)",
-         bool(cfg["smtp_host"] and cfg["smtp_from"])),
-        ("LDAP directory",
-         bool(cfg["lldap_url"] and cfg["lldap_base_dn"])),
+        ("Email sending (SMTP)", smtp_ok),
+        ("LDAP directory", ldap_ok),
         ("LLDAP API (GraphQL)",
          bool(cfg["lldap_http_url"] and cfg["lldap_admin_username"]
               and cfg["lldap_admin_password"])),
@@ -508,7 +580,8 @@ def config_status(cfg: dict = None) -> list:
         ("Invitation roles", bool(resolve_roles(cfg))),
         ("Password reset",
          bool(cfg["reset_bind_user"] and cfg["reset_bind_password"]
-              and cfg["app_url"] and cfg["lldap_url"] and cfg["lldap_base_dn"])),
+              and cfg["app_url"] and cfg["lldap_url"] and cfg["lldap_base_dn"]
+              and smtp_ok)),
     ]
 
 

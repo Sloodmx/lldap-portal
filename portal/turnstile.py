@@ -23,7 +23,12 @@ TURNSTILE_ERROR = "Anti-bot check failed. Reload the page and try again."
 
 
 def turnstile_enabled() -> bool:
-    return bool(_conf.TURNSTILE_SITE_KEY and _conf.TURNSTILE_SECRET_KEY)
+    if not (_conf.TURNSTILE_SITE_KEY and _conf.TURNSTILE_SECRET_KEY):
+        return False
+    try:
+        return bool(urlparse(_conf.APP_URL).hostname) if _conf.APP_URL else False
+    except ValueError:
+        return False
 
 
 def turnstile_context() -> dict:
@@ -55,7 +60,7 @@ def _turnstile_remember(token: str, ip: str):
         _turnstile_seen[_hash(token)] = (ip, time.monotonic() + TURNSTILE_TOKEN_TTL)
 
 
-def turnstile_ok(ip: str) -> bool:
+def turnstile_ok(ip: str, action: str = None) -> bool:
     if not turnstile_enabled():
         return True
     token = request.form.get("cf-turnstile-response", "")
@@ -75,16 +80,27 @@ def turnstile_ok(ip: str) -> bool:
         TURNSTILE_VERIFY_URL, data=urlencode(fields).encode(), method="POST",
         headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req, timeout=5) as r:  # nosec B310 - fixed https URL
+        # Fixed HTTPS Cloudflare endpoint.
+        with urllib.request.urlopen(req, timeout=5) as r:  # nosec B310
             result = json.loads(r.read(65536).decode("utf-8"))
     except Exception as e:
         audit("turnstile", "unreachable", ip, error=type(e).__name__)
         return False
-    host = urlparse(_conf.APP_URL).hostname if _conf.APP_URL else None
-    if result.get("success") is True and host and result.get("hostname") not in (host, None):
-        audit("turnstile", "rejected", ip, codes="hostname-mismatch")
+    if not isinstance(result, dict):
+        audit("turnstile", "rejected", ip, codes="invalid_response")
         return False
     if result.get("success") is True:
+        host = urlparse(_conf.APP_URL).hostname if _conf.APP_URL else None
+        answer_host = result.get("hostname")
+        if (not host or not isinstance(answer_host, str)
+                or answer_host.lower() != host.lower()):
+            audit("turnstile", "rejected", ip, codes="hostname-mismatch")
+            return False
+        if action is not None:
+            answer_action = result.get("action")
+            if answer_action is not None and answer_action != action:
+                audit("turnstile", "rejected", ip, codes="action-mismatch")
+                return False
         _turnstile_remember(token, ip)
         return True
     codes = ",".join(str(c) for c in (result.get("error-codes") or [])[:5])

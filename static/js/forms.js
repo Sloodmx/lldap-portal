@@ -7,7 +7,7 @@
     length: function (v, min) { return Array.from(v).length >= min; },
     upper: function (v) { return /\p{Lu}/u.test(v); },
     digit: function (v) { return /\p{Nd}/u.test(v); },
-    special: function (v) { return /[^\p{L}\p{N}]/u.test(v); }
+    special: function (v) { return /[^\p{L}\p{N}\s]/u.test(v); }
   };
 
   // Live password rules: <ul data-rules-for="password" data-min="10" data-missing="Missing:">
@@ -78,6 +78,7 @@
     if (left <= 0) return;
     var waitText = el.getAttribute("data-wait") || "{t}";
     var readyText = el.getAttribute("data-ready") || el.textContent;
+    var done = false;
     function fmt(s) {
       var m = Math.floor(s / 60), r = s % 60;
       return m ? m + ":" + (r < 10 ? "0" : "") + r : s + " s";
@@ -92,6 +93,7 @@
     }
     function tick() {
       if (left <= 0) {
+        done = true;
         el.textContent = readyText;
         disable(false);
         return;
@@ -101,7 +103,7 @@
       setTimeout(tick, 1000);
     }
     disable(true);
-    el.addEventListener("click", function (e) { if (left > 0) e.preventDefault(); });
+    el.addEventListener("click", function (e) { if (!done) e.preventDefault(); });
     tick();
   });
 })();

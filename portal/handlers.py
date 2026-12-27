@@ -2,6 +2,8 @@
 
 import logging
 import os
+import threading
+import time
 
 from flask import g, make_response, redirect, render_template, request, url_for
 from i18n import t
@@ -18,9 +20,11 @@ _conf = LazyModule("portal.settings")
 def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
-    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    # Never leak /reset/<token> or /invite/<code> paths through Referer headers
+    # to static assets, reverse proxies or CDN access logs.
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.is_secure:
+    if request.is_secure or _conf._APP_SCHEME == "https":
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     resp.headers.setdefault(
         "Content-Security-Policy",
@@ -69,8 +73,25 @@ def index():
     return redirect(url_for("forgot_password"))
 
 
+_health_lock = threading.Lock()
+_health_cache = (0.0, False)
+
+
+def _health_writable() -> bool:
+    global _health_cache
+    now = time.monotonic()
+    with _health_lock:
+        at, ok = _health_cache
+        if now - at < 2.0:
+            return ok
+    ok = _data_dir_writable()
+    with _health_lock:
+        _health_cache = (time.monotonic(), ok)
+    return ok
+
+
 @app.route("/healthz")
 def healthz():
-    if not _data_dir_writable():
+    if not _health_writable():
         return {"status": "error"}, 503
     return {"status": "ok"}

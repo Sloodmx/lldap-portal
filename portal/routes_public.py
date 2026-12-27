@@ -17,10 +17,12 @@ from portal.constants import (
 from portal.auditlog import audit
 from portal.security import _hash, _origin_ok, get_client_ip, limiter
 from portal.storage import (
-    _signups, _signups_lock, address_locked, address_send_allowed, check_code,
+    _signups, _signups_lock, address_locked, address_send_allowed,
+    address_send_available, check_code, code_resend_wait, commit_new_code,
     create_account_from_signup, find_invite_by_code, finish_signup, get_signup,
-    record_account, record_address_failure, reserve_code_send, set_new_code,
-    start_signup)
+    record_account, record_address_failure, refund_address_send,
+    release_code_send, reserve_code_send, start_signup)
+from portal import tasks
 from portal.directory import ldap_user_exists, set_ldap_password
 from portal.mail import _smtp_error_detail, send_code_email
 from portal.validation import _reset_password_problem, _signup_problem, mask_email
@@ -28,7 +30,7 @@ from portal.turnstile import TURNSTILE_ERROR, turnstile_context, turnstile_ok
 from portal.reset import (
     MAX_IDENTIFIER_LEN, RESET_PUBLIC_ERROR, RESET_TOKEN_RE, _forgot_page,
     _notify_password_changed, _process_reset, _reset_page, _token_ref, begin_reset,
-    finish_reset, peek_reset, reset_problem)
+    finish_reset, forget_resets, peek_reset, reset_problem, validate_reset_account)
 from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
@@ -97,14 +99,8 @@ def forgot_password_submit():
         audit("reset_request", "origin_rejected", ip)
         return t("Origin not allowed."), 403
 
-    if not turnstile_ok(ip):
-        return _forgot_page(error=t(TURNSTILE_ERROR), status=400)
-
-    problem = reset_problem()
-    if problem:
-        audit("reset_request", "not_configured", ip, detail=problem)
-        return _forgot_page(error=t(RESET_PUBLIC_ERROR), status=503)
-
+    # Validate the fields and the configuration BEFORE spending the single-use
+    # Turnstile token (same order as the invitation form).
     query_input = (request.form.get("email") or "").strip().lower()
     if not query_input:
         audit("reset_request", "empty_input", ip)
@@ -113,7 +109,16 @@ def forgot_password_submit():
         audit("reset_request", "invalid_input", ip)
         return _forgot_page(error=t("Email or username is invalid."), status=400)
 
-    threading.Thread(target=_process_reset, args=(query_input, ip), daemon=True).start()
+    problem = reset_problem()
+    if problem:
+        audit("reset_request", "not_configured", ip, detail=problem)
+        return _forgot_page(error=t(RESET_PUBLIC_ERROR), status=503)
+
+    if not turnstile_ok(ip, action="password_reset"):
+        return _forgot_page(error=t(TURNSTILE_ERROR), status=400)
+
+    if not tasks.spawn(_process_reset, query_input, ip):
+        audit("reset_request", "busy", ip)
     return make_response(render_template(
         "forgot_sent.html", app_name=_conf.APP_NAME, email=query_input, login_url=_conf.LOGIN_URL,
         cooldown_minutes=max(1, math.ceil(_conf.RESET_COOLDOWN / 60)),
@@ -163,13 +168,14 @@ def reset_password(token):
 
     success = False
     try:
+        valid, reason = validate_reset_account(entry)
+        if not valid:
+            finish_reset(token, True)
+            audit("password_change", "invalid_token", ip, token=ref,
+                  username=entry["uid"], reason=reason)
+            return _reset_page("invalid", 410)
         set_ldap_password(entry["dn"], password, _conf.RESET_BIND_DN, _conf.RESET_BIND_PASSWORD)
         success = True
-        audit("password_change", "password_set", ip, token=ref, username=entry["uid"])
-        if _conf.NOTIFY_PASSWORD_CHANGE and entry.get("mail"):
-            threading.Thread(target=_notify_password_changed,
-                             args=(entry["mail"], entry["uid"], ip), daemon=True).start()
-        return _reset_page("done", notified=bool(_conf.NOTIFY_PASSWORD_CHANGE and entry.get("mail")))
     except Exception as e:
         audit("password_change", "ldap_failed", ip, token=ref,
               username=entry["uid"], error=type(e).__name__)
@@ -178,6 +184,11 @@ def reset_password(token):
             error=t("Could not update the password. Try again in a few moments."))
     finally:
         finish_reset(token, success)
+    audit("password_change", "password_set", ip, token=ref, username=entry["uid"])
+    notified = False
+    if _conf.NOTIFY_PASSWORD_CHANGE and entry.get("mail"):
+        notified = tasks.spawn(_notify_password_changed, entry["mail"], entry["uid"], ip)
+    return _reset_page("done", notified=notified)
 
 
 @app.route("/invite/<code>", methods=["GET", "POST"])
@@ -218,7 +229,7 @@ def invite_flow(code):
         return _form_page(code, labels, error=problem, error_field=field,
                           username=username, email=email, status=400)
 
-    if not turnstile_ok(ip):
+    if not turnstile_ok(ip, action="invite"):
         return _form_page(code, labels, error=t(TURNSTILE_ERROR), username=username,
                           email=email, status=400)
 
@@ -229,13 +240,22 @@ def invite_flow(code):
             audit("signup", "conflict", ip, invite=inv["id"], username=username)
     except Exception as e:
         audit("signup", "ldap_failed", ip, error=type(e).__name__)
-        problem = t("Service temporarily unavailable. Try again in a few moments.")
-    if problem is not None:
-        return _form_page(code, labels, error=problem, username=username,
-                          email=email, status=400)
+        return _form_page(code, labels,
+                          error=t("Service temporarily unavailable. Try again in a few moments."),
+                          username=username, email=email, status=502)
 
-    if (address_locked(email) or not address_send_allowed(email)
-            or not reserve_code_send(inv["id"])):
+    if address_locked(email) or not address_send_available(email):
+        audit("signup", "address_limited", ip, invite=inv["id"])
+        return _form_page(code, labels,
+                          error=t("Too many code requests. Try again later."),
+                          username=username, email=email, status=429)
+    if not reserve_code_send(inv["id"]):
+        audit("signup", "address_limited", ip, invite=inv["id"])
+        return _form_page(code, labels,
+                          error=t("Too many code requests. Try again later."),
+                          username=username, email=email, status=429)
+    if not address_send_allowed(email):
+        release_code_send(inv["id"])
         audit("signup", "address_limited", ip, invite=inv["id"])
         return _form_page(code, labels,
                           error=t("Too many code requests. Try again later."),
@@ -245,6 +265,8 @@ def invite_flow(code):
     try:
         send_code_email(email, display_name, code_digits)
     except Exception as e:
+        refund_address_send(email)
+        release_code_send(inv["id"])
         audit("signup", "mail_failed", ip, error=type(e).__name__,
               detail=_smtp_error_detail(e, lang="en"))
         return _form_page(code, labels,
@@ -283,7 +305,19 @@ def verify_code():
     result = check_code(token, digits)
     if result == "ok":
         audit("signup", "code_ok", ip, username=s["username"])
-        outcome = create_account_from_signup(s, ip)
+        try:
+            outcome = create_account_from_signup(s, ip)
+        except DataDirError:
+            finish_signup(token, False)
+            raise
+        except Exception as e:
+            finish_signup(token, False)
+            audit("signup", "ldap_failed", ip, username=s["username"],
+                  error=type(e).__name__)
+            return _verify_page(
+                s, status=502,
+                error=t("Could not create the account. Try again in a few moments."),
+            )
         if outcome == "exhausted":
             finish_signup(token, True)
             audit("signup", "invite_exhausted", ip, username=s["username"],
@@ -296,6 +330,7 @@ def verify_code():
                 error=t("Could not create the account. Try again in a few moments."),
             )
         finish_signup(token, True)
+        forget_resets(s["username"])
         try:
             record_account(s, ip)
         except DataDirError as e:
@@ -336,27 +371,33 @@ def resend_code():
     if s is None:
         return _invalid_signup_page()
 
-    if address_locked(s["email"]) or not address_send_allowed(s["email"]):
+    if address_locked(s["email"]):
         return _verify_page(s, status=429,
                             error=t("Too many code requests for this address. Try again later."))
-    new_code = _new_code()
-    wait = set_new_code(token, new_code)
+    wait = code_resend_wait(token)
     if wait < 0:
         return _invalid_signup_page()
     if wait > 0:
         return _verify_page(
             s, status=429,
             error=t("Wait {n} more seconds before requesting a new code.", n=wait))
-
+    if not address_send_allowed(s["email"]):
+        return _verify_page(s, status=429,
+                            error=t("Too many code requests for this address. Try again later."))
+    new_code = _new_code()
     try:
         send_code_email(s["email"], s.get("display_name") or s["username"], new_code)
     except Exception as e:
+        refund_address_send(s["email"])
         audit("signup", "mail_failed", ip, username=s["username"],
               error=type(e).__name__, detail=_smtp_error_detail(e, lang="en"))
         return _verify_page(s, status=502,
                             error=t("Could not send the email. Try again later."))
+    if not commit_new_code(token, new_code):
+        return _invalid_signup_page()
     audit("signup", "code_resent", ip, username=s["username"])
-    return _verify_page(s, info=t("A new code has been sent."))
+    fresh = get_signup(token) or s
+    return _verify_page(fresh, info=t("A new code has been sent."))
 
 
 @app.route("/verify/restart", methods=["POST"])

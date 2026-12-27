@@ -3,5 +3,10 @@ __pycache__/
 .pytest_cache/
 data/
 .env
+.env.*
+/settings.json
+/.secret_key
+/invites.json
+/accounts.json
 .venv/
 venv/

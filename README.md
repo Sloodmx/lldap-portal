@@ -5,7 +5,7 @@
 A small self-hosted web app that adds the missing self-service pieces to [LLDAP](https://github.com/lldap/lldap):
 
 - **Invitations**: you create a link, the invited person picks a username and password, confirms their email with a 6-digit code, and the account is created in LLDAP and added to the groups of the roles you chose.
-- **Password reset**: users request a link by email (valid 24 hours, single use) and choose a new password. They get an email when it changes.
+- **Password reset**: users request a link by email (valid 24 hours while the process keeps running, single use) and choose a new password. They get an email when it changes.
 - **Administration console**: invitations, accounts created through them, an audit log viewer and every setting, all from `/admin`. No configuration file to edit by hand.
 
 It is built for small private communities (self-hosted services shared with family and friends, for example) and is designed to sit on the internet behind a reverse proxy and Cloudflare.
@@ -38,7 +38,7 @@ services:
       DATA_DIR: /app/data
       TZ: Etc/UTC
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - ./data:/app/data
     healthcheck:
@@ -60,19 +60,21 @@ mkdir -p ./data
 docker compose up -d
 ```
 
+The quick-start publishes port 5000 on `127.0.0.1` only. To use it from another machine, put your reverse proxy in front of it on the same host (see [Reverse proxy and Cloudflare](#reverse-proxy-and-cloudflare)), or temporarily change the port mapping while setting up; never expose port 5000 directly to the internet (see [Admin access](#admin-access)).
+
 The container starts as root only to fix the ownership of `/app/data`, then drops to an unprivileged user (UID/GID 1000 by default, `APP_UID` / `APP_GID` to change it). It refuses to run if it cannot drop privileges.
 
 **Hardened variant:** [`docker-compose.example.yml`](docker-compose.example.yml) runs the container directly as UID 1000 with a read-only root filesystem, every Linux capability dropped, `no-new-privileges`, memory/CPU/PID limits and a port published on `127.0.0.1` only. Give the data folder to that user first: `sudo chown -R 1000:1000 ./data`.
 
 ### 2. First visit
 
-Open `http://<host>:5000/admin` from your local network:
+Open `http://localhost:5000/admin` on the host (or through your reverse proxy):
 
-1. **Create the administrator account.** There is no admin password in the compose file; it is stored as a scrypt hash in `settings.json`.
+1. **Create the administrator account.** There is no admin password in the compose file; it is stored as a scrypt hash in `settings.json`. The first-run setup form has no separate setup token: until an administrator exists, anyone who can reach `/admin` from an allowed network can claim it. Restrict `ADMIN_ALLOWED_NETS` or use a VPN/firewall before first start if your local/private network is not fully trusted.
 2. **Configuration → Email**: fill in the SMTP server, save, then send a test email from **Diagnostics**.
-3. **Configuration → Directory**: LDAP URL, base DN, GraphQL URL and the technical account (see [Two URLs for LLDAP](#two-urls-for-lldap)).
+3. **Configuration → Directory**: LDAP URL, base DN (the users OU, e.g. `ou=people,dc=example,dc=org`), GraphQL URL and the technical account (see [Two URLs for LLDAP](#two-urls-for-lldap)).
 4. **Configuration → Roles**: add at least one role (display name + LLDAP group).
-5. **Configuration → General**: set the public URL (required for password reset) and, optionally, the logo, colours and the link shown after signup.
+5. **Configuration → General**: set the public URL (required for password reset and Turnstile) and, optionally, the logo, colours and the link shown after signup.
 6. **Invitations**: create an invite and send the link.
 
 The admin area is only reachable from private networks and localhost by default (see [Admin access](#admin-access)).
@@ -83,7 +85,7 @@ The admin area is only reachable from private networks and localhost by default 
 docker compose pull lldap-portal && docker compose up -d lldap-portal
 ```
 
-`latest` is rebuilt on every merge to `main` and every Monday (to pick up base-image security fixes). Every image is scanned with Trivy before it is published.
+`latest` is rebuilt after CI succeeds on a push to `main` and every Monday (to pick up base-image security fixes). `dev` is published from the `dev` branch, `v*` tags publish version tags, and an image is only pushed after CI and its Trivy scan succeed.
 
 ## Pages
 
@@ -107,7 +109,7 @@ Pages are available in **English and French** (set for everyone under Configurat
 
 1. The user enters their email or username. The page always says the same thing, whether or not the account exists, and shows a countdown before a new request is possible.
 2. The email link opens a form that names the account (*Choose a new password for the account **marco***), with the same live password rules. A hidden username field lets password managers such as Bitwarden update the right entry.
-3. After the change, a **Sign in** button and, if enabled, a confirmation email with the date and IP address.
+3. After the change, a **Sign in** button (shown only when a sign-in page URL is configured under Password reset; the same link adds the back links) and, if enabled, a confirmation email with the date and IP address.
 
 An expired, used or superseded link explains why and offers **Request a new link**.
 
@@ -137,13 +139,13 @@ The console has four sections in the sidebar.
 
 ## Configuration
 
-Everything is set in the web interface and saved to `settings.json`. Secret fields are never shown again: leave them empty to keep the saved value.
+Everything is set in the web interface and saved to `settings.json`; if the write fails, the previous settings stay in place and an error is shown. Secret fields are never shown again: leave them empty to keep the saved value.
 
 | Tab | Settings |
 | --- | --- |
 | General | Service name, language (English/French), public URL, logo URL, link and button name after signup, accent and button colours, trusted proxies |
 | Email | SMTP server, security (STARTTLS / SSL / none), port, user, password, sender, timeout, email colours, custom subject and text for the code and reset emails |
-| Directory | LDAP URL, base DN, GraphQL URL, technical account and password, LDAP timeout |
+| Directory | LDAP URL, base DN (the users OU, e.g. `ou=people,dc=example,dc=org`), GraphQL URL, technical account and password, LDAP timeout |
 | Password reset | Service account and password, allowed groups, delay between requests, sign-in page link, password-changed email on/off |
 | Anti-bot | Cloudflare Turnstile site key and secret key |
 | Roles | Roles offered on invitations (display name + LLDAP group) |
@@ -161,6 +163,10 @@ LLDAP exposes two interfaces and the portal uses both:
 | **LDAP URL** | Checking that a username or email is free; setting passwords (RFC 3062) | `ldap://lldap:3890` |
 | **GraphQL URL** | Creating the account, adding it to groups, removing access, deleting it, rolling back a failed signup | `http://lldap:17170` |
 
+**Base DN:** enter the users subtree, not the directory root. The portal builds bind DNs as `uid=<user>,<Base DN>` and searches for people under it. For example use `ou=people,dc=example,dc=org` (LLDAP's default users OU is `ou=people`), not `dc=example,dc=org`.
+
+**Transport:** `ldap://` and `http://` are plaintext. With `ldap://`, the technical account, reset service account and user passwords cross the network unencrypted; with `http://`, the technical account credentials and GraphQL traffic do. Prefer `ldaps://` (LLDAP's LDAPS port is usually 6360) and `https://` when available, or keep both services on a private Docker network/trusted host that is never exposed to the internet.
+
 With `ldaps://`, the server certificate is verified (trusted authority and host name). For a self-signed certificate or a private authority, mount the CA file and set `LDAP_CA_FILE` to its path. `LDAP_TLS_VERIFY=false` turns verification off: anyone on the network path can then read the passwords.
 
 LDAP cannot create users, so account management goes through LLDAP's web API (port 17170), using the technical account. Both URLs must be filled in.
@@ -177,13 +183,13 @@ Each role has a **display name** (what people see, e.g. `Media`) and an **LLDAP 
 
 ### Cloudflare Turnstile
 
-When both keys are filled in, a Turnstile widget protects the signup form and the *Forgot password* page. Add your domain to the widget's hostnames in Cloudflare. To turn it off, empty the site key. The admin login is never behind Turnstile, so you can always fix the keys.
+When both keys are filled in, a Turnstile widget protects the signup form and the *Forgot password* page. The public URL (`APP_URL`) is required for Turnstile, because the hostname in Cloudflare's answer must match it. Add your domain to the widget's hostnames in Cloudflare. To turn it off, empty the site key. The admin login is never behind Turnstile, so you can always fix the keys.
 
 Fields are checked **before** Turnstile, so a typo does not use up the token, and a token Cloudflare already accepted can be reused once within 10 seconds from the same IP (an accidental double submit is not rejected as a duplicate).
 
 ### Environment variables
 
-All optional. They only pre-fill the configuration until it is first saved in the interface; after that `settings.json` wins.
+All optional. Most settings only pre-fill the configuration until it is first saved in the interface; after that `settings.json` wins (this includes `TRUSTED_PROXIES`, `INVITES_PATH` and `AUDIT_LOG_PATH` once saved). These bootstrap/runtime variables are always read from the environment and are never stored in `settings.json`: `DATA_DIR`, `SETTINGS_PATH`, `ACCOUNTS_PATH`, `SECRET_KEY`, `APP_UID`, `APP_GID`, `ADMIN_ALLOWED_NETS`, `LDAP_CA_FILE` and `LDAP_TLS_VERIFY`.
 
 | Variable | Purpose |
 | --- | --- |
@@ -208,7 +214,7 @@ All optional. They only pre-fill the configuration until it is first saved in th
 ### Setup
 
 1. In LLDAP, create a dedicated service account (e.g. `ldap-reset-pass`) with **only** the `lldap_password_manager` role.
-2. In **Configuration → Password reset**, enter its username (not the DN) and password. Optionally limit resets to some groups and set the sign-in page link.
+2. In **Configuration → Password reset**, enter its username (not the DN) and password. Optionally limit resets to some groups (members of `lldap_admin`, `lldap_password_manager` and `lldap_strict_readonly` are always refused, even if listed) and set the sign-in page link (optional; it adds the *Back to sign-in* links and the **Sign in** button after reset).
 3. Set the **public URL** under General. Reset links are always built from it, never from the request's `Host` header.
 
 ### Behaviour
@@ -216,7 +222,8 @@ All optional. They only pre-fill the configuration until it is first saved in th
 - The response never reveals whether an account exists; the lookup and email happen in the background.
 - One request per account per cooldown (10 minutes by default). A new link invalidates the previous ones, and a successful reset invalidates them all.
 - Accounts in `lldap_admin`, `lldap_password_manager` or `lldap_strict_readonly`, and the portal's own service accounts, never get a reset link: a compromised mailbox must not become a directory takeover.
-- The token is only kept as a hash; the audit log records a short reference, never the token or the password.
+- The token is only kept as a hash in memory; the audit log records a short reference, never the token or the password.
+- Reset links, pending signups and their email codes, the per-account reset cooldown and the rate-limit counters live only in memory: restarting the container invalidates every pending reset link (even before its 24-hour expiry) and every in-progress signup, and resets cooldowns and rate limits. A reset link is valid for 24 hours only while the process keeps running.
 - After a successful change, the user gets a **password changed** email with the date, IP address and an *It was not me* button (can be turned off).
 
 ## Data folder
@@ -229,11 +236,11 @@ All optional. They only pre-fill the configuration until it is first saved in th
 | `audit.log` | Audit log, rotated at 5 MB (no secrets) |
 | `.secret_key` | Session signing key (hidden file, use `ls -A`) |
 
-All files are created with `0600` permissions. **Back up this folder.**
+All data files (`settings.json`, `invites.json`, `accounts.json`, `audit.log`, `.secret_key` and their temporary files) are created with `0600` permissions; existing data files, including `accounts.json` and `.secret_key`, are tightened to `0600` on startup. **Back up this folder.**
 
 - The admin password is only stored as a scrypt hash.
 - The SMTP, technical account, reset service account and Turnstile secret are stored **in clear text** in `settings.json`, because the app needs them. Treat the file and its backups as secrets.
-- `settings.json` only appears after the first save; until then the interface says the defaults are in use.
+- `settings.json` only appears after the first successful save; until then the interface says the defaults are in use.
 
 ## Reverse proxy and Cloudflare
 
@@ -246,28 +253,30 @@ All files are created with `0600` permissions. **Back up this folder.**
 
 `/admin` answers only to localhost and private networks by default (it returns `404` to everyone else, including requests that arrive through a proxy from a public address). Change the list with the `ADMIN_ALLOWED_NETS` environment variable. An `X-Forwarded-For` entry that is not a plain IP address is refused.
 
+Until the first administrator account is created, `/admin` displays the initial setup form without asking for a password. It is still restricted to `ADMIN_ALLOWED_NETS`, but there is no separate setup token, so anyone who can reach it from that range can claim the administrator account. On a shared or untrusted network, restrict `ADMIN_ALLOWED_NETS` to your own address (or use a VPN/firewall) for the first start, then create the admin account immediately.
+
 Two setups to avoid, because every visitor then looks like a private address and can open `/admin`: a reverse proxy that does not send `X-Forwarded-For`, and port 5000 published on a host that is reachable from the internet (Docker may replace the visitor's address with its own gateway, notably over IPv6). Publish on `127.0.0.1` as in `docker-compose.example.yml`, or do not publish the port at all.
 
 If you need remote access, put it behind your VPN or your proxy's own authentication rather than opening it.
 
 ## Security
 
-- Rate limiting on every sensitive route (IPv6 clients are counted per /64), plus per-address limits on email codes.
-- Optional Cloudflare Turnstile on public forms. A solved challenge is accepted once (plus one accidental double submit within 10 seconds), and the hostname in Cloudflare's answer must match `APP_URL`.
+- Rate limiting on public routes and sensitive actions (IPv6 clients are counted per /64), plus per-address limits on email codes. Admin-only actions such as creating, purging or revoking invitations require an authenticated admin session and an address allowed by `ADMIN_ALLOWED_NETS`.
+- Optional Cloudflare Turnstile on public forms; enabling it requires `APP_URL`. A solved challenge is accepted once (plus one accidental double submit within 10 seconds), and the hostname in Cloudflare's answer must match `APP_URL`.
 - The admin network check (`ADMIN_ALLOWED_NETS`) uses the connection address and trusted `X-Forwarded-For` hops only, never the `CF-Connecting-IP` header, which a client reaching the proxy from a Cloudflare address could forge.
 - Admin login is limited per IP and globally: 20 failed attempts in 15 minutes from any address lock the admin login.
 - Changing the SMTP host, port or security mode requires the SMTP password again, so saved credentials cannot be redirected.
 - Reset tokens and invite codes are masked in every log, including rate-limit and crash entries.
 - If `settings.json` exists but cannot be read, the first-run setup page stays closed.
-- Log lines written to stdout are flattened to one line, so no value can forge an extra entry for CrowdSec.
-- CSRF protection: same-origin check on every POST (required on the admin area), `SameSite=Strict` cookies.
-- Strict Content Security Policy (no inline scripts or styles; only the app's own scripts and, when enabled, Turnstile), HSTS over HTTPS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`.
-- Admin sessions: `HttpOnly`, one-hour absolute lifetime, revocable server-side; logging out also invalidates copies of the cookie (until the container restarts); changing the admin password signs every session out.
+- Log lines written to the container output (stdout/stderr) are flattened to one line, so no value can forge an extra entry for CrowdSec.
+- CSRF protection: same-origin check on every POST (scheme and host checked; required on the admin area), `SameSite=Strict` cookies.
+- Strict Content Security Policy (no inline scripts or styles; only the app's own scripts and, when enabled, Turnstile), HSTS over HTTPS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer` and `Permissions-Policy`.
+- Admin sessions: `HttpOnly`, one-hour absolute lifetime, revocable server-side; logging out also invalidates copies of the cookie (until the container restarts); changing the admin password signs every session out (changing only the admin username does not).
 - Changing the admin username or password requires the current password.
 - Saved secrets are never sent to a new SMTP or LLDAP address without being typed again.
 - Privileged LLDAP accounts can neither be reset by email nor managed from the Accounts page.
-- Invite codes, reset tokens and email codes are only stored as hashes; codes are compared in constant time and locked after 5 wrong attempts.
-- The container drops root, the image ships without pip, and every published image passes a Trivy scan (no fixable HIGH/CRITICAL issue).
+- Invite codes, reset tokens and email codes are only stored as hashes and compared in constant time; email codes are locked after 5 wrong attempts, while invite and reset links are high-entropy and rate-limited (reset tokens are kept in memory and invalidated by a restart).
+- The container drops root (and refuses to run if it cannot), the image ships without pip, and an image is only published after CI (tests, Bandit, pip-audit) and its Trivy scan pass (no fixable HIGH/CRITICAL vulnerability; the repository scan also gates HIGH/CRITICAL secrets and misconfigurations).
 
 **Password policy:** at least 10 characters with an uppercase letter, a digit and a special character, checked in the browser and on the server.
 
@@ -276,11 +285,13 @@ If you need remote access, put it behind your VPN or your proxy's own authentica
 Every security-relevant action is written to `audit.log` and to the container output:
 
 ```
-2026-12-04T16:54:45-0500 [AUDIT] [INFO] signup result=invalid_form ip=203.0.113.42 invite=13225fb54185 reason=password_policy
-2026-12-04T16:13:23-0500 [AUDIT] [WARNING] admin_login result=failed ip=203.0.113.50 username=root
+2026-12-04T16:54:45+0000 [AUDIT] [INFO] signup result=invalid_form ip=203.0.113.42 invite=13225fb54185 reason=password_policy
+2026-12-04T16:13:23+0000 [AUDIT] [WARNING] admin_login result=failed ip=203.0.113.50 username=root
 ```
 
-Switch to one JSON object per line under **Diagnostics → Audit log format** if you ship logs elsewhere. Both formats are readable in the **Audit log** page.
+Timestamps use the container time zone (`TZ`, `Etc/UTC` in the examples above; each line shows the numeric offset, here `+0000`).
+
+Switch to one JSON object per line under **Diagnostics → Audit log format** if you ship logs elsewhere. Both formats are readable in the **Audit log** page, and container output switches to JSON lines too (see the troubleshooting `grep` commands below).
 
 Useful events: `admin_login`, `admin_access` (`ip_denied`), `invite` (`opened`, `invalid_invite`), `signup` (`invalid_form`, `conflict`, `code_sent`, `wrong_code`, `locked`, `account_created`, `mail_failed`, `ldap_failed`), `turnstile` (`rejected`, `missing_token`, `reused`), `reset_request`, `reset_link`, `password_change` (`password_set`, `notified`), `account_access`, `account_delete`, `admin_sessions`, `settings`, `rate_limited`.
 
@@ -307,7 +318,10 @@ The [`crowdsec/`](crowdsec/) folder contains a parser for both formats and four 
 **Visitors all have the same IP in the audit log.** Your reverse proxy is not in **Trusted proxies**, so every request looks like it comes from it. Add its address.
 
 ```bash
-docker compose logs lldap-portal | grep -v "\[AUDIT\]"   # app errors only
+# Text audit format: app logs only
+docker compose logs lldap-portal | grep -v "\[AUDIT\]"
+# JSON audit format: exclude audit lines
+docker compose logs lldap-portal | grep -v '"source": "lldap-portal"'
 curl -i http://localhost:5000/healthz
 ```
 
@@ -320,7 +334,7 @@ bandit -q -ll -r app.py portal entrypoint.py i18n.py i18n_fr.py
 pip-audit -r requirements.txt --strict
 ```
 
-On every push and pull request, GitHub Actions runs the tests, Bandit and pip-audit, then builds the image and scans it with Trivy. Pushes to `main` (and a weekly schedule) publish `ghcr.io/sloodmx/lldap-portal:latest`. Dependabot proposes updates for Python packages, the base image and the workflow actions every week.
+CI runs on pushes to `main` and `dev`, on `v*` tags and on pull requests (not every branch push): tests on Python 3.12 and 3.15, Bandit and pip-audit, with the development tools pinned in `requirements-dev.txt`. The image workflow builds and scans pull requests without publishing; after CI succeeds on `main`, `dev` or a `v*` tag (and for the weekly schedule or a manual dispatch on the default branch) it scans the image with Trivy and publishes `ghcr.io/sloodmx/lldap-portal` (`latest` from `main`, `dev` from `dev`, version tags from `v*`). The repository Trivy scan also gates HIGH/CRITICAL secrets and misconfigurations. Dependabot proposes updates for Python packages, the base image and the workflow actions every week.
 
 Project layout:
 
@@ -331,12 +345,12 @@ portal/              Flask app: settings, security, storage, LDAP/GraphQL,
 entrypoint.py        Fixes data folder ownership and drops privileges
 i18n.py, i18n_fr.py  Translations (English keys, French strings)
 templates/           Public pages, admin console, shared form macros
-static/              CSS, fonts, icons, admin.js and forms.js
+static/              CSS, icons/images, admin.js and forms.js
 crowdsec/            Parser, scenarios and acquisition example
 tests/               pytest suite
 ```
 
-**Stack:** Python 3.15, Flask, Gunicorn (1 worker, 8 threads: the rate limiter and pending signups live in memory), ldap3, Flask-Limiter, Docker.
+**Stack:** Python 3.15 in the Docker image (CI also tests 3.12), Flask, Gunicorn (1 worker, 8 threads required: the rate limiter, pending signups and reset tokens live in memory), ldap3, Flask-Limiter, Docker.
 
 ## License
 

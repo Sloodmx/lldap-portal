@@ -21,6 +21,10 @@ services:
     environment:
       DATA_DIR: /app/data
       TZ: ${TZ:-Etc/UTC}
+      # Until the administrator account is created, /admin shows the first-run
+      # setup form to anyone allowed by ADMIN_ALLOWED_NETS (localhost and private
+      # networks by default). Narrow it to your admin network / reverse proxy
+      # addresses, or use VPN/firewall access, if that range is too broad.
     volumes:
       - ./data:/app/data
     # Publish on localhost only and let the reverse proxy reach it,

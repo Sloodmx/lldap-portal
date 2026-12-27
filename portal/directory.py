@@ -5,7 +5,9 @@ import logging
 import ssl
 import threading
 import time
+import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 from ldap3 import Connection, Server, Tls
 from ldap3.utils.conv import escape_filter_chars
@@ -105,6 +107,8 @@ def sync_accounts(force: bool = False):
         _accounts_synced_at = now
         gone = sorted(u for u in known if u and u.lower() not in existing)
         removed = remove_accounts(gone)
+        for username in gone:
+            _reset.forget_resets(username)
         if removed:
             audit("account_sync", "removed", "-", count=removed, usernames=",".join(gone)[:250])
         return removed
@@ -161,7 +165,12 @@ def group_id_for(reference: str):
     if not ref:
         raise LookupError("no LLDAP group is set for this role")
     if ref.isdigit():
-        return int(ref)
+        if not ref.isascii():
+            raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+        gid = int(ref)
+        if gid <= 0:
+            raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+        return gid
     try:
         mapping = lldap_group_map()
     except Exception as e:
@@ -177,6 +186,38 @@ def group_id_for(reference: str):
 HTTP_RESPONSE_MAX = 1024 * 1024
 
 
+def _origin(url: str) -> tuple:
+    parts = urlsplit(url)
+    port = parts.port
+    if port is None:
+        port = 443 if parts.scheme == "https" else 80
+    return (parts.scheme.lower(), (parts.hostname or "").lower(), port)
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects to another origin: urllib copies Authorization headers."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if _origin(req.full_url) != _origin(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_HTTP_OPENER = urllib.request.build_opener(_SameOriginRedirectHandler())
+
+
+def _http_open(req, timeout):
+    parts = urlsplit(req.full_url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise RuntimeError("LLDAP HTTP URL invalid")
+    try:
+        return _HTTP_OPENER.open(req, timeout=timeout)
+    except urllib.error.HTTPError:
+        raise
+    except ValueError as e:
+        raise RuntimeError("LLDAP HTTP URL invalid") from e
+
+
 def _lldap_token() -> str:
     body = json.dumps({"username": _conf.LLDAP_ADMIN_USERNAME,
                        "password": _conf.LDAP_BIND_PASSWORD}).encode()
@@ -184,7 +225,7 @@ def _lldap_token() -> str:
         f"{_conf.LLDAP_HTTP_URL}/auth/simple/login", data=body,
         headers={"Content-Type": "application/json"}, method="POST",
     )
-    with urllib.request.urlopen(req, timeout=_conf.LDAP_TIMEOUT) as r:  # nosec B310 - http(s) only, checked on save
+    with _http_open(req, _conf.LDAP_TIMEOUT) as r:
         token = json.loads(r.read(HTTP_RESPONSE_MAX).decode()).get("token")
     if not token:
         raise RuntimeError("LLDAP login refused")
@@ -200,8 +241,10 @@ def _graphql(query: str, variables: dict) -> dict:
                  "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=_conf.LDAP_TIMEOUT) as r:  # nosec B310 - http(s) only, checked on save
+    with _http_open(req, _conf.LDAP_TIMEOUT) as r:
         data = json.loads(r.read(HTTP_RESPONSE_MAX).decode())
+    if not isinstance(data, dict):
+        raise RuntimeError("GraphQL: invalid response")
     if data.get("errors"):
         raise RuntimeError("GraphQL: " + str(data["errors"][0].get("message", "erreur")))
     return data["data"]

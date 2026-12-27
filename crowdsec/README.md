@@ -15,12 +15,19 @@ resolved by the portal), so decisions target the visitor, not your reverse proxy
 
 ## Install (host CrowdSec)
 
+From this `crowdsec/` directory:
+
 ```bash
 sudo cp parsers/s01-parse/lldap-portal-logs.yaml /etc/crowdsec/parsers/s01-parse/
 sudo cp scenarios/*.yaml /etc/crowdsec/scenarios/
 sudo cp acquis.yaml /etc/crowdsec/acquis.d/lldap-portal.yaml
 sudo systemctl reload crowdsec
 ```
+
+If you run the commands from the repository root instead, prefix the source paths with
+`crowdsec/`. The `collections/lldap-portal.yaml` file is optional: it only groups the
+parser and the four scenarios when you install them as a CrowdSec collection (for example
+through `cscli collections install`); copying the files as shown above is enough.
 
 For CrowdSec in Docker, mount the same files at those paths, and give the CrowdSec
 container read access to the Docker socket (for `source: docker`) or to the data folder
@@ -36,7 +43,7 @@ sudo cscli parsers list | grep lldap
 sudo cscli scenarios list | grep lldap
 
 # Replay a few audit lines and see what matches
-sudo cscli explain --file ./audit.log --type lldap-portal
+sudo cscli explain --file /path/to/lldap-portal/data/audit.log --type lldap-portal
 
 # After a few failed admin logins
 sudo cscli alerts list -s lldap-portal/admin-bf

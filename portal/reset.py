@@ -8,6 +8,7 @@ import time
 
 from flask import make_response, render_template
 from ldap3.utils.conv import escape_filter_chars
+from ldap3.utils.dn import parse_dn
 
 from portal.constants import EMAIL_RE
 from portal.auditlog import audit
@@ -57,6 +58,8 @@ def reset_problem():
         return "LDAP directory incomplete"
     if not _conf.APP_URL:
         return "public URL missing (required for reset links)"
+    if not _conf.SMTP_HOST or not (_conf.SMTP_FROM or _conf.SMTP_USER):
+        return "SMTP not configured"
     return None
 
 
@@ -70,14 +73,23 @@ def _first(entry, name: str) -> str:
     return str(value or "").strip()
 
 
-def _all(entry, name: str) -> list:
+def _member_of(entry):
+    """Group DNs, or None when the attribute cannot be read (fail closed)."""
     try:
-        return [str(v) for v in entry[name].values]
+        return [str(v).lower() for v in entry["memberOf"].values]
     except Exception:
-        return []
+        return None
 
 
 def _cn(dn: str) -> str:
+    try:
+        rdns = parse_dn(dn)
+        if rdns:
+            value = rdns[0][1]
+            # Unescape RFC 4514 escapes (\, \+ etc.) in the first RDN.
+            return re.sub(r"\\(.)", r"\1", value)
+    except Exception:
+        pass
     return dn.split(",")[0].split("=", 1)[-1]
 
 
@@ -86,7 +98,7 @@ def find_user(query: str):
     conn = _ldap_connect(_conf.RESET_BIND_DN, _conf.RESET_BIND_PASSWORD)
     try:
         conn.search(_conf.LDAP_BASE_DN, f"(&(objectClass=person)(|(uid={q})(mail={q})))",
-                    attributes=["uid", "mail", "memberOf"])
+                    attributes=["uid", "mail", "memberOf", "entryUUID"])
         if conn.result.get("result") != 0:
             raise RuntimeError("LDAP search refused")
         if len(conn.entries) != 1:
@@ -95,11 +107,13 @@ def find_user(query: str):
         uid = _first(entry, "uid")
         if not uid:
             return None
+        groups = _member_of(entry)
         return {
             "dn": entry.entry_dn,
             "uid": uid,
             "mail": _first(entry, "mail").lower(),
-            "groups": [g.lower() for g in _all(entry, "memberOf")],
+            "groups": groups,
+            "uuid": _first(entry, "entryUUID"),
         }
     finally:
         conn.unbind()
@@ -111,7 +125,9 @@ PRIVILEGED_RESET_GROUPS = frozenset({"lldap_admin", "lldap_password_manager",
                                      "lldap_strict_readonly"})
 
 
-def _reset_group_allowed(groups: list) -> bool:
+def _reset_group_allowed(groups) -> bool:
+    if groups is None:
+        return False
     names = {_cn(g).lower() for g in groups}
     if names.intersection(PRIVILEGED_RESET_GROUPS):
         return False
@@ -130,17 +146,61 @@ _resets: dict[str, dict] = {}
 _resets_lock = threading.Lock()
 
 
-def create_reset_token(user_dn: str, uid: str, mail: str = "") -> str:
+def create_reset_token(user_dn: str, uid: str, mail: str = "", uuid: str = "",
+                       replace: bool = True) -> str:
     token = secrets.token_urlsafe(32)
     now = time.monotonic()
     with _resets_lock:
-        # Expired links, and any older link for the same account, stop working.
+        # Purge expired links and, unless the caller will send the email first,
+        # immediately invalidate older links of the same account.
         for k in [k for k, v in _resets.items()
-                  if v["expires"] <= now or (v["uid"] == uid and not v["busy"])]:
+                  if v["expires"] <= now
+                  or (replace and v["uid"] == uid and not v["busy"])]:
             del _resets[k]
         _resets[_hash(token)] = {"dn": user_dn, "uid": uid, "mail": mail,
-                                 "expires": now + RESET_TTL_SECONDS, "busy": False}
+                                 "uuid": uuid, "expires": now + RESET_TTL_SECONDS,
+                                 "busy": False}
     return token
+
+
+def discard_reset_token(token: str):
+    with _resets_lock:
+        _resets.pop(_hash(token), None)
+
+
+def invalidate_other_tokens(uid: str, keep_token: str):
+    keep = _hash(keep_token)
+    with _resets_lock:
+        for k in [k for k, v in _resets.items() if v["uid"] == uid and k != keep]:
+            del _resets[k]
+
+
+def release_reset_slot(identifier: str):
+    key = _hash(identifier)
+    with _reset_cooldowns_lock:
+        _reset_cooldowns.pop(key, None)
+
+
+def validate_reset_account(entry: dict):
+    """Re-check the account at token consumption time.
+
+    Returns (ok, reason).  Raises on LDAP errors (caller reports 502 without
+    consuming the token).
+    """
+    user = find_user(entry["uid"])
+    if not user:
+        return False, "missing"
+    stored_uuid = entry.get("uuid") or ""
+    if stored_uuid and user.get("uuid") and stored_uuid != user["uuid"]:
+        return False, "recreated"
+    if user["uid"].lower() != entry["uid"].lower():
+        return False, "mismatch"
+    if entry.get("mail") and user.get("mail") and entry["mail"].lower() != user["mail"]:
+        return False, "email_changed"
+    if _is_service_account(user["uid"]) or not _reset_group_allowed(user["groups"]):
+        return False, "privileged"
+    entry["dn"] = user["dn"]
+    return True, ""
 
 
 def peek_reset(token: str):
@@ -205,7 +265,7 @@ def _process_reset(query_input: str, ip: str):
         if _is_service_account(uid) or not _reset_group_allowed(user["groups"]):
             audit("reset_request", "not_in_group", ip, identifier=_ref(query_input),
                   username=uid,
-                  groups=", ".join(_cn(g) for g in user["groups"]) or "aucun")
+                  groups=", ".join(_cn(g) for g in (user["groups"] or [])) or "none")
             return
         if not email or not EMAIL_RE.fullmatch(email):
             audit("reset_request", "no_valid_email", ip, identifier=_ref(query_input),
@@ -216,8 +276,17 @@ def _process_reset(query_input: str, ip: str):
             audit("reset_request", "cooldown", ip, identifier=_ref(query_input),
                   username=uid, retry_after=wait)
             return
-        token = create_reset_token(user["dn"], uid, email)
-        send_reset_email(email, uid, f"{_conf.APP_URL}/reset/{token}")
+        token = create_reset_token(user["dn"], uid, email,
+                                   uuid=user.get("uuid", ""), replace=False)
+        try:
+            send_reset_email(email, uid, f"{_conf.APP_URL}/reset/{token}")
+        except Exception as e:
+            discard_reset_token(token)
+            release_reset_slot(uid)
+            audit("reset_request", "error", ip, identifier=_ref(query_input),
+                  error=type(e).__name__)
+            return
+        invalidate_other_tokens(uid, token)
         audit("reset_request", "email_sent", ip, identifier=_ref(query_input),
               username=uid, email=_ref(email), token=_token_ref(token))
     except Exception as e:

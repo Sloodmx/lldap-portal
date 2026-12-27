@@ -28,10 +28,20 @@ def app_module(monkeypatch):
         path = os.path.join(_DATA, name)
         if os.path.isfile(path) and name != ".secret_key":
             os.remove(path)
-    portal._audit_set_file(portal.AUDIT_LOG_PATH)  # the old file was just removed
+    portal.limiter.enabled = False
     portal._resets.clear()
     portal._signups.clear()
-    portal.update_settings({
+    portal._reset_cooldowns.clear()
+    portal._addr_sends.clear()
+    portal._addr_fails.clear()
+    portal._closed_sessions.clear()
+    portal._turnstile_seen.clear()
+    portal._ADMIN_FAILS.clear()
+    portal._denied_audit.clear()
+    portal._health_cache = (0.0, False)
+    portal.SETTINGS_UNREADABLE = False
+    settings = dict(portal.ENV_DEFAULTS)
+    settings.update({
         "admin_username": "boss",
         "admin_password_hash": generate_password_hash(ADMIN_PASSWORD),
         "smtp_host": "mail.example.org", "smtp_pass": "smtp-secret", "smtp_from": "contact@example.org",
@@ -42,6 +52,8 @@ def app_module(monkeypatch):
         "roles": json.dumps([{"label": "Media", "group": "media"}]),
         "session_epoch": 0, "audit_log_format": "text", "notify_password_change": True,
     })
+    portal.update_settings(settings)
+    portal._audit_set_file(portal.AUDIT_LOG_PATH)
     portal._accounts_synced_at = 0.0
 
     def no_lldap(query, variables):

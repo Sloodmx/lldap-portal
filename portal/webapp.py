@@ -36,6 +36,9 @@ class _TrustedProxyFix:
         remote = (environ.get("REMOTE_ADDR") or "").strip()
         try:
             addr = ipaddress.ip_address(remote)
+            mapped = getattr(addr, "ipv4_mapped", None)
+            if mapped is not None:
+                addr = mapped
         except ValueError:
             addr = None
         if addr is not None and any(addr in net for net in _conf.TRUSTED_PROXY_NETS):
@@ -46,7 +49,10 @@ class _TrustedProxyFix:
 app.wsgi_app = _TrustedProxyFix(app.wsgi_app, _proxy_fix)
 
 app.config.update(
-    MAX_CONTENT_LENGTH=16 * 1024,
+    # The admin settings form submits every field of every tab at once; with 20
+    # roles and two 2000-character email bodies (accents URL-encoded), 16 KiB was
+    # too small.  Keep a bounded limit well above the worst legitimate payload.
+    MAX_CONTENT_LENGTH=128 * 1024,
     RATELIMIT_HEADERS_ENABLED=True,
     SESSION_COOKIE_SECURE=False,
     SESSION_COOKIE_HTTPONLY=True,
@@ -58,10 +64,11 @@ app.config.update(
 
 class _RequestAwareSessionInterface(SecureCookieSessionInterface):
     def get_cookie_secure(self, app):
-        if request.is_secure:
+        # If the configured public URL is HTTPS, always mark the session cookie
+        # Secure, even when a proxy rewrites Host or omits X-Forwarded-Proto.
+        if request.is_secure or _conf._APP_SCHEME == "https":
             return True
-        return (_conf._APP_SCHEME == "https" and bool(_conf._APP_NETLOC)
-                and (request.host or "").strip().lower() == _conf._APP_NETLOC.lower())
+        return False
 
 
 app.session_interface = _RequestAwareSessionInterface()

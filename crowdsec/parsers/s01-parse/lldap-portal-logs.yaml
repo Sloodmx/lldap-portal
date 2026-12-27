@@ -1,14 +1,24 @@
 # Parses the lldap-portal audit log, in either the text or the JSON format.
-#   text: 2026-12-04T03:00:00-0500 [AUDIT] [WARNING] admin_login result=failed ip=203.0.113.50 username=root
+#   text: 2026-12-04T03:00:00+0000 [AUDIT] [WARNING] admin_login result=failed ip=203.0.113.50 username=root
+#   text: 2026-12-04T03:00:00+0000 [AUDIT] [INFO] account_sync result=removed ip=- count=1 usernames=olduser
 #   json: {"time": "...", "level": "WARNING", "source": "lldap-portal", "event": "admin_login", "result": "failed", "ip": "203.0.113.50", ...}
 # The acquisition must set `labels: type: lldap-portal` (see acquis.yaml).
 onsuccess: next_stage
 filter: "evt.Parsed.program == 'lldap-portal'"
 name: lldap-portal/logs
 description: "Parse lldap-portal audit events"
+pattern_syntax:
+  # The IP grok pattern shipped with CrowdSec can drop the last digit of an address
+  # when it ends the line and the last octet starts with a 2
+  # (https://github.com/crowdsecurity/crowdsec/issues/938). Use the same workaround
+  # as the official sshd parser.
+  IPv4_WORKAROUND: '(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)'
+  IP_WORKAROUND: '(?:%{IPV6}|%{IPv4_WORKAROUND})'
+  # Some events (account_sync) have no client address and log ip=-.
+  IP_OR_DASH: '(?:%{IP_WORKAROUND}|-)'
 nodes:
   - grok:
-      pattern: '^%{TIMESTAMP_ISO8601:timestamp} \[AUDIT\] \[%{WORD:level}\] %{NOTSPACE:event} result=%{NOTSPACE:result} ip=%{IP:source_ip}(?: %{GREEDYDATA:details})?$'
+      pattern: '^%{TIMESTAMP_ISO8601:timestamp} \[AUDIT\] \[%{WORD:level}\] %{NOTSPACE:event} result=%{NOTSPACE:result} ip=%{IP_OR_DASH:source_ip}(?: %{GREEDYDATA:details})?$'
       apply_on: message
   - filter: "evt.Parsed.message startsWith '{' && JsonExtract(evt.Parsed.message, 'source') == 'lldap-portal'"
     statics:
