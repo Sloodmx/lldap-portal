@@ -11,7 +11,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>{% if state == "accounts" %}{{ _("Accounts") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
+  <title>{% if state == "accounts" %}{{ _("Accounts") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% elif state == "login" %}{{ _("Administration") }}{% elif state == "setup" %}{{ _("Initial setup") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="stylesheet" href="/static/css/admin.css">
   <link rel="stylesheet" href="/theme.css">
@@ -249,7 +249,7 @@
                 <details class="menu">
                   <summary class="btn btn--ghost btn--small">{{ _("Manage") }}</summary>
                   <div class="menu-body">
-                    {% if acc.state == "active" %}
+                    {% if acc.state in ("active", "access_removed") %}
                     <form method="POST" action="{{ url_for('admin_account_remove_access', username=acc.username) }}"
                           data-confirm="{{ _('Remove {user} from every role group?', user=acc.username) }}">
                       <button type="submit" class="btn btn--ghost btn--block">{{ _("Remove access") }}</button>
@@ -335,13 +335,45 @@
               <td class="nowrap mono">{{ e.time }}</td>
               <td>{{ e.event }}</td>
               <td>{{ status_pill({"ERROR": "bad", "WARNING": "warn"}.get(e.level, "ok"), e.result) }}</td>
-              <td class="mono nowrap"><a href="{{ e.ip_link }}" title="{{ _('Show only this address') }}">{{ e.ip }}</a></td>
+              <td class="mono nowrap">{% if e.ip_link %}<a href="{{ e.ip_link }}" title="{{ _('Show only this address') }}">{{ e.ip }}</a>{% else %}<span>{{ e.ip }}</span>{% endif %}</td>
               <td class="details">{% for k, v in e.fields.items() %}<span class="kv"><span>{{ k }}</span>{{ v }}</span>{% endfor %}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+      {% set audit_base_query = query if query is defined else (dict(filters if filters is defined else {}, limit=limit) if limit is defined else (filters if filters is defined else {})) %}
+      {% set audit_offset_pager = (offset is defined or prev_offset is defined or next_offset is defined) and ((prev_offset is defined and prev_offset is not none) or (next_offset is defined and next_offset is not none)) %}
+      {% set audit_page_pager = page is defined and pages is defined and pages > 1 %}
+      {% if (audit_offset_pager or audit_page_pager) and (pages is not defined or pages > 1) %}
+      <nav class="pagination" aria-label="{{ _('Pagination') }}">
+        {% if audit_offset_pager %}
+          {% if prev_offset is defined and prev_offset is not none %}
+          <a class="btn btn--ghost btn--small" href="{{ url_for('admin_audit', **dict(audit_base_query, offset=prev_offset)) }}">{{ _("Previous") }}</a>
+          {% else %}
+          <span></span>
+          {% endif %}
+          {% if page is defined and pages is defined %}<span class="pagination-info">{{ _("Page {page} of {pages}", page=page, pages=pages) }}</span>{% else %}<span></span>{% endif %}
+          {% if next_offset is defined and next_offset is not none %}
+          <a class="btn btn--ghost btn--small" href="{{ url_for('admin_audit', **dict(audit_base_query, offset=next_offset)) }}">{{ _("Next") }}</a>
+          {% else %}
+          <span></span>
+          {% endif %}
+        {% else %}
+          {% if page > 1 %}
+          <a class="btn btn--ghost btn--small" href="{{ url_for('admin_audit', **dict(audit_base_query, page=page - 1)) }}">{{ _("Previous") }}</a>
+          {% else %}
+          <span></span>
+          {% endif %}
+          <span class="pagination-info">{{ _("Page {page} of {pages}", page=page, pages=pages) }}</span>
+          {% if page < pages %}
+          <a class="btn btn--ghost btn--small" href="{{ url_for('admin_audit', **dict(audit_base_query, page=page + 1)) }}">{{ _("Next") }}</a>
+          {% else %}
+          <span></span>
+          {% endif %}
+        {% endif %}
+      </nav>
+      {% endif %}
       {% elif not audit_exists %}
       <p class="empty">{{ _("The audit log is empty: no event has been recorded in {path} yet.", path=audit_path) }}</p>
       {% else %}
@@ -366,11 +398,11 @@
       <dl class="kvlist">
         {% for label, value in smtp_summary %}<div><dt>{{ _(label) }}</dt><dd>{{ value }}</dd></div>{% endfor %}
       </dl>
-      <p>{{ _("The full settings (host, port, security, user, password) are in the container logs; no secret is written there.") }}</p>
+      <p>{{ _("The applied SMTP settings are shown above (host, port, security, user, sender); no password is written in the logs.") }}</p>
     </div>
     {% endif %}
 
-    <form method="POST" action="{{ url_for('admin_save_settings') }}" class="settings">
+    <form method="POST" action="{{ url_for('admin_save_settings') }}" class="settings" novalidate>
       {# Implicit submission (Enter key) uses the first submit button: keep it "Save". #}
       <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ _("Save configuration") }}</button>
       {% set active = tab if tab in ('general','smtp','ldap','reset','turnstile','roles','admin','diag') else 'general' %}
@@ -426,7 +458,7 @@
               <label for="service_label">{{ _("Button name") }}</label>
               <input class="input" type="text" id="service_label" name="service_label" maxlength="40"
                      placeholder="{{ _('e.g. Media library') }}" value="{{ values.service_label }}">
-              <span class="hint">{{ _("Shown as “Open {name}”. Empty: “Continue”.") }}</span>
+              <span class="hint">{{ _("Shown as “Open {name}”. Empty: “Continue”.", name=_("e.g. Media library")) }}</span>
             </div>
           </div>
         </section>
@@ -591,7 +623,7 @@
               <label for="reset_allowed_groups">{{ _("Allowed groups") }}</label>
               <input class="input" type="text" id="reset_allowed_groups" name="reset_allowed_groups" maxlength="300"
                      placeholder="{{ _('e.g. users, family') }}" value="{{ values.reset_allowed_groups }}">
-              <span class="hint">{{ _("LLDAP group names, separated by commas. Only members of at least one of these groups can reset. Empty = all accounts.") }} {{ _("Members of lldap_admin and lldap_password_manager are always refused.") }}</span>
+              <span class="hint">{{ _("LLDAP group names, separated by commas. Only members of at least one of these groups can reset. Empty = all accounts.") }} {{ _("Members of lldap_admin, lldap_password_manager and lldap_strict_readonly are always refused.") }}</span>
             </div>
             <div class="field">
               <label for="reset_cooldown">{{ _("Delay between two requests (s)") }}</label>
@@ -681,7 +713,7 @@
               <label for="admin_current_password">{{ _("Current administrator password") }}</label>
               <input class="input" type="password" id="admin_current_password" name="admin_current_password"
                      maxlength="256" autocomplete="current-password">
-              <span class="hint">{{ _("Required only to change the administrator username or password.") }}</span>
+              <span class="hint">{{ _("Enter the current administrator password to change the administrator username, password, public URL or trusted proxies.") }}</span>
             </div>
             <div class="field">
               <label for="admin_new_password">{{ _("New administrator password") }}</label>
@@ -735,7 +767,11 @@
             <li class="{{ 'is-ok' if present else 'is-off' }}"><span><code>{{ label }}</code></span><em>{{ _("present") if present else _("absent") }}</em></li>
             {% endfor %}
           </ul>
-          <p class="hint">{{ _("Configuration saved in <code>{path}</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP, LLDAP technical account and service account passwords are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
+          {% if settings_saved is defined and settings_saved %}
+          <p class="hint">{{ _("Configuration saved in <code>{path}</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
+          {% else %}
+          <p class="hint">{{ _("The configuration file <code>{path}</code> does not exist yet. Once saved, the administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
+          {% endif %}
         </section>
       </div>
 

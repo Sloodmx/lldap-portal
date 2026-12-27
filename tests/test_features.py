@@ -9,6 +9,7 @@ from conftest import LOCAL, ORIGIN
 
 def test_password_change_sends_notification(client, app_module, monkeypatch):
     monkeypatch.setattr(app_module, "set_ldap_password", lambda *a, **k: None)
+    monkeypatch.setattr(app_module, "validate_reset_account", lambda entry: (True, ""))
     monkeypatch.setattr(app_module.threading, "Thread",
                         lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     token = app_module.create_reset_token("uid=alice,ou=people", "alice", "alice@example.org")
@@ -22,9 +23,11 @@ def test_password_change_sends_notification(client, app_module, monkeypatch):
 def test_notification_can_be_disabled(client, app_module, monkeypatch):
     app_module.update_settings({"notify_password_change": False})
     monkeypatch.setattr(app_module, "set_ldap_password", lambda *a, **k: None)
+    monkeypatch.setattr(app_module, "validate_reset_account", lambda entry: (True, ""))
     token = app_module.create_reset_token("uid=bob,ou=people", "bob", "bob@example.org")
-    client.post(f"/reset/{token}", data={"password": "Brand-new-1!", "confirm": "Brand-new-1!"},
-                headers=ORIGIN)
+    r = client.post(f"/reset/{token}", data={"password": "Brand-new-1!", "confirm": "Brand-new-1!"},
+                    headers=ORIGIN)
+    assert r.status_code == 200
     assert app_module.test_sent_mail == []
 
 
@@ -34,8 +37,7 @@ def test_revoke_other_sessions(app_module, admin):
     other = app_module.app.test_client()
     other.post("/admin/login", data={"username": "boss", "password": "Old-pass-123"},
                environ_base=LOCAL, headers=ORIGIN)
-    assert b"admin_logout" in other.get("/admin", environ_base=LOCAL).data or \
-        other.get("/admin", environ_base=LOCAL).status_code == 200
+    assert b'action="/admin/logout"' in other.get("/admin", environ_base=LOCAL).data
     r = admin.post("/admin/sessions/revoke", environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     # this session survives, the other one is signed out

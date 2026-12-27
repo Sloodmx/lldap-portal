@@ -26,7 +26,7 @@ def password_policy_problem(password: str):
         return t("Password must contain at least one uppercase letter.")
     if not any(c.isdigit() for c in password):
         return t("Password must contain at least one digit.")
-    if not any(not c.isalnum() for c in password):
+    if not any(not c.isalnum() and not c.isspace() for c in password):
         return t("Password must contain at least one special character (e.g. ! ? # -).")
     return None
 

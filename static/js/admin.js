@@ -14,17 +14,28 @@
   }, true);
 
   // Copy buttons: <button data-copy="#selector" data-copied="Copied">.
+  var copyTimers = new WeakMap();
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-copy]");
     if (!button) return;
     var source = document.querySelector(button.getAttribute("data-copy"));
     if (!source) return;
     var text = source.textContent.trim();
-    var label = button.textContent;
+    var originalLabel = button.dataset.copyLabel;
+    if (!originalLabel) {
+      originalLabel = button.textContent;
+      button.dataset.copyLabel = originalLabel;
+    }
     function done() {
-      button.textContent = button.getAttribute("data-copied") || label;
+      var previous = copyTimers.get(button);
+      if (previous) clearTimeout(previous);
+      button.textContent = button.getAttribute("data-copied") || originalLabel;
       button.classList.add("is-done");
-      setTimeout(function () { button.textContent = label; button.classList.remove("is-done"); }, 2000);
+      copyTimers.set(button, setTimeout(function () {
+        button.textContent = originalLabel;
+        button.classList.remove("is-done");
+        copyTimers.delete(button);
+      }, 2000));
     }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(done, function () { fallback(source, done); });

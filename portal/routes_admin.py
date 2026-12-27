@@ -1,10 +1,13 @@
 """Admin routes: dashboard, settings, invites, accounts and audit log."""
 
+import functools
 import hmac
 import ipaddress
 import json
 import os
 import re
+import secrets
+import threading
 import time
 from urllib.parse import urlparse
 
@@ -17,8 +20,9 @@ from portal.settings import (
     ACCENT_DEFAULT, AUDIT_LOG_FORMATS, BUTTON_BORDER_DEFAULT, DATA_DIR, HEX_COLOR_RE,
     MAIL_BODY_MAX, MAIL_SUBJECT_MAX, MAX_ROLES, ROLE_GROUP_MAX, ROLE_KEY_RE,
     ROLE_LABEL_MAX, SECRET_KEYS, SERVICE_ACCOUNT_RE, SETTINGS_PATH, SMTP_DEFAULT_PORTS,
-    SMTP_SECURITY_CHOICES, _data_dir_writable, _role_key, config_status,
-    data_files_status, get_settings, resolve_roles, roles_value, update_settings)
+    SMTP_SECURITY_CHOICES, _data_dir_writable, _role_key, _settings_lock,
+    config_status, data_files_status, get_settings, normalize_role_group,
+    resolve_roles, roles_value, update_settings)
 from portal.constants import CONTROL_CHARS_RE, EMAIL_RE, INVITE_ID_RE, MAX_PASSWORD_LEN, USERNAME_RE
 from portal.auditlog import audit
 from portal.security import (
@@ -33,7 +37,7 @@ from portal.directory import (
 from portal.mail import _smtp_error_detail, send_test_email
 from portal.reset import forget_resets
 from portal.validation import password_policy_problem
-from portal.turnstile import TURNSTILE_SITE_KEY_RE
+from portal.turnstile import TURNSTILE_SITE_KEY_RE, turnstile_enabled
 from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
@@ -73,6 +77,66 @@ ROLE_FIELD_LABEL = "role_label"
 ROLE_FIELD_GROUP = "role_group"
 ROLE_FIELD_KEY = "role_key"
 
+FIELD_MAX_LENGTH = {
+    "app_name": 40, "app_url": 200, "logo_url": 300, "service_url": 200,
+    "service_label": 40, "trusted_proxies": 400, "smtp_host": 200,
+    "smtp_user": 200, "smtp_from": 254, "lldap_url": 200, "lldap_base_dn": 200,
+    "lldap_http_url": 200, "lldap_admin_username": 64, "reset_bind_user": 64,
+    "reset_allowed_groups": 300, "login_url": 200, "turnstile_site_key": 100,
+    "mail_code_subject": MAIL_SUBJECT_MAX, "mail_reset_subject": MAIL_SUBJECT_MAX,
+    "mail_code_body": MAIL_BODY_MAX, "mail_reset_body": MAIL_BODY_MAX,
+}
+STEP_UP_MESSAGE = ("Enter the current administrator password to change the "
+                   "administrator username, password, public URL or trusted proxies.")
+URL_BAD_CHARS_RE = re.compile(r"[\x00-\x20\x7f-\x9f\\]")
+
+
+def _parse_setting_url(value: str, schemes: tuple, allow_query: bool = False):
+    value = (value or "").strip()
+    if not value:
+        return None
+    if URL_BAD_CHARS_RE.search(value):
+        raise ValueError("invalid characters")
+    parsed = urlparse(value)
+    if parsed.scheme.lower() not in schemes or not parsed.hostname:
+        raise ValueError("invalid scheme or host")
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise ValueError("userinfo refused")
+    if not allow_query and (parsed.query or parsed.fragment):
+        raise ValueError("query or fragment refused")
+    port = parsed.port
+    if port is not None and not (1 <= port <= 65535):
+        raise ValueError("invalid port")
+    return parsed
+
+
+def _url_identity(value: str, schemes: tuple, allow_query: bool = False) -> tuple:
+    value = (value or "").strip()
+    if not value:
+        return ("",)
+    try:
+        parsed = _parse_setting_url(value, schemes, allow_query)
+    except ValueError:
+        return ("invalid", value)
+    if parsed is None:
+        return ("",)
+    port = parsed.port
+    if port is None:
+        port = {"https": 443, "http": 80, "ldaps": 636, "ldap": 389}.get(
+            parsed.scheme.lower())
+    return (parsed.scheme.lower(), parsed.hostname.lower(), port,
+            parsed.path.rstrip("/") or "/",
+            parsed.query if allow_query else "",
+            parsed.fragment if allow_query else "")
+
+
+def _serialized_settings(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _settings_lock:
+            return fn(*args, **kwargs)
+    return wrapper
+
 
 def _roles_from_form(form) -> tuple:
     labels = form.getlist(ROLE_FIELD_LABEL)
@@ -80,26 +144,39 @@ def _roles_from_form(form) -> tuple:
     keys = form.getlist(ROLE_FIELD_KEY)
     roles, used_keys, seen = [], set(), set()
     for i, raw_label in enumerate(labels):
-        label = (raw_label or "").strip()[:ROLE_LABEL_MAX]
-        group = ((groups[i] if i < len(groups) else "") or "").strip()[:ROLE_GROUP_MAX]
+        raw_label = (raw_label or "").strip()
+        raw_group = ((groups[i] if i < len(groups) else "") or "").strip()
+        label = raw_label[:ROLE_LABEL_MAX]
         key = ((keys[i] if i < len(keys) else "") or "").strip()
-        if not label and not group:
+        if not label and not raw_group:
             continue
-        if not label or not group:
+        if not label or not raw_group:
             return None, t(ROLE_ERROR_EMPTY)
-        if len((raw_label or "").strip()) > ROLE_LABEL_MAX:
+        if len(raw_label) > ROLE_LABEL_MAX:
             return None, t(ROLE_ERROR_LABEL, n=ROLE_LABEL_MAX)
-        if len(((groups[i] if i < len(groups) else "") or "").strip()) > ROLE_GROUP_MAX:
+        if len(raw_group) > ROLE_GROUP_MAX:
             return None, t(ROLE_ERROR_GROUP, n=ROLE_GROUP_MAX)
-        if group.lower() in RESERVED_GROUP_NAMES:
-            return None, t(ROLE_ERROR_RESERVED)
+        group = normalize_role_group(raw_group)
+        if group is None:
+            if (raw_group.lower() in RESERVED_GROUP_NAMES
+                    or (raw_group.isascii() and raw_group.isdigit())):
+                return None, t(ROLE_ERROR_RESERVED)
+            return None, t(ROLE_ERROR_GROUP, n=ROLE_GROUP_MAX)
         if label.lower() in seen:
             return None, t(ROLE_ERROR_DUPLICATE)
         seen.add(label.lower())
         if len(roles) >= MAX_ROLES:
             return None, t(ROLE_ERROR_TOO_MANY, n=MAX_ROLES)
         if not ROLE_KEY_RE.fullmatch(key) or key in used_keys:
-            key = _role_key(label, used_keys)
+            # Never reuse a key generated for a deleted role: old invitations
+            # must not silently match a newly created role with the same label.
+            base = _role_key(label, used_keys)
+            while True:
+                suffix = "-" + secrets.token_hex(3)
+                candidate = base[:32 - len(suffix)] + suffix
+                if candidate not in used_keys:
+                    key = candidate
+                    break
         used_keys.add(key)
         roles.append({"key": key, "label": label, "group": group})
     return roles, None
@@ -113,24 +190,30 @@ ENDPOINT_SECRETS = {
 
 
 def _endpoint_id(field: str, value) -> tuple:
-    value = (value or "").strip().lower()
+    value = (value or "").strip()
     if field == "smtp_host":
-        return (value,)
-    try:
-        parsed = urlparse(value)
-        # The scheme counts: https -> http would send the saved secret in clear text.
-        return (parsed.scheme, parsed.hostname or "", parsed.port)
-    except ValueError:
-        return (value,)
+        return (value.lower(),)
+    if field == "app_url":
+        return _url_identity(value, ("http", "https"))
+    if field == "lldap_url":
+        return _url_identity(value, ("ldap", "ldaps"))
+    if field == "lldap_http_url":
+        return _url_identity(value, ("http", "https"))
+    return (value.lower(),)
 
 
 def _current_password_ok(form) -> bool:
+    if _admin_login_locked():
+        return False
     current = form.get("admin_current_password", "")
     try:
-        return (len(current) <= MAX_PASSWORD_LEN
-                and check_password_hash(_conf.ADMIN_PASSWORD_HASH, current))
+        ok = (len(current) <= MAX_PASSWORD_LEN
+              and check_password_hash(_conf.ADMIN_PASSWORD_HASH, current))
     except ValueError:
-        return False
+        ok = False
+    if not ok:
+        _record_admin_failure()
+    return ok
 
 
 SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
@@ -197,14 +280,14 @@ def _setup_blocked_page():
 
 
 def _smtp_summary() -> list:
-    labels = {"starttls": "STARTTLS", "ssl": "SSL", "none": "aucune"}
+    labels = {"starttls": "STARTTLS", "ssl": "SSL", "none": t("None")}
     return [
-        ("Host", _conf.SMTP_HOST or "(empty)"),
+        ("Host", _conf.SMTP_HOST or t("(empty)")),
         ("Port", str(_conf.SMTP_PORT)),
         ("Security", labels.get(_conf.SMTP_SECURITY, _conf.SMTP_SECURITY)),
-        ("User", _conf.SMTP_USER or "(empty: no authentication attempted)"),
-        ("Password", "set" if _conf.SMTP_PASS else "(empty)"),
-        ("Sender", _conf.SMTP_FROM or "(empty: the user is used as sender)"),
+        ("User", _conf.SMTP_USER or t("(empty: no authentication attempted)")),
+        ("Password", t("set") if _conf.SMTP_PASS else t("(empty)")),
+        ("Sender", _conf.SMTP_FROM or t("(empty: the user is used as sender)")),
     ]
 
 
@@ -219,7 +302,8 @@ def _requested_tab() -> str:
 def _admin_settings_page(cfg=None, error=None, info=None, status=200,
                          smtp_diagnostic=None):
     cfg = cfg or get_settings()
-    shown = {k: ("" if k in SECRET_KEYS else v) for k, v in cfg.items()}
+    hidden_keys = set(SECRET_KEYS) | {"admin_password_hash"}
+    shown = {k: ("" if k in hidden_keys else v) for k, v in cfg.items()}
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="settings",
         values=shown,
@@ -227,6 +311,7 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         smtp_choices=SMTP_SECURITY_CHOICES,
         status_items=config_status(cfg),
         settings_path=SETTINGS_PATH,
+        settings_saved=os.path.exists(SETTINGS_PATH),
         data_dir=DATA_DIR,
         data_dir_writable=_data_dir_writable(),
         data_files=data_files_status(),
@@ -234,7 +319,8 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         smtp_summary=_smtp_summary() if smtp_diagnostic else None,
         roles=resolve_roles(cfg),
         max_roles=MAX_ROLES,
-        turnstile_active=bool(cfg["turnstile_site_key"] and cfg["turnstile_secret_key"]),
+        turnstile_active=bool(cfg["turnstile_site_key"]
+                              and cfg["turnstile_secret_key"] and cfg["app_url"]),
         tab=_requested_tab(),
         audit_formats=AUDIT_LOG_FORMATS,
         session_since=time.strftime("%Y-%m-%d %H:%M",
@@ -257,6 +343,7 @@ def admin_home():
 
 @app.route("/admin/setup", methods=["POST"])
 @limiter.limit("5 per minute; 20 per hour")
+@_serialized_settings
 def admin_setup():
     ip = get_client_ip()
     if _conf.ADMIN_PASSWORD_HASH:
@@ -300,13 +387,23 @@ def admin_setup():
 # rotating addresses, this caps guesses against the single admin account.
 ADMIN_FAIL_MAX, ADMIN_FAIL_WINDOW = 20, 900
 _ADMIN_FAILS: list = []
+_ADMIN_FAILS_LOCK = threading.Lock()
 
 
 def _admin_login_locked() -> bool:
     now = time.monotonic()
-    while _ADMIN_FAILS and now - _ADMIN_FAILS[0] > ADMIN_FAIL_WINDOW:
-        _ADMIN_FAILS.pop(0)
-    return len(_ADMIN_FAILS) >= ADMIN_FAIL_MAX
+    with _ADMIN_FAILS_LOCK:
+        while _ADMIN_FAILS and now - _ADMIN_FAILS[0] > ADMIN_FAIL_WINDOW:
+            _ADMIN_FAILS.pop(0)
+        return len(_ADMIN_FAILS) >= ADMIN_FAIL_MAX
+
+
+def _record_admin_failure():
+    now = time.monotonic()
+    with _ADMIN_FAILS_LOCK:
+        while _ADMIN_FAILS and now - _ADMIN_FAILS[0] > ADMIN_FAIL_WINDOW:
+            _ADMIN_FAILS.pop(0)
+        _ADMIN_FAILS.append(now)
 
 
 @app.route("/admin/login", methods=["POST"])
@@ -321,27 +418,32 @@ def admin_login():
 
     username = (request.form.get("username") or "").strip().lower()
     password = request.form.get("password", "")
+    if _admin_login_locked():
+        audit("admin_login", "locked", ip, username=username)
+        return _admin_login_page(
+            error=t("Invalid username or password."),
+            username=username, status=429)
     if len(password) > MAX_PASSWORD_LEN:
         audit("admin_login", "failed", ip, username=username, reason="too_long")
         return _admin_login_page(
-            error="Invalid username or password.",
+            error=t("Invalid username or password."),
             username=username, status=401)
     user_ok = hmac.compare_digest(username.encode(), _conf.ADMIN_USERNAME.encode())
     try:
         pass_ok = check_password_hash(_conf.ADMIN_PASSWORD_HASH, password)
     except ValueError:
         pass_ok = False
+    if not (user_ok and pass_ok):
+        _record_admin_failure()
+        audit("admin_login", "failed", ip, username=username)
+        return _admin_login_page(
+            error=t("Invalid username or password."),
+            username=username, status=401)
     if _admin_login_locked():
         audit("admin_login", "locked", ip, username=username)
         return _admin_login_page(
-            error="Invalid username or password.",
+            error=t("Invalid username or password."),
             username=username, status=429)
-    if not (user_ok and pass_ok):
-        _ADMIN_FAILS.append(time.monotonic())
-        audit("admin_login", "failed", ip, username=username)
-        return _admin_login_page(
-            error="Invalid username or password.",
-            username=username, status=401)
     _open_admin_session(_conf.ADMIN_USERNAME)
     audit("admin_login", "ok", ip, username=username)
     return redirect(url_for("admin_home"))
@@ -366,6 +468,7 @@ def admin_settings():
 
 @app.route("/admin/settings", methods=["POST"])
 @limiter.limit("20 per hour")
+@_serialized_settings
 def admin_save_settings():
     ip = get_client_ip()
     if not _is_admin():
@@ -374,14 +477,23 @@ def admin_save_settings():
         audit("settings", "origin_rejected", ip)
         return t("Origin not allowed."), 403
 
-    cfg = get_settings()
+    persisted = get_settings()
+    cfg = dict(persisted)
     form = request.form
+
+    def fail(message, status=400):
+        return _admin_settings_page(cfg, error=message, status=status)
 
     old_security = cfg["smtp_security"]
 
     for key in SETTINGS_TEXT_FIELDS:
         if key in form:
             cfg[key] = CONTROL_CHARS_RE.sub(" ", form.get(key) or "").strip()
+
+    for key, limit in FIELD_MAX_LENGTH.items():
+        if len(cfg.get(key) or "") > limit:
+            return fail(t("Value too long: {field} (maximum {n} characters).",
+                          field=key, n=limit))
 
     for key, (lo, hi) in SETTINGS_INT_FIELDS.items():
         raw = (form.get(key) or "").strip()
@@ -390,11 +502,9 @@ def admin_save_settings():
         try:
             value = int(raw)
         except ValueError:
-            return _admin_settings_page(cfg, error=t("Invalid numeric value: {field}.", field=key),
-                                        status=400)
+            return fail(t("Invalid numeric value: {field}.", field=key))
         if not lo <= value <= hi:
-            return _admin_settings_page(cfg, error=t("Value out of range: {field}.", field=key),
-                                        status=400)
+            return fail(t("Value out of range: {field}.", field=key))
         cfg[key] = value
 
     for key, default in (("accent_color", ACCENT_DEFAULT),
@@ -405,24 +515,20 @@ def admin_save_settings():
         if not cfg[key]:
             cfg[key] = default
         elif not HEX_COLOR_RE.fullmatch(cfg[key]):
-            return _admin_settings_page(cfg, error=t("Invalid colour: use the form #rrggbb."),
-                                        status=400)
+            return fail(t("Invalid colour: use the form #rrggbb."))
     if cfg["mail_accent_color"] and not HEX_COLOR_RE.fullmatch(cfg["mail_accent_color"]):
-        return _admin_settings_page(cfg, error=t("Invalid colour: use the form #rrggbb."),
-                                    status=400)
+        return fail(t("Invalid colour: use the form #rrggbb."))
 
     for key in MAIL_BODY_FIELDS:
         if key in form:
-            text = (form.get(key) or "").replace("\r\n", "\n").replace("\r", "\n")
-            cfg[key] = CONTROL_NO_NL_RE.sub(" ", text).strip()
+            text_value = (form.get(key) or "").replace("\r\n", "\n").replace("\r", "\n")
+            cfg[key] = CONTROL_NO_NL_RE.sub(" ", text_value).strip()
     for key in MAIL_SUBJECT_FIELDS:
         if len(cfg[key] or "") > MAIL_SUBJECT_MAX:
-            return _admin_settings_page(cfg, error=t("Email subject too long (max {n} characters)."
-                                                     , n=MAIL_SUBJECT_MAX), status=400)
+            return fail(t("Email subject too long (max {n} characters).", n=MAIL_SUBJECT_MAX))
     for key in MAIL_BODY_FIELDS:
         if len(cfg[key] or "") > MAIL_BODY_MAX:
-            return _admin_settings_page(cfg, error=t("Email text too long (max {n} characters)."
-                                                     , n=MAIL_BODY_MAX), status=400)
+            return fail(t("Email text too long (max {n} characters).", n=MAIL_BODY_MAX))
 
     security = (form.get("smtp_security") or "").strip()
     if security in {k for k, _ in SMTP_SECURITY_CHOICES}:
@@ -440,126 +546,135 @@ def admin_save_settings():
                               and int(raw_port) == SMTP_DEFAULT_PORTS.get(old_security)):
             cfg["smtp_port"] = SMTP_DEFAULT_PORTS.get(cfg["smtp_security"], 587)
 
-    new_secrets = set()
+    # Collect new secrets without mutating cfg: validation errors must still
+    # show the previously saved state ("saved" tag) and not lose the typed value
+    # silently on the next save.
+    submitted_secrets = {}
     for key in SECRET_KEYS:
         new_value = (form.get(key) or "").strip()
         if new_value:
-            cfg[key] = new_value
-            new_secrets.add(key)
+            if len(new_value) > 256:
+                return fail(t("Value too long: {field} (maximum {n} characters).",
+                              field=key, n=256))
+            submitted_secrets[key] = new_value
+    new_secrets = set(submitted_secrets)
 
-    # A stored secret is never sent to a new destination unless it is typed
-    # again: otherwise a hijacked admin session could point the SMTP or LLDAP
-    # address at its own server and collect the saved passwords.
-    old_cfg = get_settings()
-    for endpoint, secrets_needed in ENDPOINT_SECRETS.items():
-        extra = ("smtp_port", "smtp_security") if endpoint == "smtp_host" else ()
-        if _endpoint_id(endpoint, cfg.get(endpoint)) + tuple(str(cfg.get(k)) for k in extra) == \
-                _endpoint_id(endpoint, old_cfg.get(endpoint)) + tuple(str(old_cfg.get(k)) for k in extra):
-            continue
-        missing = [k for k in secrets_needed
-                   if old_cfg.get(k) and k not in new_secrets]
-        if missing:
-            return _admin_settings_page(
-                cfg, error=t("Changing {field} requires typing the related password(s) "
-                             "again: {secrets}.", field=endpoint,
-                             secrets=", ".join(missing)),
-                status=400)
+    if cfg["default_lang"] not in ("en", "fr"):
+        return fail(t("Invalid language: {lang}", lang=cfg["default_lang"]))
 
-    for key in ("reset_bind_user", "lldap_admin_username"):
-        if cfg.get(key) and not SERVICE_ACCOUNT_RE.fullmatch(cfg[key]):
-            return _admin_settings_page(
-                cfg, error=f"Identifiant de compte invalide : {key}.", status=400)
+    if cfg["smtp_from"] and (len(cfg["smtp_from"]) > 254
+                             or not EMAIL_RE.fullmatch(cfg["smtp_from"])):
+        return fail(t("Invalid email address."))
 
-    if cfg["turnstile_site_key"] and not TURNSTILE_SITE_KEY_RE.fullmatch(cfg["turnstile_site_key"]):
-        return _admin_settings_page(
-            cfg, error=t("Invalid Turnstile site key (letters, digits, - and _)."),
-            status=400)
-    if len(cfg["turnstile_secret_key"]) > 256:
-        return _admin_settings_page(cfg, error=t("Invalid Turnstile secret key."), status=400)
+    url_specs = (
+        ("app_url", ("http", "https"), False, "Invalid public URL: e.g. https://auth.example.com"),
+        ("lldap_url", ("ldap", "ldaps"), False, "Invalid LDAP URL: e.g. ldap://lldap:3890"),
+        ("lldap_http_url", ("http", "https"), False, "Invalid GraphQL URL: e.g. http://lldap:17170"),
+        ("logo_url", ("https",), True, "Invalid logo URL: it must start with https://"),
+        ("service_url", ("https",), False, "Invalid service link: it must start with https://"),
+        ("login_url", ("https",), False, "Invalid sign-in page: e.g. https://auth.example.com"),
+    )
+    for key, schemes, allow_query, message in url_specs:
+        try:
+            _parse_setting_url(cfg.get(key), schemes, allow_query)
+        except ValueError:
+            return fail(t(message))
 
-    admin_user = (form.get("admin_username") or "").strip().lower()
-    new_pass = form.get("admin_new_password", "")
-    if (admin_user and admin_user != _conf.ADMIN_USERNAME) or new_pass:
-        if not _current_password_ok(form):
-            audit("settings", "failed", ip, admin=session.get("admin_user"),
-                  reason="current_password")
-            return _admin_settings_page(
-                cfg, error=t("Enter the current administrator password to change "
-                             "the administrator username or password."), status=400)
-    # Reset links are built from the public URL: a hijacked admin session must not be
-    # able to send every user's reset token to another site.
-    if (old_cfg.get("app_url")
-            and _endpoint_id("app_url", cfg["app_url"]) != _endpoint_id("app_url", old_cfg["app_url"])
-            and not _current_password_ok(form)):
-        audit("settings", "failed", ip, admin=session.get("admin_user"), reason="current_password")
-        return _admin_settings_page(
-            cfg, error=t("Changing the public URL requires the current administrator password "
-                         "(Admin access tab)."), status=400)
-    if admin_user:
-        if not USERNAME_RE.fullmatch(admin_user):
-            return _admin_settings_page(
-                cfg, error=t("Invalid admin username: 3 to 32 characters."), status=400)
-        cfg["admin_username"] = admin_user
-
-    if new_pass:
-        if new_pass != form.get("admin_confirm_password", ""):
-            return _admin_settings_page(
-                cfg, error=t("The two passwords do not match."), status=400)
-        policy = password_policy_problem(new_pass)
-        if policy:
-            return _admin_settings_page(cfg, error=policy, status=400)
-        if len(new_pass) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(new_pass):
-            return _admin_settings_page(cfg, error=t("Invalid password."), status=400)
-        cfg["admin_password_hash"] = generate_password_hash(new_pass)
-
-    if ROLE_FIELD_LABEL in form:
-        roles, role_error = _roles_from_form(form)
-        if role_error:
-            return _admin_settings_page(cfg, error=role_error, status=400)
-        cfg["roles"] = roles_value(roles)
-
-    if cfg["app_url"]:
-        parsed = urlparse(cfg["app_url"])
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return _admin_settings_page(
-                cfg, error=t("Invalid public URL: e.g. https://auth.example.com"), status=400)
-    if cfg["lldap_url"]:
-        parsed = urlparse(cfg["lldap_url"])
-        if parsed.scheme not in ("ldap", "ldaps") or not parsed.hostname:
-            return _admin_settings_page(
-                cfg, error="URL LDAP invalide : ex. ldap://lldap:3890", status=400)
-    if cfg["lldap_http_url"]:
-        parsed = urlparse(cfg["lldap_http_url"])
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return _admin_settings_page(
-                cfg, error="URL GraphQL invalide : ex. http://lldap:17170", status=400)
-    if cfg["logo_url"]:
-        parsed = urlparse(cfg["logo_url"])
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return _admin_settings_page(
-                cfg, error=t("Invalid logo URL: it must start with https://"), status=400)
-    if cfg["service_url"]:
-        parsed = urlparse(cfg["service_url"])
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return _admin_settings_page(
-                cfg, error=t("Invalid service link: it must start with https://"), status=400)
-    if cfg["login_url"]:
-        parsed = urlparse(cfg["login_url"])
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            return _admin_settings_page(
-                cfg, error=t("Invalid sign-in page: e.g. https://auth.example.com"), status=400)
+    proxy_values = []
     for part in (cfg["trusted_proxies"] or "").replace(";", ",").split(","):
         part = part.strip()
         if not part:
             continue
         try:
-            ipaddress.ip_network(part, strict=False)
+            network = ipaddress.ip_network(part, strict=True)
+            if network.prefixlen == 0:
+                raise ValueError("too broad")
+            proxy_values.append(str(network))
         except ValueError:
-            return _admin_settings_page(
-                cfg, error=t("Invalid proxy network: {part}", part=part), status=400)
+            return fail(t("Invalid proxy network: {part}", part=part))
+    proxy_identity = tuple(proxy_values)
 
+    # A stored secret is never sent to a new destination unless it is typed
+    # again: otherwise a hijacked admin session could point the SMTP or LLDAP
+    # address at its own server and collect the saved passwords.
+    for endpoint, secrets_needed in ENDPOINT_SECRETS.items():
+        extra = ("smtp_port", "smtp_security") if endpoint == "smtp_host" else ()
+        if _endpoint_id(endpoint, cfg.get(endpoint)) + tuple(str(cfg.get(k)) for k in extra) == \
+                _endpoint_id(endpoint, persisted.get(endpoint)) + tuple(str(persisted.get(k)) for k in extra):
+            continue
+        missing = [k for k in secrets_needed
+                   if persisted.get(k) and k not in new_secrets]
+        if missing:
+            return fail(t("Changing {field} requires typing the related password(s) "
+                          "again: {secrets}.", field=endpoint,
+                          secrets=", ".join(missing)))
+
+    for key in ("reset_bind_user", "lldap_admin_username"):
+        if cfg.get(key) and not SERVICE_ACCOUNT_RE.fullmatch(cfg[key]):
+            return fail(t("Invalid account name: {field}.", field=key))
+
+    effective_site = cfg["turnstile_site_key"]
+    effective_secret = submitted_secrets.get("turnstile_secret_key",
+                                             cfg.get("turnstile_secret_key") or "")
+    if effective_site and not TURNSTILE_SITE_KEY_RE.fullmatch(effective_site):
+        return fail(t("Invalid Turnstile site key (letters, digits, - and _)."))
+    if len(effective_secret) > 256:
+        return fail(t("Invalid Turnstile secret key."))
+    if effective_site and effective_secret and not cfg["app_url"]:
+        return fail(t("Set the public URL before enabling Turnstile."))
+
+    admin_user = (form.get("admin_username") or "").strip().lower()
+    new_pass = form.get("admin_new_password", "")
+    old_proxy = persisted.get("trusted_proxies") or ""
+    try:
+        old_proxy_values = []
+        for part in old_proxy.replace(";", ",").split(","):
+            part = part.strip()
+            if part:
+                old_proxy_values.append(str(ipaddress.ip_network(part, strict=True)))
+        old_proxy_identity = tuple(old_proxy_values)
+    except ValueError:
+        old_proxy_identity = ("",)
+    app_url_changed = (_url_identity(cfg["app_url"], ("http", "https"))
+                       != _url_identity(persisted.get("app_url"), ("http", "https")))
+    need_step_up = (
+        (admin_user and admin_user != _conf.ADMIN_USERNAME)
+        or bool(new_pass)
+        or app_url_changed
+        or proxy_identity != old_proxy_identity)
+    if need_step_up and not _current_password_ok(form):
+        audit("settings", "failed", ip, admin=_conf.ADMIN_USERNAME,
+              reason="current_password")
+        if _admin_login_locked():
+            return fail(t("Too many attempts. Try again later."), status=429)
+        return fail(t(STEP_UP_MESSAGE))
+
+    if admin_user:
+        if not USERNAME_RE.fullmatch(admin_user):
+            return fail(t("Invalid admin username: 3 to 32 characters."))
+        cfg["admin_username"] = admin_user
+
+    if new_pass:
+        if new_pass != form.get("admin_confirm_password", ""):
+            return fail(t("The two passwords do not match."))
+        policy = password_policy_problem(new_pass)
+        if policy:
+            return fail(policy)
+        if len(new_pass) > MAX_PASSWORD_LEN or CONTROL_CHARS_RE.search(new_pass):
+            return fail(t("Invalid password."))
+        cfg["admin_password_hash"] = generate_password_hash(new_pass)
+
+    if ROLE_FIELD_LABEL in form:
+        roles, role_error = _roles_from_form(form)
+        if role_error:
+            return fail(role_error)
+        cfg["roles"] = roles_value(roles)
+
+    cfg.update(submitted_secrets)
     update_settings(cfg)
-    audit("settings", "saved", ip, admin=session.get("admin_user"))
+    if _is_admin():
+        session["admin_user"] = cfg["admin_username"]
+    audit("settings", "saved", ip, admin=cfg["admin_username"])
     return redirect(url_for("admin_settings", info="Settings saved.",
                             tab=_requested_tab()))
 
@@ -593,7 +708,7 @@ def admin_test_email():
 
     to_email = (request.form.get("test_email") or "").strip().lower()
     if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
-        return _admin_settings_page(error="Invalid email address.", status=400)
+        return _admin_settings_page(error=t("Invalid email address."), status=400)
     try:
         send_test_email(to_email)
     except Exception as e:
@@ -609,6 +724,7 @@ def admin_test_email():
 
 
 @app.route("/admin/invites", methods=["POST"])
+@limiter.limit("60 per hour")
 def admin_create_invite():
     ip = get_client_ip()
     if not _is_admin():
@@ -637,6 +753,7 @@ def admin_create_invite():
 
 
 @app.route("/admin/invites/purge", methods=["POST"])
+@limiter.limit("60 per hour")
 def admin_purge_invites():
     ip = get_client_ip()
     if not _is_admin():
@@ -645,11 +762,12 @@ def admin_purge_invites():
         return t("Origin not allowed."), 403
     removed = purge_inactive_invites()
     audit("invite_purge", "purged", ip, removed=removed,
-          admin=session.get("admin_user"))
+          admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_home"))
 
 
 @app.route("/admin/invites/<inv_id>/revoke", methods=["POST"])
+@limiter.limit("120 per hour")
 def admin_revoke_invite(inv_id):
     ip = get_client_ip()
     if not _is_admin():
@@ -699,10 +817,12 @@ def admin_account_remove_access(username):
         return redirect(url_for("admin_home"))
     if not _origin_ok():
         return t("Origin not allowed."), 403
-    _managed_account_or_404(username)
+    acc = _managed_account_or_404(username)
     try:
         groups = _guard_managed_user(username)
-        managed = _role_group_ids()
+        # Prefer the groups actually granted at signup (persisted in accounts.json)
+        # so a deleted/renamed role cannot leave the user with old group access.
+        managed = set(acc.get("group_ids") or []) | _role_group_ids()
         removed = []
         for gid, name in groups:
             if gid in managed:
@@ -710,17 +830,17 @@ def admin_account_remove_access(username):
                 removed.append(name or str(gid))
     except PermissionError as e:
         audit("account_access", "refused", ip, username=username, reason=str(e),
-              admin=session.get("admin_user"))
+              admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=t("This account is protected and cannot be changed here."),
                                    status=403)
     except Exception as e:
         audit("account_access", "ldap_failed", ip, username=username, error=type(e).__name__,
-              admin=session.get("admin_user"))
+              admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
     set_account_state(username, "access_removed")
     audit("account_access", "removed", ip, username=username, groups=",".join(removed) or "none",
-          admin=session.get("admin_user"))
+          admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_accounts", done="access_removed"))
 
 
@@ -741,17 +861,17 @@ def admin_account_delete(username):
         _graphql(DELETE_USER, {"u": username})
     except PermissionError as e:
         audit("account_delete", "refused", ip, username=username, reason=str(e),
-              admin=session.get("admin_user"))
+              admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=t("This account is protected and cannot be changed here."),
                                    status=403)
     except Exception as e:
         audit("account_delete", "ldap_failed", ip, username=username, error=type(e).__name__,
-              admin=session.get("admin_user"))
+              admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
     forget_resets(username)
     remove_accounts([username])
-    audit("account_delete", "deleted", ip, username=username, admin=session.get("admin_user"))
+    audit("account_delete", "deleted", ip, username=username, admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_accounts", done="deleted"))
 
 
@@ -811,9 +931,17 @@ def _audit_tail_lines() -> list:
     return lines
 
 
-def read_audit(filters: dict, limit: int):
+def _canonical_ip(value):
+    try:
+        return str(ipaddress.ip_address((value or "").strip()))
+    except ValueError:
+        return None
+
+
+def read_audit(filters: dict, limit: int, offset: int = 0):
     q = (filters.get("q") or "").lower()
     events, results, matched, entries = set(), set(), 0, []
+    wanted_ip = filters.get("ip") or ""
     for line in _audit_tail_lines():
         entry = _parse_audit_line(line)
         if entry is None:
@@ -826,13 +954,15 @@ def read_audit(filters: dict, limit: int):
             continue
         if filters.get("level") and entry["level"] != filters["level"]:
             continue
-        if filters.get("ip") and entry["ip"] != filters["ip"]:
-            continue
+        if wanted_ip:
+            entry_ip = _canonical_ip(entry["ip"]) or entry["ip"]
+            if entry_ip != wanted_ip:
+                continue
         if q and q not in line.lower():
             continue
-        matched += 1
-        if len(entries) < limit:
+        if matched >= offset and len(entries) < limit:
             entries.append(entry)
+        matched += 1
     return entries, matched, sorted(events), sorted(results)
 
 
@@ -848,36 +978,51 @@ def admin_audit():
         "level": args.get("level", "") if args.get("level") in AUDIT_LEVELS else "",
         "ip": "",
     }
-    try:
-        filters["ip"] = str(ipaddress.ip_address(args.get("ip", "").strip()))
-    except ValueError:
-        pass
+    canonical_ip = _canonical_ip(args.get("ip", ""))
+    if canonical_ip:
+        filters["ip"] = canonical_ip
     try:
         limit = int(args.get("limit", "100"))
     except ValueError:
         limit = 100
     if limit not in AUDIT_PAGE_SIZES:
         limit = 100
-    entries, matched, events, results = read_audit(filters, limit)
+    try:
+        offset = max(0, int(args.get("offset", "0")))
+    except ValueError:
+        offset = 0
+    entries, matched, events, results = read_audit(filters, limit, offset)
+    pages = max(1, (matched + limit - 1) // limit)
+    page = min(pages, offset // limit + 1)
+    prev_offset = max(0, offset - limit) if offset > 0 else None
+    next_offset = offset + limit if offset + limit < matched else None
     for e in entries:
-        e["ip_link"] = url_for("admin_audit", **{**{k: v for k, v in filters.items() if v},
-                                                  "ip": e["ip"]})
+        e_ip = _canonical_ip(e["ip"])
+        if e_ip:
+            e["ip_link"] = url_for(
+                "admin_audit", **{**{k: v for k, v in filters.items() if v},
+                                  "limit": limit, "ip": e_ip})
+        else:
+            e["ip_link"] = None
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="audit",
         entries=entries, matched=matched, events=events, results=results,
         levels=AUDIT_LEVELS, filters=filters, limit=limit, page_sizes=AUDIT_PAGE_SIZES,
+        offset=offset, prev_offset=prev_offset, next_offset=next_offset,
+        page=page, pages=pages,
         audit_path=_conf.AUDIT_LOG_PATH, audit_exists=os.path.exists(_conf.AUDIT_LOG_PATH)))
 
 
 @app.route("/admin/sessions/revoke", methods=["POST"])
 @limiter.limit("10 per hour")
+@_serialized_settings
 def admin_revoke_sessions():
     ip = get_client_ip()
     if not _is_admin():
         return redirect(url_for("admin_home"))
     if not _origin_ok():
         return t("Origin not allowed."), 403
-    user = session.get("admin_user") or _conf.ADMIN_USERNAME
+    user = _conf.ADMIN_USERNAME
     update_settings({"session_epoch": _conf.SESSION_EPOCH + 1})
     _open_admin_session(user)
     audit("admin_sessions", "revoked", ip, admin=user, epoch=_conf.SESSION_EPOCH)

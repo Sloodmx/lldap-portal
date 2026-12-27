@@ -12,6 +12,7 @@ import time
 from i18n import t
 
 from portal.settings import ACCOUNTS_PATH, DataDirError, _data_dir_hint
+from portal.fsutil import atomic_write_text
 from portal.constants import (
     CODE_MAX_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL, CONTROL_CHARS_RE,
     INVITE_CODE_ALPHABET, INVITE_CODE_LEN, MAX_CODES_PER_ADDRESS_HOUR,
@@ -27,24 +28,34 @@ _routes_admin = LazyModule("portal.routes_admin")
 _invites_lock = threading.Lock()
 
 
+_INVITE_KEYS = ("id", "code_hash", "apps", "uses_total", "uses_left",
+                "expires_at", "revoked")
+
+
 def _read_invites() -> list:
     try:
         with open(_conf.INVITES_PATH, encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
     except FileNotFoundError:
         return []
+    except (OSError, ValueError) as e:
+        logging.getLogger("app").error("invites file unreadable (%s): %s",
+                                       _conf.INVITES_PATH, e)
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+                             error=e)) from e
+    if not isinstance(data, list) or any(
+            not isinstance(inv, dict) or any(k not in inv for k in _INVITE_KEYS)
+            for inv in data):
+        logging.getLogger("app").error("invites file invalid (%s)", _conf.INVITES_PATH)
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+                             error="invites.json invalid"))
+    return data
 
 
 def _write_invites(items: list):
-    tmp = _conf.INVITES_PATH + ".tmp"
     try:
-        os.makedirs(os.path.dirname(_conf.INVITES_PATH) or ".", exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(items, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, _conf.INVITES_PATH)
+        atomic_write_text(_conf.INVITES_PATH,
+                          json.dumps(items, ensure_ascii=False, indent=2))
     except OSError as e:
         raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
 
@@ -92,6 +103,10 @@ def create_invite(apps: list, uses: int, days: int, name: str = ""):
     return inv["id"], code
 
 
+def _code_send_limit(inv: dict) -> int:
+    return max(MAX_CODES_PER_INVITE, 2 * int(inv.get("uses_total", 1)))
+
+
 def list_invites() -> list:
     now = time.time()
     with _invites_lock:
@@ -102,7 +117,7 @@ def list_invites() -> list:
             status = "Revoked"
         elif inv["expires_at"] <= now:
             status = "Expired"
-        elif inv["uses_left"] <= 0:
+        elif inv["uses_left"] <= 0 or inv.get("codes_sent", 0) >= _code_send_limit(inv):
             status = "Used up"
         else:
             status = "Active"
@@ -159,12 +174,23 @@ def reserve_code_send(invite_id: str) -> bool:
         items = _read_invites()
         for inv in items:
             if inv["id"] == invite_id:
-                if inv.get("codes_sent", 0) >= MAX_CODES_PER_INVITE:
+                if not _invite_usable(inv) or inv.get("codes_sent", 0) >= _code_send_limit(inv):
                     return False
                 inv["codes_sent"] = inv.get("codes_sent", 0) + 1
                 _write_invites(items)
                 return True
     return False
+
+
+def release_code_send(invite_id: str):
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if inv["id"] == invite_id:
+                if inv.get("codes_sent", 0) > 0:
+                    inv["codes_sent"] -= 1
+                    _write_invites(items)
+                return
 
 
 def release_invite(invite_id: str):
@@ -185,24 +211,23 @@ def _read_accounts() -> list:
     try:
         with open(ACCOUNTS_PATH, encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
     except FileNotFoundError:
         return []
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("accounts file unreadable (%s): %s", ACCOUNTS_PATH, e)
-        return []
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+                             error=e)) from e
+    if not isinstance(data, list) or any(not isinstance(a, dict) for a in data):
+        logging.getLogger("app").error("accounts file invalid (%s)", ACCOUNTS_PATH)
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+                             error="accounts.json invalid"))
+    return data
 
 
 def _write_accounts(items: list):
-    tmp = ACCOUNTS_PATH + ".tmp"
     try:
-        os.makedirs(os.path.dirname(ACCOUNTS_PATH) or ".", exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(items, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, ACCOUNTS_PATH)
+        atomic_write_text(ACCOUNTS_PATH,
+                          json.dumps(items, ensure_ascii=False, indent=2))
     except OSError as e:
         raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
 
@@ -214,6 +239,7 @@ def record_account(s: dict, ip: str):
         "invite_id": s["invite_id"],
         "invite_name": s.get("invite_name", ""),
         "apps": list(s["apps"]),
+        "group_ids": list(s.get("group_ids") or []),
         "created_at": time.time(),
         "ip": ip,
         "state": "active",
@@ -294,6 +320,14 @@ _addr_sends: dict[str, list] = {}
 _addr_fails: dict[str, dict] = {}
 
 
+def address_send_available(email: str) -> bool:
+    key = _hash(email.lower())
+    now = time.time()
+    with _addr_lock:
+        times = [t for t in _addr_sends.get(key, []) if now - t < 3600]
+        return len(times) < MAX_CODES_PER_ADDRESS_HOUR
+
+
 def address_send_allowed(email: str) -> bool:
     key = _hash(email.lower())
     now = time.time()
@@ -304,6 +338,16 @@ def address_send_allowed(email: str) -> bool:
             times.append(now)
         _addr_sends[key] = times
         return allowed
+
+
+def refund_address_send(email: str):
+    key = _hash(email.lower())
+    now = time.time()
+    with _addr_lock:
+        times = [t for t in _addr_sends.get(key, []) if now - t < 3600]
+        if times:
+            times.pop()
+        _addr_sends[key] = times
 
 
 def address_locked(email: str) -> bool:
@@ -380,6 +424,30 @@ def check_code(token: str, code: str) -> str:
         return "wrong"
 
 
+def code_resend_wait(token: str) -> int:
+    """Seconds to wait before resending, -1 when the signup is gone."""
+    now = time.time()
+    with _signups_lock:
+        s = _signups.get(_hash(token))
+        if s is None or s["expires"] <= now:
+            return -1
+        wait = CODE_RESEND_SECONDS - (now - s["last_sent"])
+        return max(0, math.ceil(wait))
+
+
+def commit_new_code(token: str, code: str) -> bool:
+    now = time.time()
+    with _signups_lock:
+        s = _signups.get(_hash(token))
+        if s is None or s["expires"] <= now:
+            return False
+        s["code_hash"] = _code_hash(code)
+        s["code_expires"] = now + CODE_TTL
+        s["last_sent"] = now
+        s["attempts"] = 0
+        return True
+
+
 def set_new_code(token: str, code: str) -> int:
     now = time.time()
     with _signups_lock:
@@ -392,6 +460,7 @@ def set_new_code(token: str, code: str) -> int:
         s["code_hash"] = _code_hash(code)
         s["code_expires"] = now + CODE_TTL
         s["last_sent"] = now
+        s["attempts"] = 0
         return 0
 
 
@@ -404,7 +473,10 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
         return "exhausted"
 
     created = False
+    attempted = False
+    group_ids = []
     try:
+        attempted = True
         _directory._graphql(_directory.CREATE_USER, {"user": {"id": username, "email": s["email"],
                                         "displayName": display_name}})
         created = True
@@ -419,16 +491,29 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
             if gid in _routes_admin.RESERVED_GROUP_IDS:
                 raise LookupError("group reserved for LLDAP administration")
             _directory._graphql(_directory.ADD_TO_GROUP, {"u": username, "g": gid})
+            group_ids.append(gid)
     except Exception as e:
+        rollback_ok = True
+        if attempted and not created:
+            # The HTTP response may have been lost after LLDAP created the user:
+            # check before deciding whether a rollback is needed.
+            try:
+                if _directory.ldap_user_exists(username):
+                    created = True
+            except Exception:
+                pass
         if created:
             try:
                 _directory._graphql(_directory.DELETE_USER, {"u": username})
             except Exception:
+                rollback_ok = False
                 audit("signup", "rollback_failed", ip=ip, username=username)
-        release_invite(invite_id)
+        if rollback_ok:
+            release_invite(invite_id)
         audit("signup", "ldap_failed", ip=ip, username=username,
               error=type(e).__name__, detail=str(e))
         return "failed"
+    s["group_ids"] = group_ids
     return "ok"
 
 

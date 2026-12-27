@@ -1,5 +1,7 @@
-# No USER here: entrypoint.py starts as root only to chown DATA_DIR, then drops to APP_UID/APP_GID.
-# See docker-compose.example.yml for the hardened variant that runs directly as user 1000:1000.
+# No USER here on purpose: entrypoint.py starts as root only to fix the ownership of
+# DATA_DIR, then drops to APP_UID/APP_GID (and refuses to continue if it cannot).
+# The hardened variant in docker-compose.example.yml skips that step by running
+# directly as user 1000:1000 with a read-only root filesystem.
 FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -9,6 +11,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 ARG APP_UID=1000
 ARG APP_GID=1000
+# Export the build arguments as runtime defaults so entrypoint.py sees the same
+# UID/GID as the user created below when the container starts.
+ENV APP_UID=${APP_UID} \
+    APP_GID=${APP_GID}
 
 WORKDIR /app
 

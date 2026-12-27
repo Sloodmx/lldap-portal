@@ -1,5 +1,6 @@
 
 :root {
+    --bg: #121212;
     --surface: #141416;
     --surface-2: #242424;
     --border: #2e2e2e;
@@ -26,6 +27,10 @@
   padding: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   background: #272727;
 }
@@ -37,7 +42,7 @@ body {
   justify-content: center;
   padding: 24px 16px;
   background:
-    var(--bg);
+    var(--bg, #121212);
   color: var(--text);
   font-family: var(--font);
   font-size: 16px;
@@ -372,6 +377,8 @@ a.jelly-btn:hover { color: #fff; }
 }
 .jelly-btn--ghost:hover { background: var(--surface-2); border-color: #4a4a4a; color: var(--text); }
 .jelly-btn.is-disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+
+.form-stack { display: grid; gap: 1.1rem; }
 
 .field-hint {
   margin-top: .35rem;

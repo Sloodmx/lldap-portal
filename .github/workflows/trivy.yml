@@ -38,6 +38,7 @@ jobs:
           format: sarif
           output: trivy-image.sarif
           severity: CRITICAL,HIGH,MEDIUM
+          limit-severities-for-sarif: true
           ignore-unfixed: true
 
       - name: Upload image results
@@ -73,6 +74,8 @@ jobs:
           trivyignores: .trivyignore
           format: sarif
           output: trivy-repo.sarif
+          severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
 
       - name: Upload repository results
         if: always() && github.event_name != 'pull_request'
@@ -80,3 +83,16 @@ jobs:
         with:
           sarif_file: trivy-repo.sarif
           category: trivy-repo
+
+      # Gate on HIGH/CRITICAL only (MEDIUM findings stay informational in the
+      # SARIF report) so noisy hardening rules do not block valid changes.
+      - name: Fail on high or critical secrets / misconfigurations
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          trivyignores: .trivyignore
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: '1'

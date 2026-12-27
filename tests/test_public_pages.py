@@ -89,6 +89,7 @@ def test_expired_link_offers_new_request(client):
 
 def test_reset_done_mentions_confirmation(app_module, client, monkeypatch):
     monkeypatch.setattr(app_module, "set_ldap_password", lambda *a, **k: None)
+    monkeypatch.setattr(app_module, "validate_reset_account", lambda entry: (True, ""))
     app_module.update_settings({"login_url": "https://media.example.com"})
     token = app_module.create_reset_token("uid=bob,ou=people", "bob", "bob@example.org")
     page = client.post(f"/reset/{token}", data={"password": "Valid-pass-1", "confirm": "Valid-pass-1"},

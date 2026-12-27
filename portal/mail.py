@@ -99,10 +99,10 @@ def _smtp_error_detail(exc: BaseException, lang: str = None) -> str:
 def _smtp_send(to_email: str, msg_str: str):
     ctx = ssl.create_default_context()
     if not _conf.SMTP_HOST:
-        raise RuntimeError("SMTP not configured (see /admin/settings)")
+        raise RuntimeError(t("SMTP is not configured (see Configuration)."))
     security = _conf.SMTP_SECURITY if _conf.SMTP_SECURITY in ("starttls", "ssl", "none") else "starttls"
     if _conf.SMTP_USER and security == "none":
-        raise RuntimeError("authentication refused without encryption: choose STARTTLS or SSL")
+        raise RuntimeError(t("Authentication refused without encryption: choose STARTTLS or SSL."))
     if security == "ssl":
         server = smtplib.SMTP_SSL(_conf.SMTP_HOST, _conf.SMTP_PORT, timeout=_conf.SMTP_TIMEOUT, context=ctx)
     else:
@@ -196,7 +196,7 @@ def send_code_email(to_email: str, display_name: str, code: str, lang: str = Non
         msg["Subject"] = _mail_fill(custom_subject, app=_conf.APP_NAME, name=display_name, code=code)
     else:
         msg["Subject"] = t("[{app}] Verification code", lang=doc_lang, app=_conf.APP_NAME)
-    msg["From"] = formataddr((_conf.APP_NAME, _conf.SMTP_FROM))
+    msg["From"] = formataddr((_conf.APP_NAME, _conf.SMTP_FROM or _conf.SMTP_USER))
     msg["To"] = to_email
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))

@@ -56,9 +56,16 @@ def _code_hash(code: str) -> str:
     return hmac.new(app.secret_key.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
+def _parse_ip(value):
+    """Parse an IP address, normalizing IPv4-mapped IPv6 to IPv4."""
+    ip = ipaddress.ip_address(value)
+    mapped = getattr(ip, "ipv4_mapped", None)
+    return mapped if mapped is not None else ip
+
+
 def _is_trusted_hop(addr: str) -> bool:
     try:
-        ip = ipaddress.ip_address(addr)
+        ip = _parse_ip(addr)
     except ValueError:
         return False
     return any(ip in net for net in _conf.TRUSTED_PROXY_NETS)
@@ -78,6 +85,11 @@ CLOUDFLARE_NETS = [ipaddress.ip_network(n) for n in (
 
 
 def _is_cloudflare(ip) -> bool:
+    if isinstance(ip, str):
+        try:
+            ip = _parse_ip(ip)
+        except ValueError:
+            return False
     return any(ip in net for net in CLOUDFLARE_NETS)
 
 
@@ -90,41 +102,54 @@ def _network_client_ip() -> str:
     not an IP address gives "" (refused): falling back to the proxy's own, usually
     private, address would open the admin area to everyone behind that proxy.
     """
-    remote = request.remote_addr or "0.0.0.0"  # nosec B104 - placeholder address, not a bind
+    # Placeholder only when REMOTE_ADDR is absent; never used to bind.
+    remote = request.remote_addr or "0.0.0.0"  # nosec B104
     if not _is_trusted_hop(remote):
-        return remote
+        try:
+            return str(_parse_ip(remote))
+        except ValueError:
+            return remote
     for hop in reversed([h.strip() for h in (request.headers.get("X-Forwarded-For") or "").split(",")
                          if h.strip()]):
         try:
-            ipaddress.ip_address(hop)
+            ip = _parse_ip(hop)
         except ValueError:
             return ""
         if not _is_trusted_hop(hop):
-            return hop
-    return remote
+            return str(ip)
+    try:
+        return str(_parse_ip(remote))
+    except ValueError:
+        return remote
 
 
 def get_client_ip() -> str:
-    remote = request.remote_addr or "0.0.0.0"  # nosec B104 - placeholder address, not a bind
+    # Placeholder only when REMOTE_ADDR is absent; never used to bind.
+    remote = request.remote_addr or "0.0.0.0"  # nosec B104
     if not _is_trusted_hop(remote):
-        return remote
+        try:
+            return str(_parse_ip(remote))
+        except ValueError:
+            return remote
     hops = [h.strip() for h in (request.headers.get("X-Forwarded-For") or "").split(",")
             if h.strip()]
     client = None
     for hop in reversed(hops):
         try:
-            ip = ipaddress.ip_address(hop)
+            ip = _parse_ip(hop)
         except ValueError:
             break
         if not _is_trusted_hop(hop):
             client = ip
             break
     if client is None:
-        return remote
+        try:
+            return str(_parse_ip(remote))
+        except ValueError:
+            return remote
     if _is_cloudflare(client):
         try:
-            return str(ipaddress.ip_address(
-                (request.headers.get("CF-Connecting-IP") or "").strip()))
+            return str(_parse_ip((request.headers.get("CF-Connecting-IP") or "").strip()))
         except ValueError:
             pass
     return str(client)
@@ -168,6 +193,12 @@ def _is_same_origin(source: str) -> bool:
         parsed = urlparse(source)
     except ValueError:
         return False
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("http", "https"):
+        return False
+    request_scheme = (request.scheme or "http").lower()
+    if scheme != request_scheme:
+        return False
     netloc = (parsed.netloc or "").strip().lower()
     return bool(netloc) and netloc in _request_hosts()
 
@@ -187,7 +218,7 @@ def _admin_ip_ok() -> bool:
     if forwarded and not _is_trusted_hop(request.remote_addr or ""):
         return False
     try:
-        ip = ipaddress.ip_address(_network_client_ip())
+        ip = _parse_ip(_network_client_ip())
     except ValueError:
         return False
     return any(ip in net for net in ADMIN_ALLOWED_NETS)
@@ -234,9 +265,32 @@ def _open_admin_session(username: str):
     session["ip"] = get_client_ip()
 
 
+_DENIED_AUDIT_LOCK = threading.Lock()
+_denied_audit: dict = {}
+
+
+def _should_audit_denied(ip: str) -> bool:
+    """Bound denied-admin audit writes (at most 10 per IP per minute)."""
+    now = time.monotonic()
+    with _DENIED_AUDIT_LOCK:
+        if len(_denied_audit) > 1000:
+            for key in list(_denied_audit):
+                if not _denied_audit[key] or now - _denied_audit[key][-1] > 60:
+                    del _denied_audit[key]
+        recent = [t for t in _denied_audit.get(ip, []) if now - t < 60]
+        if len(recent) >= 10:
+            _denied_audit[ip] = recent
+            return False
+        recent.append(now)
+        _denied_audit[ip] = recent
+        return True
+
+
 @app.before_request
 def _restrict_admin():
     if request.path == "/admin" or request.path.startswith("/admin/"):
         if not _admin_ip_ok():
-            audit("admin_access", "ip_denied", get_client_ip(), path=safe_path(request.path))
+            client_ip = get_client_ip()
+            if _should_audit_denied(client_ip):
+                audit("admin_access", "ip_denied", client_ip, path=safe_path(request.path))
             abort(404)

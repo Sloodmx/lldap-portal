@@ -1,8 +1,13 @@
-# Keep local data (settings.json, .secret_key, invites.json, audit.log)
-# and repository metadata out of the image.
+# Keep local data and secrets (settings.json, .secret_key, invites.json,
+# accounts.json, .env*, audit logs) and repository-only files out of the image.
+# README.md and other Markdown documentation are excluded by *.md.
 .git
 .github
 .dockerignore
+settings.json
+.secret_key
+invites.json
+accounts.json
 data/
 *.log
 *.tmp
@@ -18,4 +23,6 @@ requirements-dev.txt
 pytest.ini
 .pytest_cache/
 .gitignore
+.trivyignore
+docker-compose.example.yml
 *.md

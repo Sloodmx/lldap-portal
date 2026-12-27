@@ -19,7 +19,8 @@ def turnstile(app_module, monkeypatch):
         calls.append(body["response"])
         ok = body["response"] not in used
         used.add(body["response"])
-        payload = {"success": ok} if ok else {"success": False, "error-codes": ["timeout-or-duplicate"]}
+        payload = ({"success": True, "hostname": "auth.example.org"}
+                   if ok else {"success": False, "error-codes": ["timeout-or-duplicate"]})
         return io.BytesIO(json.dumps(payload).encode())
 
     class _Ctx(io.BytesIO):
@@ -61,7 +62,6 @@ def test_field_error_does_not_use_token(app_module, client, turnstile):
 def test_same_form_delivered_twice_is_accepted(app_module, client, turnstile):
     code = _invite(app_module)
     env = {"REMOTE_ADDR": "203.0.113.5"}
-    assert app_module.turnstile_ok.__name__  # sanity
     with app_module.app.test_request_context(f"/invite/{code}", method="POST", data=_form(),
                                              environ_base=env):
         assert app_module.turnstile_ok("203.0.113.5")
