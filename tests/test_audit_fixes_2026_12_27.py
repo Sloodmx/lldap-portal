@@ -347,7 +347,7 @@ def test_step_up_failures_count_toward_global_lockout(admin, app_module):
 
 def test_no_referrer_hsts_and_secure_cookie(app_module, client, admin):
     r = client.get("/password-reset", environ_base=LOCAL)
-    assert r.headers["Referrer-Policy"] == "no-referrer"
+    assert r.headers["Referrer-Policy"] == "strict-origin"
     assert "Strict-Transport-Security" in r.headers
     r = client.post("/admin/login",
                     data={"username": "boss", "password": ADMIN_PASSWORD},

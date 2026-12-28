@@ -22,10 +22,11 @@ def security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     is_admin_path = request.path == "/admin" or request.path.startswith("/admin/")
     # Never leak /reset/<token> or /invite/<code> paths through Referer headers
-    # to static assets, reverse proxies or CDN access logs. On /admin (no secret
-    # tokens in URLs), use same-origin so browsers send Referer when Origin is
-    # omitted on plain-HTTP POSTs.
-    resp.headers.setdefault("Referrer-Policy", "same-origin" if is_admin_path else "no-referrer")
+    # to static assets, reverse proxies or CDN access logs. Use strict-origin
+    # on public token routes (strips paths, never downgrades https->http, and
+    # avoids browsers sending "Origin: null" on form POSTs as no-referrer does).
+    # On /admin (no secret tokens in URLs), use same-origin.
+    resp.headers.setdefault("Referrer-Policy", "same-origin" if is_admin_path else "strict-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     if request.is_secure or _conf._APP_SCHEME == "https":
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
