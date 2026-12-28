@@ -528,6 +528,17 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
             _directory._graphql(_directory.ADD_TO_GROUP, {"u": username, "g": gid})
             group_ids.append(gid)
     except Exception as e:
+        detail = str(e).lower()
+        is_conflict = (not created) and (
+            "unique constraint" in detail
+            or "already exists" in detail
+            or "duplicate" in detail
+        )
+        if is_conflict:
+            release_invite(invite_id)
+            audit("signup", "conflict", ip, username=username,
+                  invite=invite_id, detail=str(e))
+            return "conflict"
         rollback_ok = True
         if attempted and not created:
             # The HTTP response may have been lost after LLDAP created the user:
