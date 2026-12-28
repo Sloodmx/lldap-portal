@@ -365,6 +365,7 @@ select.input {
 .table form { margin: 0; }
 .table .actions form { display: inline-block; vertical-align: middle; }
 .table .actions form + form { margin-left: .4rem; }
+.panel-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .table td:target, .table tr:target td { background: var(--accent-soft); }
 
 .meter {

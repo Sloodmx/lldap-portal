@@ -148,6 +148,20 @@ def revoke_invite(invite_id: str) -> bool:
     return False
 
 
+def revoke_all_invites() -> int:
+    """Revoke every currently usable invite and return how many changed."""
+    revoked = 0
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if _invite_usable(inv):
+                inv["revoked"] = True
+                revoked += 1
+        if revoked:
+            _write_invites(items)
+    return revoked
+
+
 def regenerate_invite(invite_id: str):
     """Issue a new invite code for an active invite, invalidating the old one.
 

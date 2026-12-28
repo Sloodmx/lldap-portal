@@ -165,10 +165,16 @@
       <section class="panel panel--flush">
         <div class="panel-bar">
           <h2 class="panel-title">{{ _("Links") }}</h2>
-          <form method="POST" action="{{ url_for('admin_purge_invites') }}"
-                data-confirm="{{ _('Remove revoked, expired and used-up invitations from the list?') }}">
-            <button type="submit" class="btn btn--ghost btn--small">{{ _("Clear inactive") }}</button>
-          </form>
+          <div class="panel-actions">
+            <form method="POST" action="{{ url_for('admin_revoke_all_invites') }}"
+                  data-confirm="{{ _('Revoke all active invitations? Every active link will stop working immediately.') }}">
+              <button type="submit" class="btn btn--ghost btn--small">{{ _("Revoke all") }}</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin_purge_invites') }}"
+                  data-confirm="{{ _('Remove revoked, expired and used-up invitations from the list?') }}">
+              <button type="submit" class="btn btn--ghost btn--small">{{ _("Clear inactive") }}</button>
+            </form>
+          </div>
         </div>
         {% if invites %}
         <div class="table-wrap">

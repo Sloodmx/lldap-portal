@@ -29,8 +29,8 @@ from portal.security import (
     _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
     accounts_by_invite, clean_invite_name, create_invite, get_account, list_accounts,
-    list_invites, purge_inactive_invites, regenerate_invite, remove_accounts, revoke_invite,
-    set_account_state)
+    list_invites, purge_inactive_invites, regenerate_invite, remove_accounts, revoke_all_invites,
+    revoke_invite, set_account_state)
 from portal.directory import (
     DELETE_USER, REMOVE_FROM_GROUP, _graphql, _guard_managed_user, group_id_for,
     sync_accounts)
@@ -762,6 +762,20 @@ def admin_purge_invites():
         return t("Origin not allowed."), 403
     removed = purge_inactive_invites()
     audit("invite_purge", "purged", ip, removed=removed,
+          admin=_conf.ADMIN_USERNAME)
+    return redirect(url_for("admin_home"))
+
+
+@app.route("/admin/invites/revoke-all", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_revoke_all_invites():
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    revoked = revoke_all_invites()
+    audit("invite_revoke_all", "revoked", ip, revoked=revoked,
           admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_home"))
 

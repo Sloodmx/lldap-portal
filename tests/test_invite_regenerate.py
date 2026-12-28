@@ -44,3 +44,14 @@ def test_links_groups_column_truncates_with_tooltip(app_module, admin):
     r = admin.get("/admin", environ_base=LOCAL)
     body = r.get_data(as_text=True)
     assert 'title="alpha, beta, gamma, delta">+2</span>' in body
+
+
+def test_revoke_all_invites(app_module, admin):
+    _, code_a = app_module.create_invite(["media"], uses=1, days=7, name="A")
+    _, code_b = app_module.create_invite(["media"], uses=2, days=7, name="B")
+
+    r = admin.post("/admin/invites/revoke-all", headers=ORIGIN, environ_base=LOCAL)
+    assert r.status_code == 302
+    assert app_module.find_invite_by_code(code_a) is None
+    assert app_module.find_invite_by_code(code_b) is None
+    assert all(inv["status"] == "Revoked" for inv in app_module.list_invites())
