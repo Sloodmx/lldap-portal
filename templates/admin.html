@@ -421,12 +421,13 @@
     <form method="POST" action="{{ url_for('admin_save_settings') }}" class="settings" novalidate>
       {# Implicit submission (Enter key) uses the first submit button: keep it "Save". #}
       <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ _("Save configuration") }}</button>
-      {% set active = tab if tab in ('general','smtp','ldap','reset','turnstile','roles','admin','diag') else 'general' %}
-      {% for key in ('general','smtp','ldap','reset','turnstile','roles','admin','diag') %}
+      {% set active = tab if tab in ('general','network','smtp','ldap','reset','turnstile','roles','admin','diag') else 'general' %}
+      {% for key in ('general','network','smtp','ldap','reset','turnstile','roles','admin','diag') %}
       <input type="radio" class="tab-radio" id="tab-{{ key }}" name="settings_tab" value="{{ key }}" {{ 'checked' if active == key }}>
       {% endfor %}
       <nav class="tabs" aria-label="{{ _('Configuration sections') }}">
         <label for="tab-general">{{ _("General") }}</label>
+        <label for="tab-network">{{ _("Network") }}</label>
         <label for="tab-smtp">{{ _("Email") }}</label>
         <label for="tab-ldap">{{ _("Directory") }}</label>
         <label for="tab-reset">{{ _("Password reset") }}</label>
@@ -451,12 +452,6 @@
                 <option value="fr" {{ "selected" if values.default_lang == 'fr' }}>Français</option>
               </select>
               <span class="hint">{{ _("Language of all pages and emails. Set by the administrator for everyone.") }}</span>
-            </div>
-            <div class="field field--wide">
-              <label for="app_url">{{ _("Public URL") }}</label>
-              <input class="input" type="url" id="app_url" name="app_url" maxlength="200"
-                     placeholder="https://invite.example.com" value="{{ values.app_url }}">
-              <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used.") }}</span>
             </div>
             <div class="field field--wide">
               <label for="logo_url">{{ _("Logo URL") }}</label>
@@ -486,8 +481,20 @@
           </div>
           <span class="hint">{{ _("Colour of buttons, links and focus outlines on all pages and in the administration.") }}</span>
         </section>
+      </div>
+
+      <div class="tab-panel" id="panel-network">
         <section class="group">
-          <h2>{{ _("Network") }}</h2>
+          <h2>{{ _("Public access") }}</h2>
+          <div class="field field--wide">
+            <label for="app_url">{{ _("Public URL") }}</label>
+            <input class="input" type="url" id="app_url" name="app_url" maxlength="200"
+                   placeholder="https://invite.example.com" value="{{ values.app_url }}">
+            <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used.") }}</span>
+          </div>
+        </section>
+        <section class="group">
+          <h2>{{ _("Reverse proxy") }}</h2>
           <div class="field">
             <label for="trusted_proxies">{{ _("Trusted proxies (CIDR)") }}</label>
             <input class="input mono" type="text" id="trusted_proxies" name="trusted_proxies" maxlength="400"

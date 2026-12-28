@@ -291,7 +291,7 @@ def _smtp_summary() -> list:
     ]
 
 
-TAB_KEYS = ("general", "smtp", "ldap", "reset", "turnstile", "roles", "admin", "diag")
+TAB_KEYS = ("general", "network", "smtp", "ldap", "reset", "turnstile", "roles", "admin", "diag")
 
 
 def _requested_tab() -> str:

@@ -491,6 +491,7 @@ select.input {
 .tab-panel { display: none; }
 
 #tab-general:checked ~ .tabs label[for="tab-general"],
+#tab-network:checked ~ .tabs label[for="tab-network"],
 #tab-smtp:checked ~ .tabs label[for="tab-smtp"],
 #tab-ldap:checked ~ .tabs label[for="tab-ldap"],
 #tab-reset:checked ~ .tabs label[for="tab-reset"],
@@ -503,6 +504,7 @@ select.input {
 }
 
 #tab-general:focus-visible ~ .tabs label[for="tab-general"],
+#tab-network:focus-visible ~ .tabs label[for="tab-network"],
 #tab-smtp:focus-visible ~ .tabs label[for="tab-smtp"],
 #tab-ldap:focus-visible ~ .tabs label[for="tab-ldap"],
 #tab-reset:focus-visible ~ .tabs label[for="tab-reset"],
@@ -515,6 +517,7 @@ select.input {
 }
 
 #tab-general:checked ~ #panel-general,
+#tab-network:checked ~ #panel-network,
 #tab-smtp:checked ~ #panel-smtp,
 #tab-ldap:checked ~ #panel-ldap,
 #tab-reset:checked ~ #panel-reset,

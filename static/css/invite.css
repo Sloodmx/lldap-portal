@@ -212,6 +212,7 @@ select.jelly-input { appearance: none; }
 .settings-save { margin-top: 1.5rem; }
 
 #tab-general:checked ~ .tab-nav label[for="tab-general"],
+#tab-network:checked ~ .tab-nav label[for="tab-network"],
 #tab-smtp:checked ~ .tab-nav label[for="tab-smtp"],
 #tab-ldap:checked ~ .tab-nav label[for="tab-ldap"],
 #tab-reset:checked ~ .tab-nav label[for="tab-reset"],
@@ -225,6 +226,7 @@ select.jelly-input { appearance: none; }
 }
 
 #tab-general:focus-visible ~ .tab-nav label[for="tab-general"],
+#tab-network:focus-visible ~ .tab-nav label[for="tab-network"],
 #tab-smtp:focus-visible ~ .tab-nav label[for="tab-smtp"],
 #tab-ldap:focus-visible ~ .tab-nav label[for="tab-ldap"],
 #tab-reset:focus-visible ~ .tab-nav label[for="tab-reset"],
@@ -237,6 +239,7 @@ select.jelly-input { appearance: none; }
 }
 
 #tab-general:checked ~ #panel-general,
+#tab-network:checked ~ #panel-network,
 #tab-smtp:checked ~ #panel-smtp,
 #tab-ldap:checked ~ #panel-ldap,
 #tab-reset:checked ~ #panel-reset,
