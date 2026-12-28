@@ -64,9 +64,16 @@ app.config.update(
 
 class _RequestAwareSessionInterface(SecureCookieSessionInterface):
     def get_cookie_secure(self, app):
-        # If the configured public URL is HTTPS, always mark the session cookie
-        # Secure, even when a proxy rewrites Host or omits X-Forwarded-Proto.
-        if request.is_secure or _conf._APP_SCHEME == "https":
+        if request.is_secure:
+            return True
+        if _conf._APP_SCHEME == "https":
+            # On direct plain-HTTP LAN access to /admin (not the configured
+            # public host), omit Secure so browsers send the session cookie
+            # back instead of looping on /admin/login.
+            is_admin = request.path == "/admin" or request.path.startswith("/admin/")
+            pub_host = (_conf._APP_NETLOC or "").lower()
+            if is_admin and pub_host and (request.host or "").lower() != pub_host:
+                return False
             return True
         return False
 

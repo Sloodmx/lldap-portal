@@ -28,7 +28,14 @@ def security_headers(resp):
     # On /admin (no secret tokens in URLs), use same-origin.
     resp.headers.setdefault("Referrer-Policy", "same-origin" if is_admin_path else "strict-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.is_secure or _conf._APP_SCHEME == "https":
+    pub_host = (_conf._APP_NETLOC or "").lower()
+    is_lan_http_admin = (
+        is_admin_path
+        and not request.is_secure
+        and pub_host
+        and (request.host or "").lower() != pub_host
+    )
+    if request.is_secure or (_conf._APP_SCHEME == "https" and not is_lan_http_admin):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     resp.headers.setdefault(
         "Content-Security-Policy",

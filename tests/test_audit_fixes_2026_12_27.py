@@ -351,7 +351,8 @@ def test_no_referrer_hsts_and_secure_cookie(app_module, client, admin):
     assert "Strict-Transport-Security" in r.headers
     r = client.post("/admin/login",
                     data={"username": "boss", "password": ADMIN_PASSWORD},
-                    headers=ORIGIN, environ_base=LOCAL)
+                    base_url="https://auth.example.org",
+                    headers={"Origin": "https://auth.example.org"}, environ_base=LOCAL)
     assert r.status_code == 302
     assert "Secure" in r.headers.get("Set-Cookie", "")
 
