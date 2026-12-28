@@ -379,7 +379,7 @@
           <button type="submit" class="btn btn--ghost">{{ _("Remove access") }}</button>
         </form>
         <form method="POST" action="{{ url_for('admin_account_delete', user_uuid=acc.uuid) }}" class="stack stack--tight danger-sep">
-          <label for="del-{{ acc.username }}" class="hint">{{ _("Type {user} to permanently delete the account from LLDAP:", user=acc.username) }}</label>
+          <label for="del-{{ acc.username }}" class="hint">{{ _("Type") }} <code>{{ acc.username }}</code> {{ _("to permanently delete the account from LLDAP:") }}</label>
           <div class="ticket-link">
             <input class="input confirm-input" id="del-{{ acc.username }}" name="confirm_username"
                    autocomplete="off" spellcheck="false" required pattern="{{ acc.username|e }}">
@@ -513,7 +513,8 @@
               <label class="sr-only" for="link_new_url">{{ _("URL") }}</label>
               <input class="input mono" type="url" id="link_new_url" name="link_url" maxlength="200"
                      placeholder="https://jellyfin.example.com">
-              <span></span>
+              <button type="button" class="btn btn--ghost btn--small role-add" data-add-role
+                      aria-label="{{ _('Add link') }}" title="{{ _('Add link') }}">+</button>
             </div>
           </div>
         </section>

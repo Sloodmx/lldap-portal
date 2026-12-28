@@ -72,6 +72,46 @@
     if (row) row.remove();
   });
 
+  // Add a new link row above the template row (persisted on Save).
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-add-role]");
+    if (!button) return;
+    var newRow = button.closest(".role-row--new");
+    var container = newRow && newRow.parentElement;
+    if (!newRow || !container) return;
+
+    var inputs = newRow.querySelectorAll("input");
+    var row = document.createElement("div");
+    row.className = "role-row";
+
+    inputs.forEach(function (src) {
+      var input = document.createElement("input");
+      input.className = src.className;
+      input.type = src.type;
+      input.name = src.name;
+      input.maxLength = src.maxLength;
+      input.placeholder = src.placeholder;
+      input.value = src.value;
+      src.value = "";
+      row.appendChild(input);
+    });
+
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn--danger btn--small role-remove";
+    remove.setAttribute("data-remove-role", "");
+    remove.setAttribute("aria-label", "Remove link");
+    remove.setAttribute("title", "Remove link");
+    remove.textContent = "×";
+    row.appendChild(remove);
+
+    var empty = container.querySelector(".empty--inline");
+    if (empty) empty.remove();
+    container.insertBefore(row, newRow);
+    var first = newRow.querySelector("input");
+    if (first) first.focus();
+  });
+
   // Searchable group picker with removable selected chips and floating dropdown.
   document.querySelectorAll("[data-group-picker]").forEach(function (picker) {
     var chips = picker.querySelector("[data-picker-chips]");

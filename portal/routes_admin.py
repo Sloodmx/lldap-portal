@@ -275,7 +275,9 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
     for inv in invites:
         inv["accounts"] = by_invite.get(inv["id"], [])
         if groups_loaded:
-            inv["apps"] = _format_invite_apps(inv["apps"], groups_by_uuid, label_map)
+            formatted = _format_invite_apps(inv["apps"], groups_by_uuid, label_map)
+            inv["apps"] = formatted
+            inv["apps_list"] = [p.strip() for p in formatted.split(",") if p.strip() and p.strip() != "—"]
     if groups_loaded:
         apps = []
         for g in available_groups:

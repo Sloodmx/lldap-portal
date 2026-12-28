@@ -592,7 +592,7 @@ select.input {
 .roles-head, .role-row { display: grid; grid-template-columns: 1fr 1fr 2.25rem; gap: .75rem; align-items: center; }
 .roles-head { color: var(--muted); font-size: .88rem; font-weight: 600; }
 .role-row--new .input { border-style: dashed; }
-.role-remove { padding: 0; min-width: 2.25rem; font-size: 1.2rem; line-height: 1; }
+.role-remove, .role-add { padding: 0; min-width: 2.25rem; font-size: 1.2rem; line-height: 1; }
 
 .inline-form { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; }
 .field--grow { flex: 1 1 16rem; }
