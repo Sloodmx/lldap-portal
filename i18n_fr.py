@@ -370,4 +370,12 @@ FR_EXTRA = {
     "Page {page} of {pages}": "Page {page} sur {pages}",
     "Pagination": "Pagination",
     "The applied SMTP settings are shown above (host, port, security, user, sender); no password is written in the logs.": "Les réglages SMTP appliqués sont affichés ci-dessus (hôte, port, sécurité, utilisateur, expéditeur) ; aucun mot de passe n'est écrit dans les journaux.",
+    "Purpose": "Usage",
+    "Groups": "Groupes",
+    "Regenerate": "Régénérer",
+    "Revoke all": "Tout révoquer",
+    "Generate a new link? The previous link will stop working immediately.": "Générer un nouveau lien ? L'ancien cessera de fonctionner immédiatement.",
+    "Revoke all active invitations? Every active link will stop working immediately.": "Révoquer toutes les invitations actives ? Tous les liens actifs cesseront de fonctionner immédiatement.",
+    "An account with this username or email already exists.": "Un compte avec ce nom d'utilisateur ou cette adresse email existe déjà.",
+    "This invitation can no longer be regenerated.": "Cette invitation ne peut plus être régénérée.",
 }
