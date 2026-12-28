@@ -311,7 +311,7 @@ def test_remove_access_uses_stored_group_ids(admin, app_module, monkeypatch):
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     removed = {v["g"] for q, v in calls if "removeUserFromGroup" in q}
-    assert removed == {5, 7}
+    assert removed == {5, 7, 9}
     assert app_module.get_account("marco")["state"] == "access_removed"
 
 

@@ -99,7 +99,7 @@ def test_remove_access_and_delete(app_module, admin, monkeypatch):
     r = admin.post("/admin/accounts/marco/remove-access", environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     removed = [v for q, v in calls if "removeUserFromGroup" in str(q) or v.get("g")]
-    assert removed == [{"u": "marco", "g": 7}]
+    assert removed == [{"u": "marco", "g": 7}, {"u": "marco", "g": 9}]
     assert app_module.get_account("marco")["state"] == "access_removed"
 
     r = admin.post("/admin/accounts/marco/delete", data={"confirm_username": "nope"},
