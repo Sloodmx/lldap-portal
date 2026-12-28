@@ -566,6 +566,8 @@
                         placeholder="{{ _('Hello {name}, here is your verification code for {app}:') }}">{{ values.mail_code_body }}</textarea>
               <span class="hint">{{ _("The code is always shown in the email, the validity sentence is kept.") }}</span>
             </div>
+            <fieldset class="dependent-fields field--wide" data-depends-on="password_reset_enabled"
+                      data-disabled-title="{{ _('Enable built-in password reset in the Password reset tab to edit these.') }}"{% if not values.password_reset_enabled %} disabled title="{{ _('Enable built-in password reset in the Password reset tab to edit these.') }}"{% endif %}>
             <div class="field field--wide">
               <label for="mail_reset_subject">{{ _("Password reset email: subject") }}</label>
               <input class="input" type="text" id="mail_reset_subject" name="mail_reset_subject" maxlength="150"
@@ -577,6 +579,7 @@
                         placeholder="{{ _('Hello {name}, you asked to reset your {app} password. Click the button below:') }}">{{ values.mail_reset_body }}</textarea>
               <span class="hint">{{ _("The reset button and the link are always added to the email.") }}</span>
             </div>
+            </fieldset>
           </div>
         </section>
       </div>

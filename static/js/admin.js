@@ -67,8 +67,13 @@
   document.querySelectorAll("fieldset[data-depends-on]").forEach(function (fieldset) {
     var control = document.getElementById(fieldset.getAttribute("data-depends-on"));
     if (!control) return;
+    var disabledTitle = fieldset.getAttribute("data-disabled-title");
     function sync() {
       fieldset.disabled = !control.checked;
+      if (disabledTitle) {
+        if (fieldset.disabled) fieldset.setAttribute("title", disabledTitle);
+        else fieldset.removeAttribute("title");
+      }
     }
     control.addEventListener("change", sync);
     sync();
