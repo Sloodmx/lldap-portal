@@ -11,7 +11,7 @@ from i18n import t
 from portal.webapp import app
 from portal.settings import DataDirError, _data_dir_writable
 from portal.auditlog import audit
-from portal.security import _csp, get_client_ip, safe_path
+from portal.security import _admin_ip_ok, _csp, get_client_ip, safe_path
 from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
@@ -20,16 +20,26 @@ _conf = LazyModule("portal.settings")
 def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
+    is_admin_path = request.path == "/admin" or request.path.startswith("/admin/")
     # Never leak /reset/<token> or /invite/<code> paths through Referer headers
-    # to static assets, reverse proxies or CDN access logs.
-    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    # to static assets, reverse proxies or CDN access logs. Use strict-origin
+    # on public token routes (strips paths, never downgrades https->http, and
+    # avoids browsers sending "Origin: null" on form POSTs as no-referrer does).
+    # On /admin (no secret tokens in URLs), use same-origin.
+    resp.headers.setdefault("Referrer-Policy", "same-origin" if is_admin_path else "strict-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.is_secure or _conf._APP_SCHEME == "https":
+    pub_host = (_conf._APP_NETLOC or "").lower()
+    is_lan_http_admin = (
+        is_admin_path
+        and not request.is_secure
+        and pub_host
+        and (request.host or "").lower() != pub_host
+    )
+    if request.is_secure or (_conf._APP_SCHEME == "https" and not is_lan_http_admin):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     resp.headers.setdefault(
         "Content-Security-Policy",
-        _csp(bool(g.get("turnstile")),
-             admin=request.path == "/admin" or request.path.startswith("/admin/")))
+        _csp(bool(g.get("turnstile")), admin=is_admin_path))
     if request.path.startswith(("/invite/", "/verify", "/admin", "/reset/",
                                 "/password-reset")):
         resp.headers["Cache-Control"] = "no-store"
@@ -70,6 +80,8 @@ def ratelimit_handler(e):
 
 @app.route("/")
 def index():
+    if not request.is_secure and _admin_ip_ok():
+        return redirect(url_for("admin_home"))
     return redirect(url_for("forgot_password"))
 
 
