@@ -13,13 +13,17 @@ def test_regenerate_invite_replaces_code_and_preserves_metadata(app_module, admi
     assert f"/admin/invites/{inv_id}/regenerate" in body
 
     r = admin.post(f"/admin/invites/{inv_id}/regenerate",
-                   headers=ORIGIN, environ_base=LOCAL)
+                   headers=ORIGIN, environ_base=LOCAL, follow_redirects=True)
     assert r.status_code == 200
     body = r.get_data(as_text=True)
     m = re.search(r"/invite/([A-Za-z0-9]{10})", body)
     assert m is not None
     new_code = m.group(1)
     assert new_code != old_code
+
+    # Refreshing /admin must not show the one-shot link again.
+    r2 = admin.get("/admin", environ_base=LOCAL)
+    assert new_code not in r2.get_data(as_text=True)
 
     assert app_module.find_invite_by_code(old_code) is None
     inv = app_module.find_invite_by_code(new_code)

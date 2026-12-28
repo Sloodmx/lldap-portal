@@ -330,6 +330,32 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
     ), status)
 
 
+_pending_links: dict = {}  # nonce -> (url, expires_monotonic)
+_pending_links_lock = threading.Lock()
+
+
+def _stash_new_link(url: str) -> str:
+    now = time.monotonic()
+    nonce = secrets.token_urlsafe(16)
+    with _pending_links_lock:
+        for k, (_, exp) in list(_pending_links.items()):
+            if exp <= now:
+                _pending_links.pop(k, None)
+        _pending_links[nonce] = (url, now + 60)
+    return nonce
+
+
+def _pop_new_link(nonce):
+    if not nonce:
+        return None
+    now = time.monotonic()
+    with _pending_links_lock:
+        entry = _pending_links.pop(nonce, None)
+    if not entry or entry[1] <= now:
+        return None
+    return entry[0]
+
+
 @app.route("/admin", methods=["GET"])
 def admin_home():
     if not _is_admin():
@@ -338,7 +364,8 @@ def admin_home():
                 return _setup_blocked_page()
             return _admin_setup_page()
         return _admin_login_page()
-    return _admin_dashboard()
+    new_link = _pop_new_link(session.pop("new_link_id", None))
+    return _admin_dashboard(new_link=new_link)
 
 
 @app.route("/admin/setup", methods=["POST"])
@@ -749,7 +776,8 @@ def admin_create_invite():
     audit("invite_create", "created", ip, invite=inv_id, name=name or None,
           apps=",".join(apps), uses=uses, days=days)
     base = _conf.APP_URL or request.host_url.rstrip("/")
-    return _admin_dashboard(new_link=f"{base}/invite/{code}")
+    session["new_link_id"] = _stash_new_link(f"{base}/invite/{code}")
+    return redirect(url_for("admin_home"))
 
 
 @app.route("/admin/invites/purge", methods=["POST"])
@@ -810,7 +838,8 @@ def admin_regenerate_invite(inv_id):
         return _admin_dashboard(error=t("This invitation can no longer be regenerated."), status=409)
     audit("invite_regenerate", "regenerated", ip, invite=inv_id, admin=_conf.ADMIN_USERNAME)
     base = _conf.APP_URL or request.host_url.rstrip("/")
-    return _admin_dashboard(new_link=f"{base}/invite/{code}")
+    session["new_link_id"] = _stash_new_link(f"{base}/invite/{code}")
+    return redirect(url_for("admin_home"))
 
 
 def _managed_account_or_404(username: str) -> dict:
