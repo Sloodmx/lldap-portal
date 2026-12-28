@@ -51,6 +51,7 @@ def app_module(monkeypatch):
         "app_url": "https://auth.example.org",
         "roles": json.dumps([{"label": "Media", "group": "media"}]),
         "session_epoch": 0, "audit_log_format": "text", "notify_password_change": True,
+        "password_reset_enabled": True,
     })
     portal.update_settings(settings)
     portal._audit_set_file(portal.AUDIT_LOG_PATH)

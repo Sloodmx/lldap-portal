@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from flask import g, make_response, redirect, render_template, request, url_for
+from flask import abort, g, make_response, redirect, render_template, request, url_for
 from i18n import t
 
 from portal.webapp import app
@@ -82,7 +82,11 @@ def ratelimit_handler(e):
 def index():
     if not request.is_secure and _admin_ip_ok():
         return redirect(url_for("admin_home"))
-    return redirect(url_for("forgot_password"))
+    if _conf.PASSWORD_RESET_ENABLED:
+        return redirect(url_for("forgot_password"))
+    if _conf.LOGIN_URL:
+        return redirect(_conf.LOGIN_URL)
+    abort(404)
 
 
 _health_lock = threading.Lock()

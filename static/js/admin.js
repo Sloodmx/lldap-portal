@@ -63,4 +63,14 @@
       if (!menu.contains(event.target)) menu.removeAttribute("open");
     });
   });
+  // Enable/disable dependent fieldsets when their master checkbox changes.
+  document.querySelectorAll("fieldset[data-depends-on]").forEach(function (fieldset) {
+    var control = document.getElementById(fieldset.getAttribute("data-depends-on"));
+    if (!control) return;
+    function sync() {
+      fieldset.disabled = !control.checked;
+    }
+    control.addEventListener("change", sync);
+    sync();
+  });
 })();
