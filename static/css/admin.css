@@ -140,7 +140,7 @@ strong { font-weight: 600; }
   line-height: 1.15;
 }
 .page-meta { color: var(--muted); }
-.lede { max-width: 70ch; margin: -.5rem 0 1.5rem; color: var(--muted); }
+.lede { margin: -.5rem 0 1.5rem; color: var(--muted); }
 
 .counters { display: flex; gap: 2rem; }
 .counters div { display: flex; flex-direction: column-reverse; }
