@@ -709,3 +709,35 @@ select.input {
 /* Sober type: plain system font, no display face, no letter-spaced titles. */
 h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font-weight: 650; }
 .counters dd { font-variant-numeric: tabular-nums; font-weight: 650; }
+.modal {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+}
+.modal::backdrop {
+  background: rgba(0, 0, 0, .65);
+  backdrop-filter: blur(2px);
+}
+.modal-body {
+  padding: 1.4rem;
+  display: grid;
+  gap: 1rem;
+}
+.modal-body h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .6rem;
+  margin-top: .25rem;
+}

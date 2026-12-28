@@ -591,7 +591,7 @@ def admin_save_settings():
 
     if cfg["smtp_from"] and (len(cfg["smtp_from"]) > 254
                              or not EMAIL_RE.fullmatch(cfg["smtp_from"])):
-        return fail(t("Invalid email address."))
+        return fail(t("Invalid sender email address."))
 
     url_specs = (
         ("app_url", ("http", "https"), False, "Invalid public URL: e.g. https://auth.example.com"),
