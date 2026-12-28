@@ -130,8 +130,6 @@ ENV_DEFAULTS = {
     "reset_allowed_groups": _env("RESET_ALLOWED_GROUPS"),
     "reset_cooldown": _env_int("RESET_COOLDOWN_SECONDS", 600),
     "login_url": _env("LOGIN_URL"),
-    "service_url": _env("SERVICE_URL"),
-    "service_label": _env("SERVICE_LABEL"),
     "turnstile_site_key": _env("TURNSTILE_SITE_KEY"),
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
     "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
@@ -189,8 +187,6 @@ RESET_BIND_PASSWORD = ""
 RESET_ALLOWED_GROUPS: list = []
 RESET_COOLDOWN = 600
 LOGIN_URL = ""
-SERVICE_URL = ""
-SERVICE_LABEL = ""
 TURNSTILE_SITE_KEY = ""
 TURNSTILE_SECRET_KEY = ""
 AUDIT_LOG_FORMATS = ("text", "json")
@@ -457,7 +453,7 @@ def _apply_settings(cfg: dict):
     global LLDAP_HTTP_URL, LLDAP_ADMIN_USERNAME, LDAP_BIND_DN, LDAP_BIND_PASSWORD
     global APP_GROUPS, APP_ROLES
     global RESET_BIND_USER, RESET_BIND_DN, RESET_BIND_PASSWORD
-    global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL, SERVICE_URL, SERVICE_LABEL
+    global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
     global AUDIT_LOG_FORMAT, NOTIFY_PASSWORD_CHANGE, SESSION_EPOCH
 
@@ -544,8 +540,6 @@ def _apply_settings(cfg: dict):
                             if g.strip()]
     RESET_COOLDOWN = cfg["reset_cooldown"]
     LOGIN_URL = (cfg["login_url"] or "").strip()
-    SERVICE_URL = (cfg["service_url"] or "").strip()
-    SERVICE_LABEL = (cfg["service_label"] or "").strip()
     TURNSTILE_SITE_KEY = (cfg["turnstile_site_key"] or "").strip()
     TURNSTILE_SECRET_KEY = (cfg["turnstile_secret_key"] or "").strip()
     AUDIT_LOG_FORMAT = (cfg["audit_log_format"]

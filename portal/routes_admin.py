@@ -55,7 +55,7 @@ SETTINGS_TEXT_FIELDS = (
     "mail_code_subject", "mail_reset_subject",
     "smtp_host", "smtp_user", "smtp_from",
     "lldap_url", "lldap_base_dn", "lldap_admin_username", "lldap_http_url",
-    "reset_bind_user", "reset_allowed_groups", "login_url", "service_url", "service_label",
+    "reset_bind_user", "reset_allowed_groups", "login_url",
     "turnstile_site_key",
 )
 SETTINGS_INT_FIELDS = {
@@ -80,8 +80,8 @@ ROLE_FIELD_GROUP = "role_group"
 ROLE_FIELD_KEY = "role_key"
 
 FIELD_MAX_LENGTH = {
-    "app_name": 40, "app_url": 200, "logo_url": 300, "service_url": 200,
-    "service_label": 40, "trusted_proxies": 400, "smtp_host": 200,
+    "app_name": 40, "app_url": 200, "logo_url": 300,
+    "trusted_proxies": 400, "smtp_host": 200,
     "smtp_user": 200, "smtp_from": 254, "lldap_url": 200, "lldap_base_dn": 200,
     "lldap_http_url": 200, "lldap_admin_username": 64, "reset_bind_user": 64,
     "reset_allowed_groups": 300, "login_url": 200, "turnstile_site_key": 100,
@@ -713,7 +713,6 @@ def admin_save_settings():
         ("lldap_url", ("ldap", "ldaps"), False, "Invalid LDAP URL: e.g. ldap://lldap:3890"),
         ("lldap_http_url", ("http", "https"), False, "Invalid GraphQL URL: e.g. http://lldap:17170"),
         ("logo_url", ("https",), True, "Invalid logo URL: it must start with https://"),
-        ("service_url", ("https",), False, "Invalid service link: it must start with https://"),
         ("login_url", ("https",), False, "Invalid sign-in page: e.g. https://auth.example.com"),
     )
     for key, schemes, allow_query, message in url_specs:

@@ -383,8 +383,7 @@ def verify_code():
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
         resp = _invite_page("done", username=s["username"],
-                            service_links=_service_links(s["apps"]),
-                            service_url=_conf.SERVICE_URL, service_label=_conf.SERVICE_LABEL)
+                            service_links=_service_links(s["apps"]))
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
     if result == "busy":
