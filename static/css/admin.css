@@ -116,7 +116,6 @@ strong { font-weight: 600; }
 
 .content {
   width: 100%;
-  max-width: 72rem;
   overflow-x: clip;
   padding: 2.25rem clamp(1rem, 3vw, 2.75rem) 4rem;
 }
@@ -198,6 +197,7 @@ strong { font-weight: 600; }
   border-radius: var(--radius-lg);
   padding: 1.4rem;
 }
+.content > .panel + .panel { margin-top: 1.5rem; }
 .panel--flush { padding: 0; overflow: hidden; }
 .panel-title { font-size: 1.15rem; font-weight: 600; margin-bottom: 1rem; }
 .panel-bar {
