@@ -225,11 +225,16 @@ def test_unknown_token_is_reported_even_with_a_bad_password(client, app_module):
 
 
 def test_deleting_an_account_kills_its_reset_links(admin, app_module, monkeypatch):
+    uid = "00000000-0000-0000-0000-000000000001"
     app_module.record_account({"username": "marco", "email": "marco@example.org", "invite_id": "x",
                                "apps": []}, "203.0.113.4")
     token = app_module.create_reset_token("uid=marco,ou=people", "marco", "marco@example.org")
-    monkeypatch.setattr(app_module, "_graphql", lambda q, v: {"user": {"id": "marco", "groups": []}})
-    admin.post("/admin/accounts/marco/delete", data={"confirm_username": "marco"},
+    def fake_graphql(q, v):
+        if "uuid displayName email" in q:
+            return {"users": [{"id": "marco", "uuid": uid, "groups": []}]}
+        return {"user": {"id": "marco", "groups": []}}
+    monkeypatch.setattr(app_module, "_graphql", fake_graphql)
+    admin.post(f"/admin/accounts/{uid}/delete", data={"confirm_username": "marco"},
                environ_base=LOCAL, headers=ORIGIN)
     assert not app_module.is_reset_token_valid(token)
 

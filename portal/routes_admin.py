@@ -46,6 +46,7 @@ _conf = LazyModule("portal.settings")
 MAIL_BODY_FIELDS = ("mail_code_body", "mail_reset_body")
 MAIL_SUBJECT_FIELDS = ("mail_code_subject", "mail_reset_subject")
 CONTROL_NO_NL_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 SETTINGS_TEXT_FIELDS = (
     "app_name", "app_url", "logo_url", "default_lang", "trusted_proxies", "accent_color",
@@ -284,13 +285,16 @@ def _admin_accounts_page(error=None, info=None, status=200):
             else:
                 state = "access_removed"
             apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+            raw_created = u.get("created") or ""
+            created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "—")
             accounts.append({
                 "username": username,
+                "uuid": u.get("uuid") or "",
                 "display_name": u["display_name"],
                 "email": u["email"] or (p["email"] if p else ""),
                 "source": "invited" if p else "lldap",
                 "invite_name": p["invite_name"] if p else "",
-                "created": p["created"] if p else "—",
+                "created": created,
                 "groups": groups,
                 "group_ids": [gid for gid, _ in non_reserved],
                 "apps": apps_label,
@@ -305,6 +309,7 @@ def _admin_accounts_page(error=None, info=None, status=200):
         for p in portal_accounts:
             accounts.append({
                 **p,
+                "uuid": "",
                 "display_name": "",
                 "source": "invited",
                 "groups": [],
@@ -851,19 +856,82 @@ def admin_revoke_invite(inv_id):
     return redirect(url_for("admin_home"))
 
 
-def _managed_account_or_404(username: str):
-    if not USERNAME_RE.fullmatch(username or ""):
+def _managed_account_or_404(user_uuid: str):
+    """Resolve an account strictly by its immutable LLDAP UUID.
+
+    Returns ``(username, portal_account_or_none)``.
+    """
+    raw = (user_uuid or "").strip().lower()
+    if not UUID_RE.fullmatch(raw):
         abort(404)
-    acc = get_account(username)
-    if acc is not None:
-        return acc
     try:
-        data = _graphql(USER_GROUPS_QUERY, {"u": username}) or {}
+        users = lldap_list_users()
     except Exception:
         abort(404)
-    if not isinstance(data.get("user"), dict):
+    for u in users:
+        if (u.get("uuid") or "").lower() == raw:
+            username = u["username"]
+            return username, get_account(username)
+    abort(404)
+
+
+def _build_account_row(u: dict, portal_by_user: dict) -> dict:
+    username = u["username"]
+    p = portal_by_user.get(username)
+    groups = u["groups"]
+    non_reserved = [(gid, name) for gid, name in groups
+                    if not _is_reserved_group(gid, name)]
+    if u["protected"]:
+        state = "protected"
+    elif non_reserved:
+        state = "active"
+    else:
+        state = "access_removed"
+    apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+    raw_created = u.get("created") or ""
+    created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "—")
+    return {
+        "username": username,
+        "uuid": u.get("uuid") or "",
+        "display_name": u["display_name"],
+        "email": u["email"] or (p["email"] if p else ""),
+        "source": "invited" if p else "lldap",
+        "invite_name": p["invite_name"] if p else "",
+        "created": created,
+        "groups": groups,
+        "group_ids": [gid for gid, _ in non_reserved],
+        "apps": apps_label,
+        "protected": u["protected"],
+        "state": state,
+    }
+
+
+def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200):
+    raw = (user_uuid or "").strip().lower()
+    if not UUID_RE.fullmatch(raw):
         abort(404)
-    return None
+    portal_accounts = list_accounts()
+    portal_by_user = {a["username"].lower(): a for a in portal_accounts}
+    available_groups = []
+    acc = None
+    lldap_loaded = False
+    try:
+        lldap_users = lldap_list_users()
+        available_groups = lldap_list_groups()
+        lldap_loaded = True
+        for u in lldap_users:
+            if (u.get("uuid") or "").lower() == raw:
+                acc = _build_account_row(u, portal_by_user)
+                break
+    except Exception:
+        lldap_loaded = False
+    if acc is None:
+        abort(404)
+    return make_response(render_template(
+        "admin.html", app_name=_conf.APP_NAME, state="account_detail",
+        acc=acc, available_groups=available_groups, lldap_loaded=lldap_loaded,
+        error=error, info=info,
+    ), status)
 
 
 @app.route("/admin/accounts", methods=["GET"])
@@ -875,15 +943,25 @@ def admin_accounts():
         info=t(DASHBOARD_DONE_MESSAGES[done]) if done in DASHBOARD_DONE_MESSAGES else None)
 
 
-@app.route("/admin/accounts/<username>/groups", methods=["POST"])
+@app.route("/admin/accounts/<user_uuid>", methods=["GET"])
+def admin_account_detail(user_uuid):
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    done = request.args.get("done")
+    return _admin_account_detail_page(
+        user_uuid,
+        info=t(DASHBOARD_DONE_MESSAGES[done]) if done in DASHBOARD_DONE_MESSAGES else None)
+
+
+@app.route("/admin/accounts/<user_uuid>/groups", methods=["POST"])
 @limiter.limit("60 per hour")
-def admin_account_update_groups(username):
+def admin_account_update_groups(user_uuid):
     ip = get_client_ip()
     if not _is_admin():
         return redirect(url_for("admin_home"))
     if not _origin_ok():
         return t("Origin not allowed."), 403
-    acc = _managed_account_or_404(username)
+    username, acc = _managed_account_or_404(user_uuid)
     wanted_ids = set()
     for raw in request.form.getlist("group_ids"):
         val = (raw or "").strip()
@@ -926,18 +1004,18 @@ def admin_account_update_groups(username):
     audit("account_groups", "updated", ip, username=username,
           added=",".join(added) or "none", removed=",".join(removed) or "none",
           admin=_conf.ADMIN_USERNAME)
-    return redirect(url_for("admin_accounts", done="groups_updated"))
+    return redirect(url_for("admin_account_detail", user_uuid=user_uuid, done="groups_updated"))
 
 
-@app.route("/admin/accounts/<username>/remove-access", methods=["POST"])
+@app.route("/admin/accounts/<user_uuid>/remove-access", methods=["POST"])
 @limiter.limit("30 per hour")
-def admin_account_remove_access(username):
+def admin_account_remove_access(user_uuid):
     ip = get_client_ip()
     if not _is_admin():
         return redirect(url_for("admin_home"))
     if not _origin_ok():
         return t("Origin not allowed."), 403
-    acc = _managed_account_or_404(username)
+    username, acc = _managed_account_or_404(user_uuid)
     try:
         groups = _guard_managed_user(username)
         removed = []
@@ -962,15 +1040,15 @@ def admin_account_remove_access(username):
     return redirect(url_for("admin_accounts", done="access_removed"))
 
 
-@app.route("/admin/accounts/<username>/delete", methods=["POST"])
+@app.route("/admin/accounts/<user_uuid>/delete", methods=["POST"])
 @limiter.limit("30 per hour")
-def admin_account_delete(username):
+def admin_account_delete(user_uuid):
     ip = get_client_ip()
     if not _is_admin():
         return redirect(url_for("admin_home"))
     if not _origin_ok():
         return t("Origin not allowed."), 403
-    _managed_account_or_404(username)
+    username, _ = _managed_account_or_404(user_uuid)
     if request.form.get("confirm_username", "").strip().lower() != username:
         return _admin_accounts_page(error=t("Type the username to confirm the deletion."),
                                     status=400)

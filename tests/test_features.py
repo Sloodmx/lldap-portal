@@ -83,11 +83,15 @@ def test_dashboard_shows_account_under_invite(app_module, admin):
 
 
 def test_remove_access_and_delete(app_module, admin, monkeypatch):
+    uid = "00000000-0000-0000-0000-000000000001"
     _make_account(app_module)
     calls = []
 
     def fake_graphql(query, variables):
         calls.append((query.split("(")[0].split()[-1] if "mutation" in query else "query", variables))
+        if "uuid displayName email" in query:
+            return {"users": [{"id": "marco", "uuid": uid, "groups": [
+                {"id": 7, "displayName": "media"}, {"id": 9, "displayName": "other"}]}]}
         if "user(userId" in query:
             return {"user": {"id": "marco", "groups": [{"id": 7, "displayName": "media"},
                                                         {"id": 9, "displayName": "other"}]}}
@@ -96,33 +100,39 @@ def test_remove_access_and_delete(app_module, admin, monkeypatch):
         return {}
     monkeypatch.setattr(app_module, "_graphql", fake_graphql)
 
-    r = admin.post("/admin/accounts/marco/remove-access", environ_base=LOCAL, headers=ORIGIN)
+    r = admin.post(f"/admin/accounts/{uid}/remove-access", environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     removed = [v for q, v in calls if "removeUserFromGroup" in str(q) or v.get("g")]
     assert removed == [{"u": "marco", "g": 7}, {"u": "marco", "g": 9}]
     assert app_module.get_account("marco")["state"] == "access_removed"
 
-    r = admin.post("/admin/accounts/marco/delete", data={"confirm_username": "nope"},
+    r = admin.post(f"/admin/accounts/{uid}/delete", data={"confirm_username": "nope"},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 400
-    r = admin.post("/admin/accounts/marco/delete", data={"confirm_username": "marco"},
+    r = admin.post(f"/admin/accounts/{uid}/delete", data={"confirm_username": "marco"},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     assert app_module.get_account("marco") is None   # gone from the list once deleted
 
 
 def test_privileged_account_is_refused(app_module, admin, monkeypatch):
+    uid = "00000000-0000-0000-0000-000000000002"
     _make_account(app_module, "sneaky")
-    monkeypatch.setattr(app_module, "_graphql", lambda q, v: {
-        "user": {"id": "sneaky", "groups": [{"id": 1, "displayName": "lldap_admin"}]}})
-    r = admin.post("/admin/accounts/sneaky/delete", data={"confirm_username": "sneaky"},
+    def fake_graphql(q, v):
+        if "uuid displayName email" in q:
+            return {"users": [{"id": "sneaky", "uuid": uid,
+                               "groups": [{"id": 1, "displayName": "lldap_admin"}]}]}
+        return {"user": {"id": "sneaky", "groups": [{"id": 1, "displayName": "lldap_admin"}]}}
+    monkeypatch.setattr(app_module, "_graphql", fake_graphql)
+    r = admin.post(f"/admin/accounts/{uid}/delete", data={"confirm_username": "sneaky"},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 403
     assert app_module.get_account("sneaky")["state"] == "active"
 
 
 def test_unknown_account_is_404(admin):
-    r = admin.post("/admin/accounts/ghost/delete", data={"confirm_username": "ghost"},
+    r = admin.post("/admin/accounts/00000000-0000-0000-0000-000000000099/delete",
+                   data={"confirm_username": "ghost"},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 404
 

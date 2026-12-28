@@ -703,3 +703,8 @@ select.input {
 /* Sober type: plain system font, no display face, no letter-spaced titles. */
 h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font-weight: 650; }
 .counters dd { font-variant-numeric: tabular-nums; font-weight: 650; }
+.back-link { margin-bottom: .4rem; }
+.counter-text { font-size: 1rem; }
+.danger-hint { margin-bottom: .5rem; }
+.danger-sep { padding-top: 1rem; border-top: 1px solid var(--line-soft); }
+.confirm-input { max-width: 24rem; }
