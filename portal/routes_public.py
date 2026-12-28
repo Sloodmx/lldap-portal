@@ -323,6 +323,14 @@ def verify_code():
             audit("signup", "invite_exhausted", ip, username=s["username"],
                   invite=s["invite_id"])
             return _invalid_signup_page()
+        if outcome == "conflict":
+            finish_signup(token, True)
+            resp = _verify_page(
+                s, status=409,
+                error=t("An account with this username or email already exists."),
+            )
+            resp.delete_cookie(SIGNUP_COOKIE, path="/")
+            return resp
         if outcome == "failed":
             finish_signup(token, False)
             return _verify_page(

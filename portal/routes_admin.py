@@ -29,8 +29,8 @@ from portal.security import (
     _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
     accounts_by_invite, clean_invite_name, create_invite, get_account, list_accounts,
-    list_invites, purge_inactive_invites, remove_accounts, revoke_invite,
-    set_account_state)
+    list_invites, purge_inactive_invites, regenerate_invite, remove_accounts, revoke_all_invites,
+    revoke_invite, set_account_state)
 from portal.directory import (
     DELETE_USER, REMOVE_FROM_GROUP, _graphql, _guard_managed_user, group_id_for,
     sync_accounts)
@@ -330,6 +330,32 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
     ), status)
 
 
+_pending_links: dict = {}  # nonce -> (url, expires_monotonic)
+_pending_links_lock = threading.Lock()
+
+
+def _stash_new_link(url: str) -> str:
+    now = time.monotonic()
+    nonce = secrets.token_urlsafe(16)
+    with _pending_links_lock:
+        for k, (_, exp) in list(_pending_links.items()):
+            if exp <= now:
+                _pending_links.pop(k, None)
+        _pending_links[nonce] = (url, now + 60)
+    return nonce
+
+
+def _pop_new_link(nonce):
+    if not nonce:
+        return None
+    now = time.monotonic()
+    with _pending_links_lock:
+        entry = _pending_links.pop(nonce, None)
+    if not entry or entry[1] <= now:
+        return None
+    return entry[0]
+
+
 @app.route("/admin", methods=["GET"])
 def admin_home():
     if not _is_admin():
@@ -338,7 +364,8 @@ def admin_home():
                 return _setup_blocked_page()
             return _admin_setup_page()
         return _admin_login_page()
-    return _admin_dashboard()
+    new_link = _pop_new_link(session.pop("new_link_id", None))
+    return _admin_dashboard(new_link=new_link)
 
 
 @app.route("/admin/setup", methods=["POST"])
@@ -749,7 +776,8 @@ def admin_create_invite():
     audit("invite_create", "created", ip, invite=inv_id, name=name or None,
           apps=",".join(apps), uses=uses, days=days)
     base = _conf.APP_URL or request.host_url.rstrip("/")
-    return _admin_dashboard(new_link=f"{base}/invite/{code}")
+    session["new_link_id"] = _stash_new_link(f"{base}/invite/{code}")
+    return redirect(url_for("admin_home"))
 
 
 @app.route("/admin/invites/purge", methods=["POST"])
@@ -766,6 +794,20 @@ def admin_purge_invites():
     return redirect(url_for("admin_home"))
 
 
+@app.route("/admin/invites/revoke-all", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_revoke_all_invites():
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    revoked = revoke_all_invites()
+    audit("invite_revoke_all", "revoked", ip, revoked=revoked,
+          admin=_conf.ADMIN_USERNAME)
+    return redirect(url_for("admin_home"))
+
+
 @app.route("/admin/invites/<inv_id>/revoke", methods=["POST"])
 @limiter.limit("120 per hour")
 def admin_revoke_invite(inv_id):
@@ -778,6 +820,25 @@ def admin_revoke_invite(inv_id):
         abort(404)
     if revoke_invite(inv_id):
         audit("invite_revoke", "revoked", ip, invite=inv_id)
+    return redirect(url_for("admin_home"))
+
+
+@app.route("/admin/invites/<inv_id>/regenerate", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_regenerate_invite(inv_id):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    if not INVITE_ID_RE.fullmatch(inv_id):
+        abort(404)
+    code = regenerate_invite(inv_id)
+    if not code:
+        return _admin_dashboard(error=t("This invitation can no longer be regenerated."), status=409)
+    audit("invite_regenerate", "regenerated", ip, invite=inv_id, admin=_conf.ADMIN_USERNAME)
+    base = _conf.APP_URL or request.host_url.rstrip("/")
+    session["new_link_id"] = _stash_new_link(f"{base}/invite/{code}")
     return redirect(url_for("admin_home"))
 
 
