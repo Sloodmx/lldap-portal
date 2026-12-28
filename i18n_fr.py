@@ -378,4 +378,5 @@ FR_EXTRA = {
     "Revoke all active invitations? Every active link will stop working immediately.": "Révoquer toutes les invitations actives ? Tous les liens actifs cesseront de fonctionner immédiatement.",
     "An account with this username or email already exists.": "Un compte avec ce nom d'utilisateur ou cette adresse email existe déjà.",
     "This invitation can no longer be regenerated.": "Cette invitation ne peut plus être régénérée.",
+    "Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy.": "Réseaux autorisés à transmettre la vraie adresse du visiteur et le schéma HTTPS (X-Forwarded-Proto, Host) depuis Cloudflare ou un proxy inverse.",
 }
