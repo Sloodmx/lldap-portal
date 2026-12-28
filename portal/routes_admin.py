@@ -32,8 +32,9 @@ from portal.storage import (
     list_invites, purge_inactive_invites, remove_accounts, revoke_invite,
     set_account_state)
 from portal.directory import (
-    DELETE_USER, REMOVE_FROM_GROUP, _graphql, _guard_managed_user, group_id_for,
-    sync_accounts)
+    ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, USER_GROUPS_QUERY, _graphql,
+    _guard_managed_user, _is_reserved_group, group_id_for, lldap_list_groups,
+    lldap_list_users, sync_accounts)
 from portal.mail import _smtp_error_detail, send_test_email
 from portal.reset import forget_resets
 from portal.validation import password_policy_problem
@@ -218,7 +219,8 @@ def _current_password_ok(form) -> bool:
 
 SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
 DASHBOARD_DONE_MESSAGES = {
-    "access_removed": "Access removed: the account is no longer in the role groups.",
+    "access_removed": "Access removed: the account is no longer in any non-built-in group.",
+    "groups_updated": "Groups updated in LLDAP.",
     "deleted": "Account deleted from LLDAP.",
 }
 
@@ -251,12 +253,80 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
 
 def _admin_accounts_page(error=None, info=None, status=200):
     synced = sync_accounts(force=True)
-    accounts = list_accounts()
+    portal_accounts = list_accounts()
+    portal_by_user = {a["username"].lower(): a for a in portal_accounts}
+    available_groups = []
+    group_overview = []
+    accounts = []
+    lldap_loaded = False
+    try:
+        lldap_users = lldap_list_users()
+        available_groups = lldap_list_groups()
+        lldap_loaded = True
+    except Exception:
+        lldap_users = None
+
+    if lldap_loaded:
+        counts = {g["id"]: 0 for g in available_groups}
+        for u in lldap_users:
+            username = u["username"]
+            p = portal_by_user.get(username)
+            groups = u["groups"]
+            non_reserved = [(gid, name) for gid, name in groups
+                            if not _is_reserved_group(gid, name)]
+            for gid, _ in non_reserved:
+                if gid in counts:
+                    counts[gid] += 1
+            if u["protected"]:
+                state = "protected"
+            elif non_reserved:
+                state = "active"
+            else:
+                state = "access_removed"
+            apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+            accounts.append({
+                "username": username,
+                "display_name": u["display_name"],
+                "email": u["email"] or (p["email"] if p else ""),
+                "source": "invited" if p else "lldap",
+                "invite_name": p["invite_name"] if p else "",
+                "created": p["created"] if p else "—",
+                "groups": groups,
+                "group_ids": [gid for gid, _ in non_reserved],
+                "apps": apps_label,
+                "protected": u["protected"],
+                "state": state,
+            })
+        group_overview = [
+            {"id": g["id"], "name": g["name"], "count": counts.get(g["id"], 0)}
+            for g in available_groups
+        ]
+    else:
+        for p in portal_accounts:
+            accounts.append({
+                **p,
+                "display_name": "",
+                "source": "invited",
+                "groups": [],
+                "group_ids": list(p.get("group_ids") or []),
+                "protected": False,
+            })
+
+    stats = {
+        "total": len(accounts),
+        "protected": sum(1 for a in accounts if a.get("protected")),
+        "invited": sum(1 for a in accounts if a.get("source") == "invited"),
+        "accounts": sum(1 for a in accounts if a["state"] == "active"),
+        "accounts_total": len(portal_accounts),
+    }
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="accounts",
-        accounts=accounts, error=error, info=info, sync_failed=synced is None,
-        stats={"accounts": sum(1 for a in accounts if a["state"] == "active"),
-               "accounts_total": len(accounts)},
+        accounts=accounts, error=error, info=info,
+        sync_failed=(synced is None or not lldap_loaded),
+        lldap_loaded=lldap_loaded,
+        available_groups=available_groups,
+        group_overview=group_overview,
+        stats=stats,
     ), status)
 
 
@@ -781,23 +851,19 @@ def admin_revoke_invite(inv_id):
     return redirect(url_for("admin_home"))
 
 
-def _managed_account_or_404(username: str) -> dict:
+def _managed_account_or_404(username: str):
     if not USERNAME_RE.fullmatch(username or ""):
         abort(404)
     acc = get_account(username)
-    if acc is None:
+    if acc is not None:
+        return acc
+    try:
+        data = _graphql(USER_GROUPS_QUERY, {"u": username}) or {}
+    except Exception:
         abort(404)
-    return acc
-
-
-def _role_group_ids() -> set:
-    ids = set()
-    for role in _conf.APP_ROLES:
-        try:
-            ids.add(group_id_for(role["group"]))
-        except LookupError:
-            continue
-    return ids
+    if not isinstance(data.get("user"), dict):
+        abort(404)
+    return None
 
 
 @app.route("/admin/accounts", methods=["GET"])
@@ -807,6 +873,60 @@ def admin_accounts():
     done = request.args.get("done")
     return _admin_accounts_page(
         info=t(DASHBOARD_DONE_MESSAGES[done]) if done in DASHBOARD_DONE_MESSAGES else None)
+
+
+@app.route("/admin/accounts/<username>/groups", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_account_update_groups(username):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    acc = _managed_account_or_404(username)
+    wanted_ids = set()
+    for raw in request.form.getlist("group_ids"):
+        val = (raw or "").strip()
+        if not val.isascii() or not val.isdigit() or int(val) <= 0:
+            return _admin_accounts_page(error=t("Invalid group selection."), status=400)
+        gid = int(val)
+        if gid in RESERVED_GROUP_IDS:
+            audit("account_groups", "refused", ip, username=username, reason="reserved_group",
+                  admin=_conf.ADMIN_USERNAME)
+            return _admin_accounts_page(
+                error=t("Reserved LLDAP groups cannot be changed here."), status=403)
+        wanted_ids.add(gid)
+    try:
+        available = {g["id"]: g["name"] for g in lldap_list_groups()}
+        unknown = sorted(wanted_ids - set(available))
+        if unknown:
+            return _admin_accounts_page(error=t("Unknown or reserved group selected."), status=400)
+        groups = _guard_managed_user(username)
+        current_ids = {gid for gid, name in groups if not _is_reserved_group(gid, name)}
+        added = []
+        removed = []
+        for gid in sorted(wanted_ids - current_ids):
+            _graphql(ADD_TO_GROUP, {"u": username, "g": gid})
+            added.append(available[gid])
+        for gid in sorted(current_ids - wanted_ids):
+            _graphql(REMOVE_FROM_GROUP, {"u": username, "g": gid})
+            removed.append(available.get(gid, str(gid)))
+    except PermissionError as e:
+        audit("account_groups", "refused", ip, username=username, reason=str(e),
+              admin=_conf.ADMIN_USERNAME)
+        return _admin_accounts_page(error=t("This account is protected and cannot be changed here."),
+                                   status=403)
+    except Exception as e:
+        audit("account_groups", "ldap_failed", ip, username=username, error=type(e).__name__,
+              admin=_conf.ADMIN_USERNAME)
+        return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
+                                   status=502)
+    if acc is not None:
+        set_account_state(username, "active" if wanted_ids else "access_removed")
+    audit("account_groups", "updated", ip, username=username,
+          added=",".join(added) or "none", removed=",".join(removed) or "none",
+          admin=_conf.ADMIN_USERNAME)
+    return redirect(url_for("admin_accounts", done="groups_updated"))
 
 
 @app.route("/admin/accounts/<username>/remove-access", methods=["POST"])
@@ -820,12 +940,9 @@ def admin_account_remove_access(username):
     acc = _managed_account_or_404(username)
     try:
         groups = _guard_managed_user(username)
-        # Prefer the groups actually granted at signup (persisted in accounts.json)
-        # so a deleted/renamed role cannot leave the user with old group access.
-        managed = set(acc.get("group_ids") or []) | _role_group_ids()
         removed = []
         for gid, name in groups:
-            if gid in managed:
+            if not _is_reserved_group(gid, name):
                 _graphql(REMOVE_FROM_GROUP, {"u": username, "g": gid})
                 removed.append(name or str(gid))
     except PermissionError as e:
@@ -838,7 +955,8 @@ def admin_account_remove_access(username):
               admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=t("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
-    set_account_state(username, "access_removed")
+    if acc is not None:
+        set_account_state(username, "access_removed")
     audit("account_access", "removed", ip, username=username, groups=",".join(removed) or "none",
           admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_accounts", done="access_removed"))

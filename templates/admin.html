@@ -217,41 +217,82 @@
     <header class="page-head">
       <h1>{{ _("Accounts") }}</h1>
       <dl class="counters">
-        <div><dt>{{ _("With access") }}</dt><dd>{{ stats.accounts }}</dd></div>
-        <div><dt>{{ _("Created by the portal") }}</dt><dd>{{ stats.accounts_total }}</dd></div>
+        <div><dt>{{ _("Total users") }}</dt><dd>{{ stats.total }}</dd></div>
+        <div><dt>{{ _("Protected") }}</dt><dd>{{ stats.protected }}</dd></div>
+        <div><dt>{{ _("Invited via portal") }}</dt><dd>{{ stats.invited }}</dd></div>
       </dl>
     </header>
     {{ alerts() }}
     {% if sync_failed %}
-    <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached, so accounts deleted directly in LLDAP may still be listed.") }}</div>
+    <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached, showing only accounts known to the portal.") }}</div>
     {% endif %}
-    <p class="lede">{{ _("Accounts created through an invitation that still exist in LLDAP. Removing access takes the account out of the role groups but keeps it; deleting removes it from LLDAP for good. Accounts deleted directly in LLDAP disappear from this list automatically. Administrator and service accounts are always refused.") }}</p>
+    <p class="lede">{{ _("All users currently in LLDAP. Edit group memberships, remove access (strips every non-built-in group while keeping the account), or delete an account for good. Administrator and service accounts are always protected.") }}</p>
+
+    {% if lldap_loaded %}
+    <section class="panel">
+      <h2 class="panel-title">{{ _("Groups in LLDAP") }}</h2>
+      {% if group_overview %}
+      <p class="sub">
+        {% for g in group_overview %}
+        <span class="mono">{{ g.name }}</span> ({{ g.count }}){{ " · " if not loop.last }}
+        {% endfor %}
+      </p>
+      {% else %}
+      <p class="sub">{{ _("No non-built-in groups found in LLDAP yet.") }}</p>
+      {% endif %}
+    </section>
+    {% endif %}
 
     <section class="panel panel--flush">
       {% if accounts %}
       <div class="table-wrap">
         <table class="table">
           <thead>
-            <tr><th>{{ _("Username") }}</th><th>{{ _("Email") }}</th><th>{{ _("Invitation") }}</th><th>{{ _("Roles") }}</th><th>{{ _("Created") }}</th><th>{{ _("Status") }}</th><th><span class="sr-only">{{ _("Actions") }}</span></th></tr>
+            <tr><th>{{ _("Username") }}</th><th>{{ _("Email") }}</th><th>{{ _("Source") }}</th><th>{{ _("Groups") }}</th><th>{{ _("Created") }}</th><th>{{ _("Status") }}</th><th><span class="sr-only">{{ _("Actions") }}</span></th></tr>
           </thead>
           <tbody>
             {% for acc in accounts %}
             <tr id="acc-{{ acc.username }}">
-              <td class="mono">{{ acc.username }}</td>
+              <td>
+                <span class="mono">{{ acc.username }}</span>
+                {% if acc.display_name and acc.display_name|lower != acc.username|lower %}
+                <span class="sub">{{ acc.display_name }}</span>
+                {% endif %}
+              </td>
               <td>{{ acc.email }}</td>
-              <td>{{ acc.invite_name or "—" }}</td>
+              <td>
+                {% if acc.source == "invited" %}
+                  {{ _("Invited") }}{% if acc.invite_name %}: {{ acc.invite_name }}{% endif %}
+                {% else %}
+                  {{ _("LLDAP") }}
+                {% endif %}
+              </td>
               <td>{{ acc.apps }}</td>
               <td class="nowrap">{{ acc.created }}</td>
-              <td>{{ status_pill({"active": "ok", "access_removed": "warn", "deleted": "bad"}[acc.state],
-                                 {"active": _("Active"), "access_removed": _("Access removed"), "deleted": _("Deleted")}[acc.state]) }}</td>
+              <td>{{ status_pill({"active": "ok", "access_removed": "warn", "deleted": "bad", "protected": "info"}[acc.state],
+                                 {"active": _("Active"), "access_removed": _("No access"), "deleted": _("Deleted"), "protected": _("Protected")}[acc.state]) }}</td>
               <td class="actions">
-                {% if acc.state != "deleted" %}
+                {% if acc.protected %}
+                <span class="hint">{{ _("Protected") }}</span>
+                {% elif acc.state != "deleted" %}
                 <details class="menu">
                   <summary class="btn btn--ghost btn--small">{{ _("Manage") }}</summary>
                   <div class="menu-body">
+                    {% if available_groups %}
+                    <form method="POST" action="{{ url_for('admin_account_update_groups', username=acc.username) }}" class="stack stack--tight">
+                      <span class="hint">{{ _("Groups for {user}:", user=acc.username) }}</span>
+                      {% for g in available_groups %}
+                      <label class="check">
+                        <input type="checkbox" name="group_ids" value="{{ g.id }}" {{ 'checked' if g.id in acc.group_ids }}>
+                        <span>{{ g.name }}</span>
+                      </label>
+                      {% endfor %}
+                      <button type="submit" class="btn btn--primary btn--block">{{ _("Save groups") }}</button>
+                    </form>
+                    {% endif %}
                     {% if acc.state in ("active", "access_removed") %}
                     <form method="POST" action="{{ url_for('admin_account_remove_access', username=acc.username) }}"
-                          data-confirm="{{ _('Remove {user} from every role group?', user=acc.username) }}">
+                          data-confirm="{{ _('Remove {user} from every non-built-in group?', user=acc.username) }}">
                       <button type="submit" class="btn btn--ghost btn--block">{{ _("Remove access") }}</button>
                     </form>
                     {% endif %}
@@ -271,7 +312,7 @@
         </table>
       </div>
       {% else %}
-      <p class="empty">{{ _("No account created through an invitation yet. Accounts appear here as soon as someone completes an invitation.") }}</p>
+      <p class="empty">{{ _("No accounts found.") }}</p>
       {% endif %}
     </section>
 
