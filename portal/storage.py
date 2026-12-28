@@ -60,6 +60,83 @@ def _write_invites(items: list):
         raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
 
 
+# --- per-group metadata (friendly label + service links, keyed by group UUID) ---
+
+_group_meta_lock = threading.Lock()
+
+
+def _group_meta_path() -> str:
+    return os.path.join(_conf.DATA_DIR, "groups.json")
+
+
+def _read_group_meta() -> dict:
+    path = _group_meta_path()
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        logging.getLogger("app").error("groups file unreadable (%s): %s", path, e)
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+    if not isinstance(data, dict):
+        logging.getLogger("app").error("groups file invalid (%s)", path)
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error="groups.json invalid"))
+    return data
+
+
+def _write_group_meta(data: dict):
+    try:
+        atomic_write_text(_group_meta_path(), json.dumps(data, ensure_ascii=False, indent=2))
+    except OSError as e:
+        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+
+
+def all_group_meta() -> dict:
+    with _group_meta_lock:
+        raw = _read_group_meta()
+    out = {}
+    for k, v in raw.items():
+        if not isinstance(k, str) or not isinstance(v, dict):
+            continue
+        links = []
+        for item in v.get("links") or []:
+            if isinstance(item, dict) and item.get("url"):
+                links.append({
+                    "label": str(item.get("label") or "").strip(),
+                    "url": str(item.get("url") or "").strip(),
+                })
+        out[k.lower()] = {
+            "label": str(v.get("label") or "").strip(),
+            "links": links,
+        }
+    return out
+
+
+def get_group_meta(group_uuid: str) -> dict:
+    key = (group_uuid or "").strip().lower()
+    return all_group_meta().get(key, {"label": "", "links": []})
+
+
+def set_group_meta(group_uuid: str, label: str, links: list):
+    key = (group_uuid or "").strip().lower()
+    clean_label = CONTROL_CHARS_RE.sub(" ", str(label or "")).strip()[:40]
+    clean_links = []
+    for item in links or []:
+        url = str(item.get("url") or "").strip()[:200]
+        if not url:
+            continue
+        lbl = CONTROL_CHARS_RE.sub(" ", str(item.get("label") or "")).strip()[:40]
+        clean_links.append({"label": lbl, "url": url})
+    with _group_meta_lock:
+        data = _read_group_meta()
+        if not clean_label and not clean_links:
+            data.pop(key, None)
+        else:
+            data[key] = {"label": clean_label, "links": clean_links}
+        _write_group_meta(data)
+
+
 def _invite_usable(inv: dict) -> bool:
     return (not inv["revoked"]
             and inv["uses_left"] > 0
@@ -483,11 +560,13 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
         _directory.set_ldap_password(f"uid={username},{_conf.LDAP_BASE_DN}", s["password"])
         for app_key in s["apps"]:
             role = _conf.APP_GROUPS.get(app_key)
-            if role is None:
+            group_ref = role["group"] if role is not None else app_key
+            try:
+                gid = _directory.group_id_for(group_ref)
+            except LookupError:
                 audit("signup", "role_absent", ip=ip, username=username,
                       role=app_key)
                 continue
-            gid = _directory.group_id_for(role["group"])
             if gid in _routes_admin.RESERVED_GROUP_IDS:
                 raise LookupError("group reserved for LLDAP administration")
             _directory._graphql(_directory.ADD_TO_GROUP, {"u": username, "g": gid})

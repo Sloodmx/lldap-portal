@@ -40,7 +40,51 @@ def _new_code() -> str:
 
 
 def _labels(apps: list) -> list:
-    return [_conf.APP_GROUPS[a]["label"] for a in apps if a in _conf.APP_GROUPS]
+    from portal.storage import all_group_meta
+    meta = all_group_meta()
+    label_map = {k: v["label"] for k, v in meta.items() if v.get("label")}
+    for role in _conf.APP_ROLES:
+        ref = (role.get("group") or "").strip().lower()
+        if ref and role.get("label") and ref not in label_map:
+            label_map[ref] = role["label"]
+    groups_by_uuid = {}
+    try:
+        from portal.directory import lldap_list_groups
+        for g in lldap_list_groups():
+            if g.get("uuid"):
+                groups_by_uuid[g["uuid"].lower()] = g["name"]
+    except Exception:
+        pass
+    out = []
+    for a in apps:
+        if a in _conf.APP_GROUPS:
+            out.append(_conf.APP_GROUPS[a]["label"])
+            continue
+        key = (a or "").strip().lower()
+        if key in label_map:
+            out.append(label_map[key])
+        elif key in groups_by_uuid:
+            out.append(groups_by_uuid[key])
+    return out
+
+
+def _service_links(apps: list) -> list:
+    from portal.storage import all_group_meta
+    meta = all_group_meta()
+    seen = set()
+    out = []
+    for a in apps:
+        key = (a or "").strip().lower()
+        entry = meta.get(key)
+        if not entry:
+            continue
+        for link in entry.get("links") or []:
+            url = (link.get("url") or "").strip()
+            if not url or url in seen or not url.startswith(("http://", "https://")):
+                continue
+            seen.add(url)
+            out.append({"label": link.get("label") or "", "url": url})
+    return out
 
 
 def _set_signup_cookie(resp, token: str):
@@ -339,6 +383,7 @@ def verify_code():
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
         resp = _invite_page("done", username=s["username"],
+                            service_links=_service_links(s["apps"]),
                             service_url=_conf.SERVICE_URL, service_label=_conf.SERVICE_LABEL)
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
