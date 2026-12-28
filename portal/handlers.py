@@ -11,7 +11,7 @@ from i18n import t
 from portal.webapp import app
 from portal.settings import DataDirError, _data_dir_writable
 from portal.auditlog import audit
-from portal.security import _csp, get_client_ip, safe_path
+from portal.security import _admin_ip_ok, _csp, get_client_ip, safe_path
 from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
@@ -70,6 +70,8 @@ def ratelimit_handler(e):
 
 @app.route("/")
 def index():
+    if not request.is_secure and _admin_ip_ok():
+        return redirect(url_for("admin_home"))
     return redirect(url_for("forgot_password"))
 
 

@@ -476,7 +476,7 @@
             <label for="trusted_proxies">{{ _("Trusted proxies (CIDR)") }}</label>
             <input class="input mono" type="text" id="trusted_proxies" name="trusted_proxies" maxlength="400"
                    placeholder="10.0.0.0/8, 172.16.0.0/12" value="{{ values.trusted_proxies }}">
-            <span class="hint">{{ _("Networks allowed to report the visitor's real address (Cloudflare, reverse proxy).") }}</span>
+            <span class="hint">{{ _("Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy.") }}</span>
           </div>
         </section>
       </div>
