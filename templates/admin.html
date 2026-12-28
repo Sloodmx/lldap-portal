@@ -11,7 +11,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>{% if state == "accounts" %}{{ _("Accounts") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% elif state == "login" %}{{ _("Administration") }}{% elif state == "setup" %}{{ _("Initial setup") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
+  <title>{% if state in ("accounts", "account_detail") %}{{ _("Accounts") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% elif state == "login" %}{{ _("Administration") }}{% elif state == "setup" %}{{ _("Initial setup") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="stylesheet" href="/static/css/admin.css">
   <link rel="stylesheet" href="/theme.css">
@@ -79,7 +79,7 @@
     <nav class="sidenav" aria-label="{{ _('Administration') }}">
       <a href="{{ url_for('admin_home') }}" {% if state == 'dashboard' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4z M4 7l8 6 8-6"/></svg>{{ _("Invitations") }}</a>
-      <a href="{{ url_for('admin_accounts') }}" {% if state == 'accounts' %}aria-current="page"{% endif %}>
+      <a href="{{ url_for('admin_accounts') }}" {% if state in ('accounts', 'account_detail') %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>{{ _("Accounts") }}</a>
       <a href="{{ url_for('admin_audit') }}" {% if state == 'audit' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z M9 11h7 M9 15h7 M9 7h3"/></svg>{{ _("Audit log") }}</a>
@@ -290,36 +290,8 @@
               <td class="actions">
                 {% if acc.protected %}
                 <span class="hint">{{ _("Protected") }}</span>
-                {% elif acc.state != "deleted" %}
-                <details class="menu">
-                  <summary class="btn btn--ghost btn--small">{{ _("Manage") }}</summary>
-                  <div class="menu-body">
-                    {% if available_groups %}
-                    <form method="POST" action="{{ url_for('admin_account_update_groups', username=acc.username) }}" class="stack stack--tight">
-                      <span class="hint">{{ _("Groups for {user}:", user=acc.username) }}</span>
-                      {% for g in available_groups %}
-                      <label class="check">
-                        <input type="checkbox" name="group_ids" value="{{ g.id }}" {{ 'checked' if g.id in acc.group_ids }}>
-                        <span>{{ g.name }}</span>
-                      </label>
-                      {% endfor %}
-                      <button type="submit" class="btn btn--primary btn--block">{{ _("Save groups") }}</button>
-                    </form>
-                    {% endif %}
-                    {% if acc.state in ("active", "access_removed") %}
-                    <form method="POST" action="{{ url_for('admin_account_remove_access', username=acc.username) }}"
-                          data-confirm="{{ _('Remove {user} from every non-built-in group?', user=acc.username) }}">
-                      <button type="submit" class="btn btn--ghost btn--block">{{ _("Remove access") }}</button>
-                    </form>
-                    {% endif %}
-                    <form method="POST" action="{{ url_for('admin_account_delete', username=acc.username) }}" class="stack stack--tight">
-                      <label for="del-{{ acc.username }}" class="hint">{{ _("Type {user} to delete the account from LLDAP:", user=acc.username) }}</label>
-                      <input class="input input--small" id="del-{{ acc.username }}" name="confirm_username"
-                             autocomplete="off" spellcheck="false" required pattern="{{ acc.username|e }}">
-                      <button type="submit" class="btn btn--danger btn--block">{{ _("Delete account") }}</button>
-                    </form>
-                  </div>
-                </details>
+                {% elif acc.state != "deleted" and acc.uuid %}
+                <a class="btn btn--ghost btn--small" href="{{ url_for('admin_account_detail', user_uuid=acc.uuid) }}">{{ _("Manage") }}</a>
                 {% endif %}
               </td>
             </tr>
@@ -331,6 +303,86 @@
       <p class="empty">{{ _("No accounts found.") }}</p>
       {% endif %}
     </section>
+
+  {% elif state == "account_detail" %}
+    <header class="page-head">
+      <div>
+        <p class="sub back-link"><a href="{{ url_for('admin_accounts') }}">← {{ _("Back to Accounts") }}</a></p>
+        <h1 class="mono">{{ acc.username }}</h1>
+        {% if acc.display_name and acc.display_name|lower != acc.username|lower %}
+        <p class="page-meta">{{ acc.display_name }}</p>
+        {% endif %}
+      </div>
+      <dl class="counters">
+        <div><dt>{{ _("Status") }}</dt><dd>{{ status_pill({"active": "ok", "access_removed": "warn", "deleted": "bad", "protected": "info"}[acc.state],
+                                                           {"active": _("Active"), "access_removed": _("No access"), "deleted": _("Deleted"), "protected": _("Protected")}[acc.state]) }}</dd></div>
+        <div><dt>{{ _("Source") }}</dt><dd class="counter-text">{% if acc.source == "invited" %}{{ _("Invited") }}{% if acc.invite_name %}: {{ acc.invite_name }}{% endif %}{% else %}{{ _("LLDAP") }}{% endif %}</dd></div>
+      </dl>
+    </header>
+    {{ alerts() }}
+    {% if not lldap_loaded %}
+    <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached. Live group editing is unavailable right now.") }}</div>
+    {% endif %}
+
+    <section class="panel">
+      <h2 class="panel-title">{{ _("Account details") }}</h2>
+      <dl class="kvlist">
+        <div><dt>{{ _("Username") }}</dt><dd class="mono">{{ acc.username }}</dd></div>
+        {% if acc.uuid %}<div><dt>{{ _("UUID") }}</dt><dd class="mono">{{ acc.uuid }}</dd></div>{% endif %}
+        {% if acc.display_name %}<div><dt>{{ _("Display name") }}</dt><dd>{{ acc.display_name }}</dd></div>{% endif %}
+        <div><dt>{{ _("Email") }}</dt><dd>{{ acc.email or "—" }}</dd></div>
+        <div><dt>{{ _("Groups") }}</dt><dd>{{ acc.apps }}</dd></div>
+        <div><dt>{{ _("Created") }}</dt><dd>{{ acc.created }}</dd></div>
+      </dl>
+    </section>
+
+    {% if acc.protected %}
+    <section class="panel">
+      <h2 class="panel-title">{{ _("Protected account") }}</h2>
+      <p class="hint">{{ _("This account belongs to a built-in LLDAP administration group or is configured as a service account. It cannot be edited or deleted from the portal.") }}</p>
+    </section>
+    {% elif acc.state != "deleted" %}
+    <section class="panel">
+      <h2 class="panel-title">{{ _("Groups") }}</h2>
+      {% if lldap_loaded and available_groups %}
+      <form method="POST" action="{{ url_for('admin_account_update_groups', user_uuid=acc.uuid) }}" class="stack">
+        <fieldset class="choices">
+          <legend>{{ _("Group memberships for {user}", user=acc.username) }}</legend>
+          {% for g in available_groups %}
+          <label class="choice">
+            <input type="checkbox" name="group_ids" value="{{ g.id }}" {{ 'checked' if g.id in acc.group_ids }}>
+            <span>{{ g.name }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <div>
+          <button type="submit" class="btn btn--primary">{{ _("Save groups") }}</button>
+        </div>
+      </form>
+      {% elif lldap_loaded %}
+      <p class="hint">{{ _("No non-built-in groups found in LLDAP yet.") }}</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">{{ _("Danger zone") }}</h2>
+      <div class="stack">
+        <form method="POST" action="{{ url_for('admin_account_remove_access', user_uuid=acc.uuid) }}"
+              data-confirm="{{ _('Remove {user} from every non-built-in group?', user=acc.username) }}">
+          <p class="hint danger-hint">{{ _("Strips every non-built-in group from this account while keeping it in LLDAP.") }}</p>
+          <button type="submit" class="btn btn--ghost">{{ _("Remove access") }}</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin_account_delete', user_uuid=acc.uuid) }}" class="stack stack--tight danger-sep">
+          <label for="del-{{ acc.username }}" class="hint">{{ _("Type {user} to permanently delete the account from LLDAP:", user=acc.username) }}</label>
+          <div class="ticket-link">
+            <input class="input confirm-input" id="del-{{ acc.username }}" name="confirm_username"
+                   autocomplete="off" spellcheck="false" required pattern="{{ acc.username|e }}">
+            <button type="submit" class="btn btn--danger">{{ _("Delete account") }}</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    {% endif %}
 
   {% elif state == "audit" %}
     <header class="page-head">

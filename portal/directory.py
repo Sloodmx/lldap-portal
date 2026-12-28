@@ -74,7 +74,7 @@ DELETE_USER = "mutation($u: String!) { deleteUser(userId: $u) { __typename } }"
 GROUPS_QUERY = "query { groups { id displayName } }"
 USER_GROUPS_QUERY = "query($u: String!) { user(userId: $u) { id groups { id displayName } } }"
 USERS_QUERY = "query { users { id } }"
-USERS_DETAIL_QUERY = "query { users { id displayName email groups { id displayName } } }"
+USERS_DETAIL_QUERY = "query { users { id uuid displayName email creationDate groups { id displayName } } }"
 ACCOUNTS_SYNC_INTERVAL = 60
 _accounts_synced_at = 0.0
 _accounts_sync_lock = threading.Lock()
@@ -173,8 +173,10 @@ def lldap_list_users() -> list:
         groups.sort(key=lambda pair: (pair[1].lower(), pair[0]))
         out.append({
             "username": username,
+            "uuid": str(u.get("uuid") or "").strip().lower(),
             "display_name": str(u.get("displayName") or "").strip(),
             "email": str(u.get("email") or "").strip(),
+            "created": str(u.get("creationDate") or "").strip(),
             "groups": groups,
             "protected": is_protected_user(username, groups),
         })

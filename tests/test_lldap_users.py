@@ -1,11 +1,18 @@
 from conftest import LOCAL, ORIGIN
 
+ADMIN_UID = "00000000-0000-0000-0000-000000000001"
+AUTHELIA_UID = "00000000-0000-0000-0000-000000000002"
+MARCO_UID = "00000000-0000-0000-0000-000000000003"
+LUCA_UID = "00000000-0000-0000-0000-000000000004"
+BOSS_UID = "00000000-0000-0000-0000-000000000005"
+EMAIL_UID = "12345678-1234-5678-1234-567812345678"
+
 
 def _setup_fake_lldap(app_module, monkeypatch, users, groups, calls=None):
     def fake_graphql(query, variables):
         if calls is not None:
             calls.append((query, variables))
-        if "displayName email groups" in query:
+        if "uuid displayName email" in query:
             return {"users": users}
         if "query { users { id } }" in query:
             return {"users": [{"id": u["id"]} for u in users]}
@@ -37,13 +44,13 @@ def test_accounts_page_lists_all_lldap_users_and_groups(app_module, admin, monke
         {"id": 9, "displayName": "immich"},
     ]
     users = [
-        {"id": "admin", "displayName": "Admin", "email": "admin@example.org",
+        {"id": "admin", "uuid": ADMIN_UID, "displayName": "Admin", "email": "admin@example.org",
          "groups": [{"id": 1, "displayName": "lldap_admin"}]},
-        {"id": "authelia", "displayName": "Authelia", "email": "auth@example.org",
+        {"id": "authelia", "uuid": AUTHELIA_UID, "displayName": "Authelia", "email": "auth@example.org",
          "groups": [{"id": 3, "displayName": "lldap_strict_readonly"}]},
-        {"id": "marco", "displayName": "Marco R", "email": "marco@example.org",
+        {"id": "marco", "uuid": MARCO_UID, "displayName": "Marco R", "email": "marco@example.org",
          "groups": [{"id": 7, "displayName": "jellyfin"}]},
-        {"id": "luca", "displayName": "Luca", "email": "luca@example.org",
+        {"id": "luca", "uuid": LUCA_UID, "displayName": "Luca", "email": "luca@example.org",
          "groups": [{"id": 7, "displayName": "jellyfin"}, {"id": 8, "displayName": "comics"}]},
     ]
     _setup_fake_lldap(app_module, monkeypatch, users, groups)
@@ -61,10 +68,41 @@ def test_accounts_page_lists_all_lldap_users_and_groups(app_module, admin, monke
     assert "comics" in body and "(1)" in body
     assert "immich" in body and "(0)" in body
     assert "Protected" in body
-    # No manage forms rendered for protected users
-    assert "/admin/accounts/admin/delete" not in body
-    assert "/admin/accounts/authelia/delete" not in body
-    assert "/admin/accounts/luca/groups" in body
+    # Manage links use UUID only; no manage link for protected users
+    assert f"/admin/accounts/{ADMIN_UID}\"" not in body
+    assert f"/admin/accounts/{AUTHELIA_UID}\"" not in body
+    assert f"/admin/accounts/{LUCA_UID}\"" in body
+
+    # Detail page for non-protected user shows group editor and danger zone
+    d = admin.get(f"/admin/accounts/{LUCA_UID}", environ_base=LOCAL)
+    assert d.status_code == 200
+    detail = d.data.decode()
+    assert f"/admin/accounts/{LUCA_UID}/groups" in detail
+    assert f"/admin/accounts/{LUCA_UID}/remove-access" in detail
+    assert f"/admin/accounts/{LUCA_UID}/delete" in detail
+
+    # Detail page for protected user is read-only
+    p = admin.get(f"/admin/accounts/{ADMIN_UID}", environ_base=LOCAL)
+    assert p.status_code == 200
+    pbody = p.data.decode()
+    assert "Protected account" in pbody
+    assert f"/admin/accounts/{ADMIN_UID}/groups" not in pbody
+    assert f"/admin/accounts/{ADMIN_UID}/delete" not in pbody
+
+
+def test_username_routes_return_404(app_module, admin, monkeypatch):
+    groups = [{"id": 7, "displayName": "jellyfin"}]
+    users = [{"id": "luca", "uuid": LUCA_UID, "displayName": "Luca",
+              "email": "luca@example.org", "groups": []}]
+    _setup_fake_lldap(app_module, monkeypatch, users, groups)
+
+    assert admin.get("/admin/accounts/luca", environ_base=LOCAL).status_code == 404
+    assert admin.post("/admin/accounts/luca/groups", data={"group_ids": ["7"]},
+                      environ_base=LOCAL, headers=ORIGIN).status_code == 404
+    assert admin.post("/admin/accounts/luca/remove-access",
+                      environ_base=LOCAL, headers=ORIGIN).status_code == 404
+    assert admin.post("/admin/accounts/luca/delete", data={"confirm_username": "luca"},
+                      environ_base=LOCAL, headers=ORIGIN).status_code == 404
 
 
 def test_update_groups_on_non_invited_user(app_module, admin, monkeypatch):
@@ -74,14 +112,14 @@ def test_update_groups_on_non_invited_user(app_module, admin, monkeypatch):
         {"id": 8, "displayName": "comics"},
     ]
     users = [
-        {"id": "luca", "displayName": "Luca", "email": "luca@example.org",
+        {"id": "luca", "uuid": LUCA_UID, "displayName": "Luca", "email": "luca@example.org",
          "groups": [{"id": 7, "displayName": "jellyfin"}]},
     ]
     calls = []
     _setup_fake_lldap(app_module, monkeypatch, users, groups, calls)
 
     # Swap jellyfin (7) -> comics (8)
-    r = admin.post("/admin/accounts/luca/groups", data={"group_ids": ["8"]},
+    r = admin.post(f"/admin/accounts/{LUCA_UID}/groups", data={"group_ids": ["8"]},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     added = {v["g"] for q, v in calls if "addUserToGroup" in q}
@@ -96,15 +134,15 @@ def test_update_groups_refuses_reserved_and_unknown_groups(app_module, admin, mo
         {"id": 7, "displayName": "jellyfin"},
     ]
     users = [
-        {"id": "luca", "displayName": "Luca", "email": "luca@example.org", "groups": []},
+        {"id": "luca", "uuid": LUCA_UID, "displayName": "Luca", "email": "luca@example.org", "groups": []},
     ]
     _setup_fake_lldap(app_module, monkeypatch, users, groups)
 
-    r = admin.post("/admin/accounts/luca/groups", data={"group_ids": ["1"]},
+    r = admin.post(f"/admin/accounts/{LUCA_UID}/groups", data={"group_ids": ["1"]},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 403
 
-    r = admin.post("/admin/accounts/luca/groups", data={"group_ids": ["999"]},
+    r = admin.post(f"/admin/accounts/{LUCA_UID}/groups", data={"group_ids": ["999"]},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 400
 
@@ -115,12 +153,12 @@ def test_update_groups_refuses_protected_user(app_module, admin, monkeypatch):
         {"id": 7, "displayName": "jellyfin"},
     ]
     users = [
-        {"id": "bossman", "displayName": "Boss", "email": "boss@example.org",
+        {"id": "bossman", "uuid": BOSS_UID, "displayName": "Boss", "email": "boss@example.org",
          "groups": [{"id": 1, "displayName": "lldap_admin"}]},
     ]
     _setup_fake_lldap(app_module, monkeypatch, users, groups)
 
-    r = admin.post("/admin/accounts/bossman/groups", data={"group_ids": ["7"]},
+    r = admin.post(f"/admin/accounts/{BOSS_UID}/groups", data={"group_ids": ["7"]},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 403
 
@@ -128,21 +166,53 @@ def test_update_groups_refuses_protected_user(app_module, admin, monkeypatch):
 def test_remove_access_and_delete_non_invited_user(app_module, admin, monkeypatch):
     groups = [{"id": 7, "displayName": "jellyfin"}, {"id": 8, "displayName": "comics"}]
     users = [
-        {"id": "luca", "displayName": "Luca", "email": "luca@example.org",
+        {"id": "luca", "uuid": LUCA_UID, "displayName": "Luca", "email": "luca@example.org",
          "groups": [{"id": 7, "displayName": "jellyfin"}, {"id": 8, "displayName": "comics"}]},
     ]
     calls = []
     _setup_fake_lldap(app_module, monkeypatch, users, groups, calls)
 
-    r = admin.post("/admin/accounts/luca/remove-access", environ_base=LOCAL, headers=ORIGIN)
+    r = admin.post(f"/admin/accounts/{LUCA_UID}/remove-access", environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     removed = {v["g"] for q, v in calls if "removeUserFromGroup" in q}
     assert removed == {7, 8}
 
-    r = admin.post("/admin/accounts/luca/delete", data={"confirm_username": "luca"},
+    r = admin.post(f"/admin/accounts/{LUCA_UID}/delete", data={"confirm_username": "luca"},
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     assert any("deleteUser" in q and v == {"u": "luca"} for q, v in calls)
+
+
+def test_accounts_uuid_route_supports_email_username(app_module, admin, monkeypatch):
+    groups = [
+        {"id": 7, "displayName": "git"},
+        {"id": 8, "displayName": "family"},
+    ]
+    users = [
+        {"id": "alice@example.org", "uuid": EMAIL_UID, "displayName": "alice",
+         "email": "alice@example.org", "creationDate": "2025-01-01T00:00:00Z",
+         "groups": [{"id": 7, "displayName": "git"}]},
+    ]
+    calls = []
+    _setup_fake_lldap(app_module, monkeypatch, users, groups, calls)
+
+    r = admin.get("/admin/accounts", environ_base=LOCAL)
+    assert r.status_code == 200
+    body = r.data.decode()
+    assert f"/admin/accounts/{EMAIL_UID}" in body
+    assert "2025-01-01 00:00" in body
+
+    d = admin.get(f"/admin/accounts/{EMAIL_UID}", environ_base=LOCAL)
+    assert d.status_code == 200
+    detail = d.data.decode()
+    assert EMAIL_UID in detail
+    assert f"/admin/accounts/{EMAIL_UID}/groups" in detail
+
+    u = admin.post(f"/admin/accounts/{EMAIL_UID}/groups", data={"group_ids": ["8"]},
+                   environ_base=LOCAL, headers=ORIGIN)
+    assert u.status_code == 302
+    assert any("addUserToGroup" in q and v == {"u": "alice@example.org", "g": 8} for q, v in calls)
+    assert any("removeUserFromGroup" in q and v == {"u": "alice@example.org", "g": 7} for q, v in calls)
 
 
 def test_accounts_page_fallback_when_lldap_down(app_module, admin):
