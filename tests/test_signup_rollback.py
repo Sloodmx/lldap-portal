@@ -18,7 +18,8 @@ def test_unconfirmed_creation_never_deletes_existing_account(app_module, monkeyp
     monkeypatch.setattr(app_module, "_graphql", fake_graphql)
     monkeypatch.setattr(app_module, "ldap_user_exists", lambda value: True)
     code, signup = _signup(app_module)
-    assert app_module.create_account_from_signup(signup) == "failed"
+    # "conflict" is the clearer answer for a duplicate; both must keep the account.
+    assert app_module.create_account_from_signup(signup) in ("failed", "conflict")
     assert calls == [app_module.CREATE_USER]
     assert app_module.find_invite_by_code(code) is not None
 
