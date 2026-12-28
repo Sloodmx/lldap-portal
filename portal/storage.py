@@ -495,11 +495,13 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
     except Exception as e:
         rollback_ok = True
         if attempted and not created:
-            # The HTTP response may have been lost after LLDAP created the user:
-            # check before deciding whether a rollback is needed.
+            # Without a confirmed createUser, an account with this name may belong
+            # to someone else (name taken since the form was sent): never delete it.
+            # Leave a trace so an administrator can check it.
             try:
                 if _directory.ldap_user_exists(username):
-                    created = True
+                    audit("signup", "existing_account_kept", ip=ip, username=username,
+                          invite=invite_id)
             except Exception:
                 pass
         if created:
