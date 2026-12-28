@@ -121,10 +121,12 @@ def list_invites() -> list:
             status = "Used up"
         else:
             status = "Active"
+        apps_list = [_conf.APP_GROUPS.get(a, {}).get("label", a) for a in inv["apps"]]
         out.append({
             "id": inv["id"],
             "name": inv.get("name", ""),
-            "apps": ", ".join(_conf.APP_GROUPS.get(a, {}).get("label", a) for a in inv["apps"]),
+            "apps": ", ".join(apps_list),
+            "apps_list": apps_list,
             "uses_left": inv["uses_left"],
             "uses_total": inv["uses_total"],
             "expires": time.strftime("%Y-%m-%d %H:%M", time.localtime(inv["expires_at"])),
@@ -144,6 +146,25 @@ def revoke_invite(invite_id: str) -> bool:
                 _write_invites(items)
                 return True
     return False
+
+
+def regenerate_invite(invite_id: str):
+    """Issue a new invite code for an active invite, invalidating the old one.
+
+    Returns the new plaintext code, or ``None`` if the invite does not exist
+    or is not active (revoked, expired, or used up).
+    """
+    with _invites_lock:
+        items = _read_invites()
+        for inv in items:
+            if inv["id"] == invite_id:
+                if not _invite_usable(inv):
+                    return None
+                code = "".join(secrets.choice(INVITE_CODE_ALPHABET) for _ in range(INVITE_CODE_LEN))
+                inv["code_hash"] = _hash(code)
+                _write_invites(items)
+                return code
+    return None
 
 
 def purge_inactive_invites() -> int:

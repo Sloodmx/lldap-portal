@@ -143,7 +143,7 @@
             {% endfor %}
           </fieldset>
           <div class="field">
-            <label for="name">{{ _("Who is it for?") }}</label>
+            <label for="name">{{ _("Purpose") }}</label>
             <input class="input" type="text" id="name" name="name" maxlength="80"
                    placeholder="{{ _('e.g. John, family friend') }}">
             <span class="hint">{{ _("Only visible to you, in the list and the audit log.") }}</span>
@@ -174,7 +174,7 @@
         <div class="table-wrap">
           <table class="table">
             <thead>
-              <tr><th>{{ _("Name") }}</th><th>{{ _("Roles") }}</th><th>{{ _("Uses") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Status") }}</th><th><span class="sr-only">{{ _("Actions") }}</span></th></tr>
+              <tr><th>{{ _("Purpose") }}</th><th>{{ _("Groups") }}</th><th>{{ _("Uses") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Status") }}</th><th><span class="sr-only">{{ _("Actions") }}</span></th></tr>
             </thead>
             <tbody>
               {% for inv in invites %}
@@ -187,7 +187,13 @@
                   </span>
                   {% endif %}
                 </td>
-                <td>{{ inv.apps }}</td>
+                <td>
+                  {%- if inv.apps_list|length > 2 -%}
+                  {{ inv.apps_list[:2]|join(", ") }} <span class="tag" title="{{ inv.apps }}">+{{ inv.apps_list|length - 2 }}</span>
+                  {%- else -%}
+                  {{ inv.apps }}
+                  {%- endif -%}
+                </td>
                 <td class="num">
                   <progress class="meter" value="{{ inv.uses_used }}" max="{{ inv.uses_total or 1 }}" aria-hidden="true"></progress>
                   {{ inv.uses_used }}/{{ inv.uses_total }}
@@ -196,6 +202,10 @@
                 <td>{{ status_pill({"Active": "ok", "Revoked": "bad", "Used up": "warn"}.get(inv.status, "off"), _(inv.status)) }}</td>
                 <td class="actions">
                   {% if inv.active %}
+                  <form method="POST" action="{{ url_for('admin_regenerate_invite', inv_id=inv.id) }}"
+                        data-confirm="{{ _('Generate a new link? The previous link will stop working immediately.') }}">
+                    <button type="submit" class="btn btn--ghost btn--small">{{ _("Regenerate") }}</button>
+                  </form>
                   <form method="POST" action="{{ url_for('admin_revoke_invite', inv_id=inv.id) }}"
                         data-confirm="{{ _('Revoke this link? It will stop working immediately.') }}">
                     <button type="submit" class="btn btn--ghost btn--small">{{ _("Revoke") }}</button>

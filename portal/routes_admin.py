@@ -29,7 +29,7 @@ from portal.security import (
     _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
     accounts_by_invite, clean_invite_name, create_invite, get_account, list_accounts,
-    list_invites, purge_inactive_invites, remove_accounts, revoke_invite,
+    list_invites, purge_inactive_invites, regenerate_invite, remove_accounts, revoke_invite,
     set_account_state)
 from portal.directory import (
     DELETE_USER, REMOVE_FROM_GROUP, _graphql, _guard_managed_user, group_id_for,
@@ -779,6 +779,24 @@ def admin_revoke_invite(inv_id):
     if revoke_invite(inv_id):
         audit("invite_revoke", "revoked", ip, invite=inv_id)
     return redirect(url_for("admin_home"))
+
+
+@app.route("/admin/invites/<inv_id>/regenerate", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_regenerate_invite(inv_id):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    if not INVITE_ID_RE.fullmatch(inv_id):
+        abort(404)
+    code = regenerate_invite(inv_id)
+    if not code:
+        return _admin_dashboard(error=t("This invitation can no longer be regenerated."), status=409)
+    audit("invite_regenerate", "regenerated", ip, invite=inv_id, admin=_conf.ADMIN_USERNAME)
+    base = _conf.APP_URL or request.host_url.rstrip("/")
+    return _admin_dashboard(new_link=f"{base}/invite/{code}")
 
 
 def _managed_account_or_404(username: str) -> dict:
