@@ -244,9 +244,9 @@
     <p class="lede">
       {{ _("All users currently in LLDAP. Edit group memberships, remove access (strips every non-built-in group while keeping the account), or delete an account for good. Administrator and service accounts are always protected.") }}<br>
       {% if lldap_web_url %}
-      {{ _("Create or rename users in") }} <a href="{{ lldap_web_url }}" target="_blank" rel="noopener noreferrer">LLDAP</a>.
+      {{ _("Create or rename users in") }} <a href="{{ lldap_web_url }}" target="_blank" rel="noopener noreferrer">LLDAP</a> {{ _("or by") }} <a href="{{ url_for('admin_home') }}">{{ _("sending a link") }}</a>.
       {% else %}
-      {{ _("Create or rename users in LLDAP.") }}
+      {{ _("Create or rename users in LLDAP or by") }} <a href="{{ url_for('admin_home') }}">{{ _("sending a link") }}</a>.
       {% endif %}
     </p>
 
@@ -395,6 +395,7 @@
       <h1>{{ _("Groups") }}</h1>
       <dl class="counters">
         <div><dt>{{ _("Groups") }}</dt><dd>{{ stats.total }}</dd></div>
+        <div><dt>{{ _("Protected") }}</dt><dd>{{ stats.protected }}</dd></div>
         <div><dt>{{ _("With label") }}</dt><dd>{{ stats.labeled }}</dd></div>
         <div><dt>{{ _("With links") }}</dt><dd>{{ stats.with_links }}</dd></div>
       </dl>
@@ -419,7 +420,7 @@
       <div class="table-wrap">
         <table class="table">
           <thead>
-            <tr><th>{{ _("Group") }}</th><th>{{ _("Friendly label") }}</th><th>{{ _("Members") }}</th><th>{{ _("Service links") }}</th><th><span class="sr-only">{{ _("Actions") }}</span></th></tr>
+            <tr><th>{{ _("Group") }}</th><th>{{ _("Friendly label") }}</th><th>{{ _("Members") }}</th><th>{{ _("Service links") }}</th><th>{{ _("Status") }}</th><th><span class="sr-only">{{ _("Actions") }}</span></th></tr>
           </thead>
           <tbody>
             {% for g in groups %}
@@ -428,8 +429,19 @@
               <td>{{ g.label or "—" }}</td>
               <td>{{ g.members }}</td>
               <td>{{ g.links_count }}</td>
+              <td>
+                {% if g.protected %}
+                {{ status_pill("info", _("Protected")) }}
+                {% else %}
+                {{ status_pill("ok", _("Active")) }}
+                {% endif %}
+              </td>
               <td class="actions">
+                {% if g.protected %}
+                <span class="hint">{{ _("Protected") }}</span>
+                {% else %}
                 <a class="btn btn--ghost btn--small" href="{{ url_for('admin_group_detail', group_uuid=g.uuid) }}">{{ _("Manage") }}</a>
+                {% endif %}
               </td>
             </tr>
             {% endfor %}

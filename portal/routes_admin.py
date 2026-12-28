@@ -1021,7 +1021,7 @@ def _admin_groups_page(error=None, info=None, status=200):
     groups = []
     lldap_loaded = False
     try:
-        raw_groups = lldap_list_groups()
+        raw_groups = lldap_list_groups(include_reserved=True)
         users = lldap_list_users()
         lldap_loaded = True
     except Exception:
@@ -1035,8 +1035,9 @@ def _admin_groups_page(error=None, info=None, status=200):
                     counts[gid] += 1
         for g in raw_groups:
             uid = (g.get("uuid") or "").lower()
-            m = meta.get(uid) or {}
-            label = m.get("label") or legacy_labels.get(uid) or legacy_labels.get(g["name"].lower()) or ""
+            protected = bool(g.get("protected"))
+            m = {} if protected else (meta.get(uid) or {})
+            label = "" if protected else (m.get("label") or legacy_labels.get(uid) or legacy_labels.get(g["name"].lower()) or "")
             groups.append({
                 "id": g["id"],
                 "uuid": uid,
@@ -1044,9 +1045,11 @@ def _admin_groups_page(error=None, info=None, status=200):
                 "label": label,
                 "members": counts.get(g["id"], 0),
                 "links_count": len(m.get("links") or []),
+                "protected": protected,
             })
     stats = {
         "total": len(groups),
+        "protected": sum(1 for g in groups if g["protected"]),
         "labeled": sum(1 for g in groups if g["label"]),
         "with_links": sum(1 for g in groups if g["links_count"] > 0),
     }

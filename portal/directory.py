@@ -184,8 +184,8 @@ def lldap_list_users() -> list:
     return out
 
 
-def lldap_list_groups() -> list:
-    """Return all non-reserved groups from LLDAP sorted by name."""
+def lldap_list_groups(include_reserved: bool = False) -> list:
+    """Return groups from LLDAP sorted by name (non-reserved only by default)."""
     data = _graphql(GROUPS_QUERY, {}) or {}
     groups = data.get("groups") or []
     out = []
@@ -195,13 +195,19 @@ def lldap_list_groups() -> list:
         except (KeyError, TypeError, ValueError):
             continue
         name = str(g.get("displayName") or "").strip()
-        if not name or _is_reserved_group(gid, name):
+        if not name:
             continue
-        out.append({
+        reserved = _is_reserved_group(gid, name)
+        if reserved and not include_reserved:
+            continue
+        row = {
             "id": gid,
             "name": name,
             "uuid": str(g.get("uuid") or "").strip().lower(),
-        })
+        }
+        if include_reserved:
+            row["protected"] = reserved
+        out.append(row)
     out.sort(key=lambda row: (row["name"].lower(), row["id"]))
     return out
 

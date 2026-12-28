@@ -229,13 +229,16 @@ def test_groups_page_label_and_service_links(app_module, admin, monkeypatch):
     ]
     _setup_fake_lldap(app_module, monkeypatch, users, groups)
 
-    # Groups list shows non-built-in groups only
+    # Groups list shows all groups; protected groups have no Manage link
+    admin_grp_uuid = "00000000-0000-0000-0000-000000000001"
     r = admin.get("/admin/groups", environ_base=LOCAL)
     assert r.status_code == 200
     body = r.data.decode()
     assert f"/admin/groups/{jf_uuid}" in body
     assert f"/admin/groups/{cm_uuid}" in body
-    assert "lldap_admin" not in body
+    assert "lldap_admin" in body
+    assert "Protected" in body
+    assert f"/admin/groups/{admin_grp_uuid}" not in body
 
     # Reject non-http(s) service link URL
     bad = admin.post(f"/admin/groups/{jf_uuid}",
