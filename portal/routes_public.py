@@ -41,7 +41,11 @@ def _new_code() -> str:
 
 def _labels(apps: list) -> list:
     from portal.storage import all_group_meta
-    meta = all_group_meta()
+    try:
+        meta = all_group_meta()
+    except DataDirError as e:
+        logging.getLogger("app").warning("group metadata unavailable: %s", e)
+        meta = {}
     label_map = {k: v["label"] for k, v in meta.items() if v.get("label")}
     for role in _conf.APP_ROLES:
         ref = (role.get("group") or "").strip().lower()
@@ -69,8 +73,13 @@ def _labels(apps: list) -> list:
 
 
 def _service_links(apps: list) -> list:
-    from portal.storage import all_group_meta
-    meta = all_group_meta()
+    from portal.storage import all_group_meta, migrate_legacy_service_url
+    migrate_legacy_service_url()
+    try:
+        meta = all_group_meta()
+    except DataDirError as e:
+        logging.getLogger("app").warning("group metadata unavailable: %s", e)
+        return []
     seen = set()
     out = []
     for a in apps:

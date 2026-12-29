@@ -78,7 +78,7 @@ def test_accounts_page_lists_all_lldap_users_and_groups(app_module, admin, monke
     assert d.status_code == 200
     detail = d.data.decode()
     assert f"/admin/accounts/{LUCA_UID}/groups" in detail
-    assert f"/admin/accounts/{LUCA_UID}/remove-access" in detail
+    assert f"/admin/accounts/{LUCA_UID}/remove-access" not in detail
     assert f"/admin/accounts/{LUCA_UID}/delete" in detail
 
     # Detail page for protected user is read-only
@@ -173,9 +173,8 @@ def test_remove_access_and_delete_non_invited_user(app_module, admin, monkeypatc
     _setup_fake_lldap(app_module, monkeypatch, users, groups, calls)
 
     r = admin.post(f"/admin/accounts/{LUCA_UID}/remove-access", environ_base=LOCAL, headers=ORIGIN)
-    assert r.status_code == 302
-    removed = {v["g"] for q, v in calls if "removeUserFromGroup" in q}
-    assert removed == {7, 8}
+    assert r.status_code == 400
+    assert not any("removeUserFromGroup" in q for q, _ in calls)
 
     r = admin.post(f"/admin/accounts/{LUCA_UID}/delete", data={"confirm_username": "luca"},
                    environ_base=LOCAL, headers=ORIGIN)
@@ -341,3 +340,76 @@ def test_accounts_page_fallback_when_lldap_down(app_module, admin):
     body = r.data.decode()
     assert "marco" in body
     assert "LLDAP could not be reached" in body
+
+
+def test_migrate_legacy_service_url_lazy_and_skips_missing(app_module):
+    import json
+    import os
+    from portal import settings as conf
+    from portal.storage import all_group_meta, migrate_legacy_service_url
+
+    groups_path = os.path.join(conf.DATA_DIR, "groups.json")
+    if os.path.exists(groups_path):
+        os.remove(groups_path)
+
+    with open(conf.SETTINGS_PATH, encoding="utf-8") as f:
+        raw = json.load(f)
+    raw["service_url"] = "https://portal.example.org"
+    raw["service_label"] = "Portal"
+    raw["roles"] = json.dumps([
+        {"key": "media", "label": "Media", "group": "jellyfin"},
+        {"key": "gone", "label": "Gone", "group": "deleted-group"},
+    ])
+    with open(conf.SETTINGS_PATH, "w", encoding="utf-8") as f:
+        json.dump(raw, f)
+
+    jf_uuid = "11111111-1111-1111-1111-111111111111"
+    lldap_groups = [{"id": 7, "name": "jellyfin", "uuid": jf_uuid}]
+
+    assert migrate_legacy_service_url(lldap_groups) is True
+    meta = all_group_meta()
+    assert list(meta.keys()) == [jf_uuid]
+    assert meta[jf_uuid]["label"] == "Media"
+    assert meta[jf_uuid]["links"] == [{"label": "Portal", "url": "https://portal.example.org"}]
+
+    # Non-destructive: settings.json keeps service_url; second run is a no-op
+    with open(conf.SETTINGS_PATH, encoding="utf-8") as f:
+        after = json.load(f)
+    assert after["service_url"] == "https://portal.example.org"
+    assert migrate_legacy_service_url(lldap_groups) is False
+
+
+def test_service_links_and_labels_survive_corrupt_groups_json(app_module):
+    import os
+    from portal import settings as conf
+    from portal.routes_public import _labels, _service_links
+
+    groups_path = os.path.join(conf.DATA_DIR, "groups.json")
+    with open(groups_path, "w", encoding="utf-8") as f:
+        f.write("{not valid json")
+
+    assert _service_links(["11111111-1111-1111-1111-111111111111"]) == []
+    assert _labels(["11111111-1111-1111-1111-111111111111"]) == []
+
+
+def test_strip_granted_confirm_lists_only_portal_granted_groups(app_module, admin, monkeypatch):
+    groups = [
+        {"id": 7, "displayName": "jellyfin"},
+        {"id": 9, "displayName": "manual-only"},
+    ]
+    users = [{
+        "id": "marco", "uuid": LUCA_UID, "displayName": "Marco", "email": "marco@example.org",
+        "groups": [{"id": 7, "displayName": "jellyfin"}, {"id": 9, "displayName": "manual-only"}],
+    }]
+    _setup_fake_lldap(app_module, monkeypatch, users, groups)
+    app_module.record_account({
+        "username": "marco", "email": "marco@example.org",
+        "invite_id": "inv1", "apps": ["jellyfin"], "group_ids": [7],
+    }, "203.0.113.4")
+
+    r = admin.get(f"/admin/accounts/{LUCA_UID}", environ_base=LOCAL)
+    assert r.status_code == 200
+    body = r.data.decode()
+    assert "Strip granted" in body
+    assert "Remove marco from these portal-granted groups: jellyfin?" in body
+    assert "portal-granted groups: jellyfin, manual-only" not in body

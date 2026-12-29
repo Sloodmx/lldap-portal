@@ -233,16 +233,20 @@ def lldap_group_map() -> dict:
     return mapping
 
 
+class GroupNotFoundError(LookupError):
+    """Raised when a group reference genuinely does not exist in LLDAP."""
+
+
 def group_id_for(reference: str):
     ref = (reference or "").strip()
     if not ref:
-        raise LookupError("no LLDAP group is set for this role")
+        raise GroupNotFoundError("no LLDAP group is set for this role")
     if ref.isdigit():
         if not ref.isascii():
-            raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+            raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
         gid = int(ref)
         if gid <= 0:
-            raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+            raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
         return gid
     # Resolve immutable group UUID first (survives group renames in LLDAP).
     ref_lower = ref.lower()
@@ -254,7 +258,7 @@ def group_id_for(reference: str):
         for g in groups:
             if str(g.get("uuid") or "").strip().lower() == ref_lower:
                 return int(g["id"])
-        raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+        raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
     try:
         mapping = lldap_group_map()
     except Exception as e:
@@ -263,7 +267,7 @@ def group_id_for(reference: str):
             "the group must be given by its numeric ID") from e
     found = mapping.get(ref_lower)
     if found is None:
-        raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+        raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
     return found
 
 

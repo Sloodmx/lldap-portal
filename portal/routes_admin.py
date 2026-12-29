@@ -29,8 +29,8 @@ from portal.security import (
     _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
     accounts_by_invite, all_group_meta, clean_invite_name, create_invite, get_account,
-    get_group_meta, list_accounts, list_invites, purge_inactive_invites, remove_accounts,
-    revoke_invite, set_account_state, set_group_meta)
+    get_group_meta, list_accounts, list_invites, migrate_legacy_service_url,
+    purge_inactive_invites, remove_accounts, revoke_invite, set_account_state, set_group_meta)
 from portal.directory import (
     ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, USER_GROUPS_QUERY, _graphql,
     _guard_managed_user, _is_reserved_group, group_id_for, lldap_list_groups,
@@ -220,7 +220,7 @@ def _current_password_ok(form) -> bool:
 
 SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
 DASHBOARD_DONE_MESSAGES = {
-    "access_removed": "Access removed: the account is no longer in any non-built-in group.",
+    "access_removed": "Access removed: the account was removed from the groups granted by the portal.",
     "groups_updated": "Groups updated in LLDAP.",
     "group_saved": "Group settings saved.",
     "deleted": "Account deleted from LLDAP.",
@@ -983,6 +983,47 @@ def _build_account_row(u: dict, portal_by_user: dict) -> dict:
     }
 
 
+def _granted_group_ids(acc: dict, available_groups: list = None) -> set:
+    if not acc:
+        return set()
+    granted = set()
+    for gid in acc.get("group_ids") or []:
+        try:
+            granted.add(int(gid))
+        except (TypeError, ValueError):
+            pass
+    by_uuid = {}
+    by_name = {}
+    if available_groups is not None:
+        for g in available_groups:
+            gid = g.get("id")
+            if gid is None:
+                continue
+            if g.get("uuid"):
+                by_uuid[str(g["uuid"]).strip().lower()] = int(gid)
+            if g.get("name"):
+                by_name[str(g["name"]).strip().lower()] = int(gid)
+    for app_key in acc.get("apps") or []:
+        role = _conf.APP_GROUPS.get(app_key)
+        ref = (role["group"] if role is not None else app_key or "").strip()
+        if not ref:
+            continue
+        if available_groups is not None:
+            ref_lower = ref.lower()
+            if ref.isdigit() and ref.isascii() and int(ref) > 0:
+                granted.add(int(ref))
+            elif ref_lower in by_uuid:
+                granted.add(by_uuid[ref_lower])
+            elif ref_lower in by_name:
+                granted.add(by_name[ref_lower])
+        else:
+            try:
+                granted.add(group_id_for(ref))
+            except LookupError:
+                pass
+    return granted
+
+
 def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200):
     raw = (user_uuid or "").strip().lower()
     if not UUID_RE.fullmatch(raw):
@@ -999,6 +1040,16 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
         for u in lldap_users:
             if (u.get("uuid") or "").lower() == raw:
                 acc = _build_account_row(u, portal_by_user)
+                raw_acc = get_account(acc["username"])
+                if raw_acc:
+                    granted_ids = _granted_group_ids(raw_acc, available_groups)
+                    acc["granted_groups"] = [
+                        name or str(gid)
+                        for gid, name in acc["groups"]
+                        if gid in granted_ids and not _is_reserved_group(gid, name)
+                    ]
+                else:
+                    acc["granted_groups"] = []
                 break
     except Exception:
         lldap_loaded = False
@@ -1012,7 +1063,6 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
 
 
 def _admin_groups_page(error=None, info=None, status=200):
-    meta = all_group_meta()
     legacy_labels = {}
     for role in _conf.APP_ROLES:
         ref = (role.get("group") or "").strip().lower()
@@ -1029,7 +1079,12 @@ def _admin_groups_page(error=None, info=None, status=200):
         raw_groups = []
         users = []
     if lldap_loaded:
+        migrate_legacy_service_url(raw_groups)
+        meta = all_group_meta()
         counts = {g["id"]: 0 for g in raw_groups}
+    else:
+        meta = all_group_meta()
+    if lldap_loaded:
         for u in users:
             for gid, _ in u["groups"]:
                 if gid in counts:
@@ -1148,10 +1203,11 @@ def admin_group_save(group_uuid):
         if not url:
             return _admin_group_detail_page(
                 raw, error=t("Every service link needs a URL."), status=400)
-        parsed = urlparse(url)
-        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        try:
+            _parse_setting_url(url, ("https",), allow_query=True)
+        except ValueError:
             return _admin_group_detail_page(
-                raw, error=t("Service link URLs must start with http:// or https://."), status=400)
+                raw, error=t("Service link URLs must be valid https:// URLs."), status=400)
         links.append({"label": lbl[:ROLE_LABEL_MAX], "url": url[:200]})
     set_group_meta(raw, label, links)
     audit("group_meta", "saved", ip, group=target["name"], uuid=raw,
@@ -1241,11 +1297,16 @@ def admin_account_remove_access(user_uuid):
     if not _origin_ok():
         return t("Origin not allowed."), 403
     username, acc = _managed_account_or_404(user_uuid)
+    if acc is None:
+        return _admin_accounts_page(
+            error=t("This account was not created through an invitation, so there are no portal-granted groups to remove."),
+            status=400)
     try:
-        groups = _guard_managed_user(username)
+        current_groups = _guard_managed_user(username)
+        granted_ids = _granted_group_ids(acc)
         removed = []
-        for gid, name in groups:
-            if not _is_reserved_group(gid, name):
+        for gid, name in current_groups:
+            if gid in granted_ids and not _is_reserved_group(gid, name):
                 _graphql(REMOVE_FROM_GROUP, {"u": username, "g": gid})
                 removed.append(name or str(gid))
     except PermissionError as e:

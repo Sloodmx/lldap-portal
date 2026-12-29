@@ -373,11 +373,13 @@
     <section class="panel">
       <h2 class="panel-title">{{ _("Danger zone") }}</h2>
       <div class="stack">
+        {% if acc.source == 'invited' and acc.granted_groups %}
         <form method="POST" action="{{ url_for('admin_account_remove_access', user_uuid=acc.uuid) }}"
-              data-confirm="{{ _('Remove {user} from every non-built-in group?', user=acc.username) }}">
-          <p class="hint danger-hint">{{ _("Strips every non-built-in group from this account while keeping it in LLDAP.") }}</p>
-          <button type="submit" class="btn btn--ghost">{{ _("Remove access") }}</button>
+              data-confirm="{{ _('Remove {user} from these portal-granted groups: {groups}?', user=acc.username, groups=acc.granted_groups|join(', ')) }}">
+          <p class="hint danger-hint">{{ _("Removes this account from the portal-granted groups ({groups}) while keeping it in LLDAP and leaving any other groups untouched.", groups=acc.granted_groups|join(', ')) }}</p>
+          <button type="submit" class="btn btn--danger">{{ _("Strip granted") }}</button>
         </form>
+        {% endif %}
         <form method="POST" action="{{ url_for('admin_account_delete', user_uuid=acc.uuid) }}" class="stack stack--tight danger-sep">
           <label for="del-{{ acc.username }}" class="hint">{{ _("Type") }} <code>{{ acc.username }}</code> {{ _("to permanently delete the account from LLDAP:") }}</label>
           <div class="ticket-link">
