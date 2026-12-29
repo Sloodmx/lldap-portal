@@ -39,39 +39,6 @@ def _new_code() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
-def _labels(apps: list) -> list:
-    from portal.storage import all_group_meta
-    try:
-        meta = all_group_meta()
-    except DataDirError as e:
-        logging.getLogger("app").warning("group metadata unavailable: %s", e)
-        meta = {}
-    label_map = {k: v["label"] for k, v in meta.items() if v.get("label")}
-    for role in _conf.APP_ROLES:
-        ref = (role.get("group") or "").strip().lower()
-        if ref and role.get("label") and ref not in label_map:
-            label_map[ref] = role["label"]
-    groups_by_uuid = {}
-    try:
-        from portal.directory import lldap_list_groups
-        for g in lldap_list_groups():
-            if g.get("uuid"):
-                groups_by_uuid[g["uuid"].lower()] = g["name"]
-    except Exception:
-        pass
-    out = []
-    for a in apps:
-        if a in _conf.APP_GROUPS:
-            out.append(_conf.APP_GROUPS[a]["label"])
-            continue
-        key = (a or "").strip().lower()
-        if key in label_map:
-            out.append(label_map[key])
-        elif key in groups_by_uuid:
-            out.append(groups_by_uuid[key])
-    return out
-
-
 def _group_uuids(apps: list) -> list:
     """Group UUIDs behind an invitation, whose entries are UUIDs or older role keys."""
     out = []
@@ -140,10 +107,10 @@ def _invalid_signup_page(status: int = 410):
     return resp
 
 
-def _form_page(code: str, labels: list, error=None, username="", email="",
+def _form_page(code: str, error=None, username="", email="",
                status=200, error_field=None):
     return _invite_page("form", status, action=url_for("invite_flow", code=code),
-                        apps=labels, error=error, error_field=error_field,
+                        error=error, error_field=error_field,
                         username=username, email=email, rules=password_rules(),
                         **turnstile_context())
 
@@ -294,11 +261,9 @@ def invite_flow(code):
         audit("invite", "invalid_invite", ip)
         return _invite_page("invalid", 410)
 
-    labels = _labels(inv["apps"])
-
     if request.method == "GET":
         audit("invite", "opened", ip, invite=inv["id"], name=inv.get("name") or None)
-        return _form_page(code, labels)
+        return _form_page(code)
 
     username = (request.form.get("username") or "").strip().lower()
     email = (request.form.get("email") or "").strip().lower()
@@ -311,11 +276,11 @@ def invite_flow(code):
     if found is not None:
         field, problem, reason = found
         audit("signup", "invalid_form", ip, invite=inv["id"], reason=reason)
-        return _form_page(code, labels, error=problem, error_field=field,
+        return _form_page(code, error=problem, error_field=field,
                           username=username, email=email, status=400)
 
     if not turnstile_ok(ip, action="invite"):
-        return _form_page(code, labels, error=t(TURNSTILE_ERROR), username=username,
+        return _form_page(code, error=t(TURNSTILE_ERROR), username=username,
                           email=email, status=400)
 
     problem = None
@@ -325,24 +290,24 @@ def invite_flow(code):
             audit("signup", "conflict", ip, invite=inv["id"], username=username)
     except Exception as e:
         audit("signup", "ldap_failed", ip, error=type(e).__name__)
-        return _form_page(code, labels,
+        return _form_page(code,
                           error=t("Service temporarily unavailable. Try again in a few moments."),
                           username=username, email=email, status=502)
 
     if address_locked(email) or not address_send_available(email):
         audit("signup", "address_limited", ip, invite=inv["id"])
-        return _form_page(code, labels,
+        return _form_page(code,
                           error=t("Too many code requests. Try again later."),
                           username=username, email=email, status=429)
     if not reserve_code_send(inv["id"]):
         audit("signup", "address_limited", ip, invite=inv["id"])
-        return _form_page(code, labels,
+        return _form_page(code,
                           error=t("Too many code requests. Try again later."),
                           username=username, email=email, status=429)
     if not address_send_allowed(email):
         release_code_send(inv["id"])
         audit("signup", "address_limited", ip, invite=inv["id"])
-        return _form_page(code, labels,
+        return _form_page(code,
                           error=t("Too many code requests. Try again later."),
                           username=username, email=email, status=429)
 
@@ -354,7 +319,7 @@ def invite_flow(code):
         release_code_send(inv["id"])
         audit("signup", "mail_failed", ip, error=type(e).__name__,
               detail=_smtp_error_detail(e, lang="en"))
-        return _form_page(code, labels,
+        return _form_page(code,
                           error=t("Could not send the email. Try again in a few moments."),
                           username=username, email=email, status=502)
 
