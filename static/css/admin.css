@@ -613,7 +613,19 @@ select.input {
 .roles-head, .role-row { display: grid; grid-template-columns: 1fr 1fr 2.25rem; gap: .75rem; align-items: center; }
 .roles-head { color: var(--muted); font-size: .88rem; font-weight: 600; }
 .role-row--new .input { border-style: dashed; }
-.role-remove, .role-add { padding: 0; min-width: 2.25rem; font-size: 1.2rem; line-height: 1; }
+/* The + and × are drawn, because font glyphs do not sit in the middle of the line. */
+.role-remove, .role-add { position: relative; padding: 0; min-width: 2.25rem; font-size: 0; }
+.role-remove::before, .role-remove::after, .role-add::before, .role-add::after {
+  content: "";
+  position: absolute; inset: 0;
+  width: 12px; height: 2px;
+  margin: auto;
+  border-radius: 1px;
+  background: currentColor;
+}
+.role-add::after { transform: rotate(90deg); }
+.role-remove::before { transform: rotate(45deg); }
+.role-remove::after { transform: rotate(-45deg); }
 
 .inline-form { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; }
 .field--grow { flex: 1 1 16rem; }

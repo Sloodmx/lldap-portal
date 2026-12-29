@@ -488,10 +488,19 @@ a.jelly-btn:hover { color: #fff; }
 }
 .step-dot {
   display: grid; place-items: center;
-  width: 1.6rem; height: 1.6rem;
+  flex: none;
+  width: 26px; height: 26px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   font-size: .8rem;
+  line-height: 1;
+}
+/* Center the digit itself, not the line box of the font. */
+.step-dot span { text-box: trim-both cap alphabetic; }
+.step-dot svg {
+  width: 12px; height: 12px;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
 }
 .steps .is-current { color: var(--text); }
 .steps .is-current .step-dot { border-color: var(--accent); background: var(--accent); color: #fff; }
