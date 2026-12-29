@@ -202,7 +202,7 @@ All optional. Most settings only pre-fill the configuration until it is first sa
 | `TRUSTED_PROXIES` | Comma-separated CIDRs allowed to set `X-Forwarded-*` |
 | `ADMIN_ALLOWED_NETS` | Comma-separated CIDRs allowed to open `/admin` (default: localhost and private networks) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TIMEOUT` | Email |
-| `LLDAP_URL`, `LLDAP_BASE_DN`, `LLDAP_HTTP_URL`, `LLDAP_ADMIN_USERNAME`, `LLDAP_ADMIN_PASSWORD`, `LDAP_TIMEOUT` | Directory |
+| `LLDAP_URL`, `LLDAP_BASE_DN`, `LLDAP_HTTP_URL`, `LLDAP_PUBLIC_URL`, `LLDAP_ADMIN_USERNAME`, `LLDAP_ADMIN_PASSWORD`, `LDAP_TIMEOUT` | Directory |
 | `LDAP_CA_FILE`, `LDAP_TLS_VERIFY` | `ldaps://` only, always read from the environment: CA file to trust, and `false` to skip certificate verification (not recommended) |
 | `RESET_BIND_USER`, `RESET_BIND_PASSWORD`, `RESET_ALLOWED_GROUPS`, `RESET_COOLDOWN_SECONDS`, `LOGIN_URL` | Password reset (setting `RESET_BIND_USER` also turns the feature on) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Anti-bot |

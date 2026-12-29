@@ -64,6 +64,7 @@ def test_invalid_urls_return_400_and_never_corrupt_settings(admin, app_module):
             ("app_url", "https://[::1"),
             ("logo_url", "https://[::1"),
             ("service_url", "http://plain.example.org"),
+            ("lldap_public_url", "javascript:alert(1)"),
             ("login_url", "javascript:alert(1)"),
             ("app_url", "https://evil.com\\@auth.example.org")):
         r = admin.post("/admin/settings", data={field: value},
