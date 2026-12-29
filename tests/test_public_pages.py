@@ -96,3 +96,11 @@ def test_reset_done_mentions_confirmation(app_module, client, monkeypatch):
                        headers=ORIGIN).data.decode()
     assert 'href="https://media.example.com"' in page
     assert "confirmation email" in page
+
+
+def test_opening_an_invite_does_not_query_lldap(app_module, client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(app_module, "_graphql", lambda q, v: calls.append(q) or {})
+    _, code = app_module.create_invite(["11111111-1111-1111-1111-111111111111"], 1, 7, "Test")
+    assert client.get(f"/invite/{code}").status_code == 200
+    assert calls == []

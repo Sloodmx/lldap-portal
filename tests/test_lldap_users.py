@@ -273,7 +273,6 @@ def test_groups_page_label_and_service_links(app_module, admin, monkeypatch):
         "https://jellyfin.example.com",
         "https://comics.example.com",
     ]
-    assert app_module._labels([jf_uuid, cm_uuid]) == ["Media", "Comics"]
 
     # Invitations dashboard uses the friendly label + group name
     dash = admin.get("/admin", environ_base=LOCAL)
@@ -342,17 +341,16 @@ def test_accounts_page_fallback_when_lldap_down(app_module, admin):
     assert "LLDAP could not be reached" in body
 
 
-def test_service_links_and_labels_survive_corrupt_groups_json(app_module):
+def test_service_links_survive_corrupt_groups_json(app_module):
     import os
     from portal import settings as conf
-    from portal.routes_public import _labels, _service_links
+    from portal.routes_public import _service_links
 
     groups_path = os.path.join(conf.DATA_DIR, "groups.json")
     with open(groups_path, "w", encoding="utf-8") as f:
         f.write("{not valid json")
 
     assert _service_links(["11111111-1111-1111-1111-111111111111"]) == []
-    assert _labels(["11111111-1111-1111-1111-111111111111"]) == []
 
 
 def test_strip_granted_confirm_lists_only_portal_granted_groups(app_module, admin, monkeypatch):
