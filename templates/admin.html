@@ -135,7 +135,8 @@
       <section class="panel">
         <h2 class="panel-title">{{ _("New invitation") }}</h2>
         <form method="POST" action="{{ url_for('admin_create_invite') }}" class="stack">
-          <fieldset class="choices group-picker" data-group-picker>
+          <fieldset class="choices group-picker" data-group-picker
+                    data-remove-label="{{ _('Remove {name}') }}">
             <legend>{{ _("Groups granted automatically") }}</legend>
             {% if apps %}
             <div class="picker-chips" data-picker-chips></div>
@@ -532,6 +533,7 @@
               <input class="input mono" type="url" id="link_new_url" name="link_url" maxlength="200"
                      placeholder="https://jellyfin.example.com">
               <button type="button" class="btn btn--ghost btn--small role-add" data-add-role
+                      data-remove-label="{{ _('Remove link') }}"
                       aria-label="{{ _('Add link') }}" title="{{ _('Add link') }}">+</button>
             </div>
           </div>

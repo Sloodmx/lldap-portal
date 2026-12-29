@@ -193,8 +193,9 @@
     remove.type = "button";
     remove.className = "btn btn--danger btn--small role-remove";
     remove.setAttribute("data-remove-role", "");
-    remove.setAttribute("aria-label", "Remove link");
-    remove.setAttribute("title", "Remove link");
+    var removeLabel = button.getAttribute("data-remove-label") || "Remove link";
+    remove.setAttribute("aria-label", removeLabel);
+    remove.setAttribute("title", removeLabel);
     remove.textContent = "×";
     row.appendChild(remove);
 
@@ -223,7 +224,9 @@
         chip.appendChild(document.createTextNode(item.getAttribute("data-label") || box.value));
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.setAttribute("aria-label", "Remove " + (item.getAttribute("data-label") || ""));
+        btn.setAttribute("aria-label",
+          (picker.getAttribute("data-remove-label") || "Remove {name}")
+            .replace("{name}", function () { return item.getAttribute("data-label") || ""; }));
         btn.textContent = "×";
         btn.addEventListener("click", function () {
           box.checked = false;

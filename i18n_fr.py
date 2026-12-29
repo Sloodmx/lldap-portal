@@ -409,6 +409,7 @@ FR_EXTRA = {
     "Configuration": "Configuration",
     "Groups granted automatically": "Groupes accordés automatiquement",
     "Search groups…": "Rechercher des groupes…",
+    "Remove {name}": "Retirer {name}",
     "No non-built-in LLDAP groups found (or LLDAP could not be reached).": "Aucun groupe LLDAP non intégré trouvé (ou LLDAP est injoignable).",
     "Total users": "Total des utilisateurs",
     "Protected": "Protégé",
