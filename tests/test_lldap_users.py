@@ -214,6 +214,120 @@ def test_accounts_uuid_route_supports_email_username(app_module, admin, monkeypa
     assert any("removeUserFromGroup" in q and v == {"u": "alice@example.org", "g": 7} for q, v in calls)
 
 
+def test_groups_page_label_and_service_links(app_module, admin, monkeypatch):
+    jf_uuid = "11111111-1111-1111-1111-111111111111"
+    cm_uuid = "22222222-2222-2222-2222-222222222222"
+    groups = [
+        {"id": 1, "displayName": "lldap_admin", "uuid": "00000000-0000-0000-0000-000000000001"},
+        {"id": 7, "displayName": "jellyfin", "uuid": jf_uuid},
+        {"id": 8, "displayName": "comics", "uuid": cm_uuid},
+    ]
+    users = [
+        {"id": "luca", "uuid": LUCA_UID, "displayName": "Luca", "email": "luca@example.org",
+         "groups": [{"id": 7, "displayName": "jellyfin"}]},
+    ]
+    _setup_fake_lldap(app_module, monkeypatch, users, groups)
+
+    # Groups list shows all groups; protected groups have no Manage link
+    admin_grp_uuid = "00000000-0000-0000-0000-000000000001"
+    r = admin.get("/admin/groups", environ_base=LOCAL)
+    assert r.status_code == 200
+    body = r.data.decode()
+    assert f"/admin/groups/{jf_uuid}" in body
+    assert f"/admin/groups/{cm_uuid}" in body
+    assert "lldap_admin" in body
+    assert "Protected" in body
+    assert f"/admin/groups/{admin_grp_uuid}" not in body
+
+    # Reject non-http(s) service link URL
+    bad = admin.post(f"/admin/groups/{jf_uuid}",
+                     data={"label": "Media", "link_label": ["Bad"], "link_url": ["javascript:alert(1)"]},
+                     environ_base=LOCAL, headers=ORIGIN)
+    assert bad.status_code == 400
+
+    # Save friendly label + service links
+    s = admin.post(f"/admin/groups/{jf_uuid}",
+                   data={"label": "Media",
+                         "link_label": ["Jellyfin"],
+                         "link_url": ["https://jellyfin.example.com"]},
+                   environ_base=LOCAL, headers=ORIGIN)
+    assert s.status_code == 302
+    s2 = admin.post(f"/admin/groups/{cm_uuid}",
+                    data={"label": "Comics",
+                          "link_label": ["BookOrbit", "Jellyfin"],
+                          "link_url": ["https://comics.example.com", "https://jellyfin.example.com"]},
+                    environ_base=LOCAL, headers=ORIGIN)
+    assert s2.status_code == 302
+
+    # Detail page shows label, link, and member link to /admin/accounts/<uuid>
+    d = admin.get(f"/admin/groups/{jf_uuid}", environ_base=LOCAL)
+    assert d.status_code == 200
+    dbody = d.data.decode()
+    assert "Media" in dbody
+    assert "https://jellyfin.example.com" in dbody
+    assert f"/admin/accounts/{LUCA_UID}" in dbody
+
+    # Service links helper deduplicates URLs across multiple invited groups
+    links = app_module._service_links([jf_uuid, cm_uuid])
+    assert [l["url"] for l in links] == [
+        "https://jellyfin.example.com",
+        "https://comics.example.com",
+    ]
+    assert app_module._labels([jf_uuid, cm_uuid]) == ["Media", "Comics"]
+
+    # Invitations dashboard uses the friendly label + group name
+    dash = admin.get("/admin", environ_base=LOCAL)
+    assert dash.status_code == 200
+    assert "Media (jellyfin)" in dash.data.decode()
+    assert "Comics (comics)" in dash.data.decode()
+
+    # Clickable LLDAP link when configured; red banner when empty
+    assert 'href="http://lldap:17170"' in body
+    assert "alert--error" not in body
+    monkeypatch.setattr(app_module, "LLDAP_HTTP_URL", "")
+    r_missing = admin.get("/admin/groups", environ_base=LOCAL)
+    assert r_missing.status_code == 200
+    mbody = r_missing.data.decode()
+    assert "alert--error" in mbody
+    assert "LLDAP URL is not configured" in mbody
+
+
+def test_invites_use_group_uuids_and_optional_labels(app_module, admin, monkeypatch):
+    jf_uuid = "11111111-1111-1111-1111-111111111111"
+    cm_uuid = "22222222-2222-2222-2222-222222222222"
+    groups = [
+        {"id": 1, "displayName": "lldap_admin", "uuid": "00000000-0000-0000-0000-000000000001"},
+        {"id": 7, "displayName": "jellyfin", "uuid": jf_uuid},
+        {"id": 8, "displayName": "comics", "uuid": cm_uuid},
+    ]
+    _setup_fake_lldap(app_module, monkeypatch, [], groups)
+    import json
+    app_module.update_settings({"roles": json.dumps([
+        {"key": "lbl-jf", "label": "Media", "group": jf_uuid}
+    ])})
+
+    # Dashboard shows mapped label + group name, and unmapped group name directly
+    dash = admin.get("/admin", environ_base=LOCAL)
+    assert dash.status_code == 200
+    body = dash.data.decode()
+    assert f'value="{jf_uuid}"' in body
+    assert "Media (jellyfin)" in body
+    assert f'value="{cm_uuid}"' in body
+    assert "comics" in body
+
+    # Create invite with both UUIDs (reserved UUID rejected)
+    r = admin.post("/admin/invites",
+                   data={"apps": [jf_uuid, cm_uuid], "name": "Guest", "uses": "1", "days": "7"},
+                   environ_base=LOCAL, headers=ORIGIN, follow_redirects=True)
+    assert r.status_code == 200
+    invs = app_module.list_invites()
+    assert len(invs) == 1
+    assert jf_uuid in invs[0]["apps"]
+    assert cm_uuid in invs[0]["apps"]
+    assert app_module.group_id_for(jf_uuid) == 7
+    assert app_module.group_id_for(cm_uuid) == 8
+
+
 def test_accounts_page_fallback_when_lldap_down(app_module, admin):
     inv_id, _ = app_module.create_invite(["media"], 1, 7, "Family")
     app_module.record_account(
@@ -226,6 +340,56 @@ def test_accounts_page_fallback_when_lldap_down(app_module, admin):
     body = r.data.decode()
     assert "marco" in body
     assert "LLDAP could not be reached" in body
+
+
+def test_migrate_legacy_service_url_lazy_and_skips_missing(app_module):
+    import json
+    import os
+    from portal import settings as conf
+    from portal.storage import all_group_meta, migrate_legacy_service_url
+
+    groups_path = os.path.join(conf.DATA_DIR, "groups.json")
+    if os.path.exists(groups_path):
+        os.remove(groups_path)
+
+    with open(conf.SETTINGS_PATH, encoding="utf-8") as f:
+        raw = json.load(f)
+    raw["service_url"] = "https://portal.example.org"
+    raw["service_label"] = "Portal"
+    raw["roles"] = json.dumps([
+        {"key": "media", "label": "Media", "group": "jellyfin"},
+        {"key": "gone", "label": "Gone", "group": "deleted-group"},
+    ])
+    with open(conf.SETTINGS_PATH, "w", encoding="utf-8") as f:
+        json.dump(raw, f)
+
+    jf_uuid = "11111111-1111-1111-1111-111111111111"
+    lldap_groups = [{"id": 7, "name": "jellyfin", "uuid": jf_uuid}]
+
+    assert migrate_legacy_service_url(lldap_groups) is True
+    meta = all_group_meta()
+    assert list(meta.keys()) == [jf_uuid]
+    assert meta[jf_uuid]["label"] == "Media"
+    assert meta[jf_uuid]["links"] == [{"label": "Portal", "url": "https://portal.example.org"}]
+
+    # Non-destructive: settings.json keeps service_url; second run is a no-op
+    with open(conf.SETTINGS_PATH, encoding="utf-8") as f:
+        after = json.load(f)
+    assert after["service_url"] == "https://portal.example.org"
+    assert migrate_legacy_service_url(lldap_groups) is False
+
+
+def test_service_links_and_labels_survive_corrupt_groups_json(app_module):
+    import os
+    from portal import settings as conf
+    from portal.routes_public import _labels, _service_links
+
+    groups_path = os.path.join(conf.DATA_DIR, "groups.json")
+    with open(groups_path, "w", encoding="utf-8") as f:
+        f.write("{not valid json")
+
+    assert _service_links(["11111111-1111-1111-1111-111111111111"]) == []
+    assert _labels(["11111111-1111-1111-1111-111111111111"]) == []
 
 
 def test_strip_granted_confirm_lists_only_portal_granted_groups(app_module, admin, monkeypatch):

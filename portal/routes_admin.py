@@ -28,9 +28,10 @@ from portal.auditlog import audit
 from portal.security import (
     _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
-    accounts_by_invite, clean_invite_name, create_invite, get_account, list_accounts,
-    list_invites, purge_inactive_invites, regenerate_invite, remove_accounts, revoke_all_invites,
-    revoke_invite, set_account_state)
+    accounts_by_invite, all_group_meta, clean_invite_name, create_invite, get_account,
+    get_group_meta, list_accounts, list_invites, migrate_legacy_service_url,
+    purge_inactive_invites, regenerate_invite, remove_accounts, revoke_all_invites,
+    revoke_invite, set_account_state, set_group_meta)
 from portal.directory import (
     ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, USER_GROUPS_QUERY, _graphql,
     _guard_managed_user, _is_reserved_group, group_id_for, lldap_list_groups,
@@ -55,7 +56,7 @@ SETTINGS_TEXT_FIELDS = (
     "mail_code_subject", "mail_reset_subject",
     "smtp_host", "smtp_user", "smtp_from",
     "lldap_url", "lldap_base_dn", "lldap_admin_username", "lldap_http_url",
-    "reset_bind_user", "reset_allowed_groups", "login_url", "service_url", "service_label",
+    "reset_bind_user", "reset_allowed_groups", "login_url",
     "turnstile_site_key",
 )
 SETTINGS_INT_FIELDS = {
@@ -80,8 +81,8 @@ ROLE_FIELD_GROUP = "role_group"
 ROLE_FIELD_KEY = "role_key"
 
 FIELD_MAX_LENGTH = {
-    "app_name": 40, "app_url": 200, "logo_url": 300, "service_url": 200,
-    "service_label": 40, "trusted_proxies": 400, "smtp_host": 200,
+    "app_name": 40, "app_url": 200, "logo_url": 300,
+    "trusted_proxies": 400, "smtp_host": 200,
     "smtp_user": 200, "smtp_from": 254, "lldap_url": 200, "lldap_base_dn": 200,
     "lldap_http_url": 200, "lldap_admin_username": 64, "reset_bind_user": 64,
     "reset_allowed_groups": 300, "login_url": 200, "turnstile_site_key": 100,
@@ -222,16 +223,72 @@ SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
 DASHBOARD_DONE_MESSAGES = {
     "access_removed": "Access removed: the account was removed from the groups granted by the portal.",
     "groups_updated": "Groups updated in LLDAP.",
+    "group_saved": "Group settings saved.",
     "deleted": "Account deleted from LLDAP.",
 }
+
+
+def _group_label_map() -> dict:
+    """Map lowercased group UUID (or legacy name) -> optional friendly label."""
+    out = {}
+    for k, v in all_group_meta().items():
+        if v.get("label"):
+            out[k] = v["label"]
+    for role in _conf.APP_ROLES:
+        ref = (role.get("group") or "").strip().lower()
+        label = (role.get("label") or "").strip()
+        if ref and label and ref not in out:
+            out[ref] = label
+    return out
+
+
+def _format_invite_apps(raw_apps: str, groups_by_uuid: dict, label_map: dict) -> str:
+    """Format stored comma-separated invite apps (UUIDs or legacy keys) for admin."""
+    parts = [p.strip() for p in (raw_apps or "").split(",") if p.strip()]
+    out = []
+    for p in parts:
+        key = p.lower()
+        if key in groups_by_uuid:
+            name = groups_by_uuid[key]
+            label = label_map.get(key) or label_map.get(name.lower())
+            out.append(f"{label} ({name})" if label else name)
+        else:
+            out.append(p)
+    return ", ".join(out) or "—"
 
 
 def _admin_dashboard(error=None, new_link=None, status=200, info=None):
     sync_accounts()
     invites = list_invites()
     by_invite = accounts_by_invite()
+    label_map = _group_label_map()
+    groups_by_uuid = {}
+    available_groups = []
+    groups_loaded = False
+    try:
+        available_groups = lldap_list_groups()
+        groups_loaded = True
+        for g in available_groups:
+            if g.get("uuid"):
+                groups_by_uuid[g["uuid"].lower()] = g["name"]
+    except Exception:
+        groups_loaded = False
     for inv in invites:
         inv["accounts"] = by_invite.get(inv["id"], [])
+        if groups_loaded:
+            formatted = _format_invite_apps(inv["apps"], groups_by_uuid, label_map)
+            inv["apps"] = formatted
+            inv["apps_list"] = [p.strip() for p in formatted.split(",") if p.strip() and p.strip() != "—"]
+    if groups_loaded:
+        apps = []
+        for g in available_groups:
+            if not g.get("uuid"):
+                continue
+            label = label_map.get(g["uuid"].lower()) or label_map.get(g["name"].lower())
+            display = f"{label} ({g['name']})" if label else g["name"]
+            apps.append((g["uuid"], display))
+    else:
+        apps = [(k, v["label"]) for k, v in _conf.APP_GROUPS.items()]
     accounts = list_accounts()
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="dashboard",
@@ -243,7 +300,8 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
             "roles": len(_conf.APP_ROLES),
         },
         info=info,
-        apps=[(k, v["label"]) for k, v in _conf.APP_GROUPS.items()],
+        apps=apps,
+        groups_loaded=groups_loaded,
         roles=list(_conf.APP_ROLES),
         error=error, new_link=new_link,
         status_items=config_status(), config_ok=all(ok for _, ok in config_status()),
@@ -324,11 +382,15 @@ def _admin_accounts_page(error=None, info=None, status=200):
         "accounts": sum(1 for a in accounts if a["state"] == "active"),
         "accounts_total": len(portal_accounts),
     }
+    lldap_web_url = (_conf.LLDAP_HTTP_URL or "").strip()
+    if lldap_web_url and not lldap_web_url.startswith(("http://", "https://")):
+        lldap_web_url = ""
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="accounts",
         accounts=accounts, error=error, info=info,
         sync_failed=(synced is None or not lldap_loaded),
         lldap_loaded=lldap_loaded,
+        lldap_web_url=lldap_web_url,
         available_groups=available_groups,
         group_overview=group_overview,
         stats=stats,
@@ -381,6 +443,12 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
     hidden_keys = set(SECRET_KEYS) | {"admin_password_hash"}
     shown = {k: ("" if k in hidden_keys else v) for k, v in cfg.items()}
     saved_shown = {k: ("" if k in hidden_keys else v) for k, v in persisted.items()}
+    try:
+        available_groups = lldap_list_groups()
+        groups_loaded = True
+    except Exception:
+        available_groups = []
+        groups_loaded = False
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="settings",
         values=shown,
@@ -396,6 +464,8 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         smtp_diagnostic=smtp_diagnostic,
         smtp_summary=_smtp_summary() if smtp_diagnostic else None,
         roles=resolve_roles(cfg),
+        available_groups=available_groups,
+        groups_loaded=groups_loaded,
         max_roles=MAX_ROLES,
         turnstile_active=bool(cfg["turnstile_site_key"]
                               and cfg["turnstile_secret_key"] and cfg["app_url"]),
@@ -678,7 +748,6 @@ def admin_save_settings():
         ("lldap_url", ("ldap", "ldaps"), False, "Invalid LDAP URL: e.g. ldap://lldap:3890"),
         ("lldap_http_url", ("http", "https"), False, "Invalid GraphQL URL: e.g. http://lldap:17170"),
         ("logo_url", ("https",), True, "Invalid logo URL: it must start with https://"),
-        ("service_url", ("https",), False, "Invalid service link: it must start with https://"),
         ("login_url", ("https",), False, "Invalid sign-in page: e.g. https://auth.example.com"),
     )
     for key, schemes, allow_query, message in url_specs:
@@ -839,9 +908,18 @@ def admin_create_invite():
     if not _origin_ok():
         return t("Origin not allowed."), 403
 
-    apps = sorted({a for a in request.form.getlist("apps") if a in _conf.APP_GROUPS})
+    selected = [(a or "").strip() for a in request.form.getlist("apps") if (a or "").strip()]
+    try:
+        valid_uuids = {g["uuid"].lower() for g in lldap_list_groups() if g.get("uuid")}
+    except Exception:
+        valid_uuids = set()
+    apps = sorted({
+        a.lower() if a.lower() in valid_uuids else a
+        for a in selected
+        if a.lower() in valid_uuids or a in _conf.APP_GROUPS
+    })
     if not apps:
-        return _admin_dashboard(error=t("Choose at least one role."), status=400)
+        return _admin_dashboard(error=t("Choose at least one group."), status=400)
     name = clean_invite_name(request.form.get("name"))
     try:
         uses = int(request.form.get("uses", "1"))
@@ -1049,6 +1127,159 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
         acc=acc, available_groups=available_groups, lldap_loaded=lldap_loaded,
         error=error, info=info,
     ), status)
+
+
+def _admin_groups_page(error=None, info=None, status=200):
+    legacy_labels = {}
+    for role in _conf.APP_ROLES:
+        ref = (role.get("group") or "").strip().lower()
+        lbl = (role.get("label") or "").strip()
+        if ref and lbl:
+            legacy_labels[ref] = lbl
+    groups = []
+    lldap_loaded = False
+    try:
+        raw_groups = lldap_list_groups(include_reserved=True)
+        users = lldap_list_users()
+        lldap_loaded = True
+    except Exception:
+        raw_groups = []
+        users = []
+    if lldap_loaded:
+        migrate_legacy_service_url(raw_groups)
+        meta = all_group_meta()
+        counts = {g["id"]: 0 for g in raw_groups}
+    else:
+        meta = all_group_meta()
+    if lldap_loaded:
+        for u in users:
+            for gid, _ in u["groups"]:
+                if gid in counts:
+                    counts[gid] += 1
+        for g in raw_groups:
+            uid = (g.get("uuid") or "").lower()
+            protected = bool(g.get("protected"))
+            m = {} if protected else (meta.get(uid) or {})
+            label = "" if protected else (m.get("label") or legacy_labels.get(uid) or legacy_labels.get(g["name"].lower()) or "")
+            groups.append({
+                "id": g["id"],
+                "uuid": uid,
+                "name": g["name"],
+                "label": label,
+                "members": counts.get(g["id"], 0),
+                "links_count": len(m.get("links") or []),
+                "protected": protected,
+            })
+    stats = {
+        "total": len(groups),
+        "protected": sum(1 for g in groups if g["protected"]),
+        "labeled": sum(1 for g in groups if g["label"]),
+        "with_links": sum(1 for g in groups if g["links_count"] > 0),
+    }
+    lldap_web_url = (_conf.LLDAP_HTTP_URL or "").strip()
+    if lldap_web_url and not lldap_web_url.startswith(("http://", "https://")):
+        lldap_web_url = ""
+    return make_response(render_template(
+        "admin.html", app_name=_conf.APP_NAME, state="groups",
+        groups=groups, lldap_loaded=lldap_loaded, stats=stats,
+        lldap_web_url=lldap_web_url,
+        error=error, info=info,
+    ), status)
+
+
+def _admin_group_detail_page(group_uuid: str, error=None, info=None, status=200):
+    raw = (group_uuid or "").strip().lower()
+    if not UUID_RE.fullmatch(raw):
+        abort(404)
+    try:
+        raw_groups = lldap_list_groups()
+        users = lldap_list_users()
+    except Exception:
+        abort(502)
+    target = next((g for g in raw_groups if (g.get("uuid") or "").lower() == raw), None)
+    if target is None:
+        abort(404)
+    members = [
+        {"username": u["username"], "uuid": u.get("uuid") or "",
+         "display_name": u["display_name"], "email": u["email"]}
+        for u in users
+        if any(gid == target["id"] for gid, _ in u["groups"])
+    ]
+    m = get_group_meta(raw)
+    group = {
+        "id": target["id"],
+        "uuid": raw,
+        "name": target["name"],
+        "label": m.get("label") or "",
+        "links": list(m.get("links") or []),
+        "members": members,
+    }
+    return make_response(render_template(
+        "admin.html", app_name=_conf.APP_NAME, state="group_detail",
+        group=group, error=error, info=info,
+    ), status)
+
+
+@app.route("/admin/groups", methods=["GET"])
+def admin_groups():
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    done = request.args.get("done")
+    return _admin_groups_page(
+        info=t(DASHBOARD_DONE_MESSAGES[done]) if done in DASHBOARD_DONE_MESSAGES else None)
+
+
+@app.route("/admin/groups/<group_uuid>", methods=["GET"])
+def admin_group_detail(group_uuid):
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    done = request.args.get("done")
+    return _admin_group_detail_page(
+        group_uuid,
+        info=t(DASHBOARD_DONE_MESSAGES[done]) if done in DASHBOARD_DONE_MESSAGES else None)
+
+
+@app.route("/admin/groups/<group_uuid>", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_group_save(group_uuid):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return t("Origin not allowed."), 403
+    raw = (group_uuid or "").strip().lower()
+    if not UUID_RE.fullmatch(raw):
+        abort(404)
+    try:
+        raw_groups = lldap_list_groups()
+    except Exception:
+        return _admin_groups_page(error=t("LLDAP could not be reached. Try again in a few moments."),
+                                  status=502)
+    target = next((g for g in raw_groups if (g.get("uuid") or "").lower() == raw), None)
+    if target is None:
+        abort(404)
+    label = (request.form.get("label") or "").strip()[:ROLE_LABEL_MAX]
+    link_labels = request.form.getlist("link_label")
+    link_urls = request.form.getlist("link_url")
+    links = []
+    for i, raw_url in enumerate(link_urls):
+        url = (raw_url or "").strip()
+        lbl = ((link_labels[i] if i < len(link_labels) else "") or "").strip()
+        if not url and not lbl:
+            continue
+        if not url:
+            return _admin_group_detail_page(
+                raw, error=t("Every service link needs a URL."), status=400)
+        try:
+            _parse_setting_url(url, ("https",), allow_query=True)
+        except ValueError:
+            return _admin_group_detail_page(
+                raw, error=t("Service link URLs must be valid https:// URLs."), status=400)
+        links.append({"label": lbl[:ROLE_LABEL_MAX], "url": url[:200]})
+    set_group_meta(raw, label, links)
+    audit("group_meta", "saved", ip, group=target["name"], uuid=raw,
+          label=label or None, links=len(links), admin=_conf.ADMIN_USERNAME)
+    return redirect(url_for("admin_group_detail", group_uuid=raw, done="group_saved"))
 
 
 @app.route("/admin/accounts", methods=["GET"])

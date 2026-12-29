@@ -71,7 +71,7 @@ CREATE_USER = "mutation($user: CreateUserInput!) { createUser(user: $user) { __t
 ADD_TO_GROUP = ("mutation($u: String!, $g: Int!) "
                 "{ addUserToGroup(userId: $u, groupId: $g) { __typename } }")
 DELETE_USER = "mutation($u: String!) { deleteUser(userId: $u) { __typename } }"
-GROUPS_QUERY = "query { groups { id displayName } }"
+GROUPS_QUERY = "query { groups { id displayName uuid } }"
 USER_GROUPS_QUERY = "query($u: String!) { user(userId: $u) { id groups { id displayName } } }"
 USERS_QUERY = "query { users { id } }"
 USERS_DETAIL_QUERY = "query { users { id uuid displayName email creationDate groups { id displayName } } }"
@@ -184,8 +184,8 @@ def lldap_list_users() -> list:
     return out
 
 
-def lldap_list_groups() -> list:
-    """Return all non-reserved groups from LLDAP sorted by name."""
+def lldap_list_groups(include_reserved: bool = False) -> list:
+    """Return groups from LLDAP sorted by name (non-reserved only by default)."""
     data = _graphql(GROUPS_QUERY, {}) or {}
     groups = data.get("groups") or []
     out = []
@@ -195,9 +195,19 @@ def lldap_list_groups() -> list:
         except (KeyError, TypeError, ValueError):
             continue
         name = str(g.get("displayName") or "").strip()
-        if not name or _is_reserved_group(gid, name):
+        if not name:
             continue
-        out.append({"id": gid, "name": name})
+        reserved = _is_reserved_group(gid, name)
+        if reserved and not include_reserved:
+            continue
+        row = {
+            "id": gid,
+            "name": name,
+            "uuid": str(g.get("uuid") or "").strip().lower(),
+        }
+        if include_reserved:
+            row["protected"] = reserved
+        out.append(row)
     out.sort(key=lambda row: (row["name"].lower(), row["id"]))
     return out
 
@@ -223,26 +233,41 @@ def lldap_group_map() -> dict:
     return mapping
 
 
+class GroupNotFoundError(LookupError):
+    """Raised when a group reference genuinely does not exist in LLDAP."""
+
+
 def group_id_for(reference: str):
     ref = (reference or "").strip()
     if not ref:
-        raise LookupError("no LLDAP group is set for this role")
+        raise GroupNotFoundError("no LLDAP group is set for this role")
     if ref.isdigit():
         if not ref.isascii():
-            raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+            raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
         gid = int(ref)
         if gid <= 0:
-            raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+            raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
         return gid
+    # Resolve immutable group UUID first (survives group renames in LLDAP).
+    ref_lower = ref.lower()
+    if len(ref_lower) == 36 and ref_lower.count("-") == 4:
+        try:
+            groups = (_graphql(GROUPS_QUERY, {}) or {}).get("groups") or []
+        except Exception as e:
+            raise LookupError(f"could not read directory groups ({type(e).__name__})") from e
+        for g in groups:
+            if str(g.get("uuid") or "").strip().lower() == ref_lower:
+                return int(g["id"])
+        raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
     try:
         mapping = lldap_group_map()
     except Exception as e:
         raise LookupError(
             f"impossible de lire les groupes de l'annuaire ({type(e).__name__}) : "
             "the group must be given by its numeric ID") from e
-    found = mapping.get(ref.lower())
+    found = mapping.get(ref_lower)
     if found is None:
-        raise LookupError(f"group \"{ref}\" does not exist in LLDAP")
+        raise GroupNotFoundError(f"group \"{ref}\" does not exist in LLDAP")
     return found
 
 

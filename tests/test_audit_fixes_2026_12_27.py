@@ -63,7 +63,6 @@ def test_invalid_urls_return_400_and_never_corrupt_settings(admin, app_module):
             ("lldap_url", "ldap://lldap:notaport"),
             ("app_url", "https://[::1"),
             ("logo_url", "https://[::1"),
-            ("service_url", "http://plain.example.org"),
             ("login_url", "javascript:alert(1)"),
             ("app_url", "https://evil.com\\@auth.example.org")):
         r = admin.post("/admin/settings", data={field: value},
@@ -456,7 +455,6 @@ def test_settings_page_has_novalidate_and_no_literal_name(admin):
     page = admin.get("/admin/settings", environ_base=LOCAL).data.decode()
     assert "novalidate" in page
     assert "Shown as “Open {name}”" not in page
-    assert "Open e.g. Media library" in page
 
 
 def test_css_hidden_attribute_rule_exists():
