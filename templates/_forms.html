@@ -54,7 +54,7 @@
   {% set current_index = {"form": 1, "verify": 2, "done": 3}[current] %}
   <li class="{{ 'is-done' if index < current_index else ('is-current' if index == current_index else '') }}"
       {%- if index == current_index %} aria-current="step"{% endif %}>
-    <span class="step-dot" aria-hidden="true">{% if index < current_index %}✓{% else %}{{ index }}{% endif %}</span>
+    <span class="step-dot" aria-hidden="true">{% if index < current_index %}<svg viewBox="0 0 12 12"><path d="M2 6.25 4.75 9 10 3"/></svg>{% else %}<span>{{ index }}</span>{% endif %}</span>
     <span class="step-label">{{ label }}</span>
   </li>
   {% endfor %}
