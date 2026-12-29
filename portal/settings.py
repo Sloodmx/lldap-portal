@@ -135,7 +135,8 @@ ENV_DEFAULTS = {
     "turnstile_site_key": _env("TURNSTILE_SITE_KEY"),
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
     "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
-    "password_reset_enabled": False,
+    # Off by default, but on for installs set up only with environment variables.
+    "password_reset_enabled": bool(_env("RESET_BIND_USER")),
     "notify_password_change": True,
     "session_epoch": 0,
 }

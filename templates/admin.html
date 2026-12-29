@@ -644,7 +644,7 @@
             </label>
           </div>
           <fieldset class="dependent-fields" data-depends-on="password_reset_enabled"{{ " disabled" if not values.password_reset_enabled }}>
-          <p class="hint">{{ _("Lets a user request, by email, a link to change their password. Uses a <strong>dedicated service account</strong> in LLDAP, with only the <code>lldap_password_manager</code> role. Password reset requires a <strong>public URL</strong> (General section).")|safe }}</p>
+          <p class="hint">{{ _("Lets a user request, by email, a link to change their password. Uses a <strong>dedicated service account</strong> in LLDAP, with only the <code>lldap_password_manager</code> role. Password reset requires a <strong>public URL</strong> (Network section).")|safe }}</p>
           <div class="grid">
             <div class="field">
               <label for="reset_bind_user">{{ _("Service account") }}</label>
