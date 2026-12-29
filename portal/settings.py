@@ -135,6 +135,8 @@ ENV_DEFAULTS = {
     "turnstile_site_key": _env("TURNSTILE_SITE_KEY"),
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
     "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
+    # Off by default, but on for installs set up only with environment variables.
+    "password_reset_enabled": bool(_env("RESET_BIND_USER")),
     "notify_password_change": True,
     "session_epoch": 0,
 }
@@ -195,6 +197,7 @@ TURNSTILE_SITE_KEY = ""
 TURNSTILE_SECRET_KEY = ""
 AUDIT_LOG_FORMATS = ("text", "json")
 AUDIT_LOG_FORMAT = "text"
+PASSWORD_RESET_ENABLED = False
 NOTIFY_PASSWORD_CHANGE = True
 SESSION_EPOCH = 0
 ACCOUNTS_PATH = os.environ.get("ACCOUNTS_PATH") or os.path.join(DATA_DIR, "accounts.json")
@@ -402,6 +405,10 @@ def load_settings() -> dict:
         for key in ENV_DEFAULTS:
             if key in stored:
                 cfg[key] = _coerce(key, stored[key])
+        if "password_reset_enabled" not in stored:
+            # Existing installs created before this setting existed expect
+            # built-in password reset to stay enabled on upgrade.
+            cfg["password_reset_enabled"] = True
     return cfg
 
 
@@ -459,7 +466,7 @@ def _apply_settings(cfg: dict):
     global RESET_BIND_USER, RESET_BIND_DN, RESET_BIND_PASSWORD
     global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL, SERVICE_URL, SERVICE_LABEL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
-    global AUDIT_LOG_FORMAT, NOTIFY_PASSWORD_CHANGE, SESSION_EPOCH
+    global AUDIT_LOG_FORMAT, PASSWORD_RESET_ENABLED, NOTIFY_PASSWORD_CHANGE, SESSION_EPOCH
 
     APP_NAME = cfg["app_name"] or "LLDAP Portal"
     LOGO_URL = (cfg["logo_url"] or "").strip()
@@ -550,6 +557,7 @@ def _apply_settings(cfg: dict):
     TURNSTILE_SECRET_KEY = (cfg["turnstile_secret_key"] or "").strip()
     AUDIT_LOG_FORMAT = (cfg["audit_log_format"]
                         if cfg["audit_log_format"] in AUDIT_LOG_FORMATS else "text")
+    PASSWORD_RESET_ENABLED = bool(cfg.get("password_reset_enabled", False))
     NOTIFY_PASSWORD_CHANGE = bool(cfg["notify_password_change"])
     try:
         SESSION_EPOCH = int(cfg["session_epoch"] or 0)
@@ -569,7 +577,7 @@ def config_status(cfg: dict = None) -> list:
     smtp_ok = bool(cfg["smtp_host"] and (cfg["smtp_from"] or cfg["smtp_user"]))
     ldap_ok = bool(cfg["lldap_url"] and cfg["lldap_base_dn"]
                    and cfg["lldap_admin_username"] and cfg["lldap_admin_password"])
-    return [
+    items = [
         ("Public URL", bool(cfg["app_url"])),
         ("Email sending (SMTP)", smtp_ok),
         ("LDAP directory", ldap_ok),
@@ -578,11 +586,15 @@ def config_status(cfg: dict = None) -> list:
               and cfg["lldap_admin_password"])),
         ("Administrator password", bool(cfg["admin_password_hash"])),
         ("Invitation roles", bool(resolve_roles(cfg))),
-        ("Password reset",
-         bool(cfg["reset_bind_user"] and cfg["reset_bind_password"]
-              and cfg["app_url"] and cfg["lldap_url"] and cfg["lldap_base_dn"]
-              and smtp_ok)),
     ]
+    if cfg.get("password_reset_enabled"):
+        items.append((
+            "Password reset",
+            bool(cfg["reset_bind_user"] and cfg["reset_bind_password"]
+                 and cfg["app_url"] and cfg["lldap_url"] and cfg["lldap_base_dn"]
+                 and smtp_ok),
+        ))
+    return items
 
 
 def roles_status(cfg: dict = None) -> list:

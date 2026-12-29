@@ -567,6 +567,8 @@ def admin_save_settings():
     log_format = (form.get("audit_log_format") or "").strip()
     if log_format in AUDIT_LOG_FORMATS:
         cfg["audit_log_format"] = log_format
+    if "password_reset_enabled_present" in form:
+        cfg["password_reset_enabled"] = form.get("password_reset_enabled") == "1"
     if "notify_password_change_present" in form:
         cfg["notify_password_change"] = form.get("notify_password_change") == "1"
 

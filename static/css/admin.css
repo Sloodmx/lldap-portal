@@ -584,6 +584,21 @@ select.input {
 .toggle input:checked + .toggle-track::after { transform: translateX(1.1rem); }
 .toggle input:focus-visible + .toggle-track { box-shadow: var(--focus-ring); }
 
+.dependent-fields {
+  border: 0; padding: 0; margin: 0; min-width: 0;
+  display: grid; gap: inherit;
+  transition: opacity .15s ease;
+}
+.dependent-fields:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.dependent-fields:disabled .input,
+.dependent-fields:disabled .toggle,
+.dependent-fields:disabled label {
+  cursor: not-allowed;
+}
+
 .note {
   padding: .9rem 1rem;
   border-radius: var(--radius);

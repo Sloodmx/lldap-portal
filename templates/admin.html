@@ -575,6 +575,8 @@
                         placeholder="{{ _('Hello {name}, here is your verification code for {app}:') }}">{{ values.mail_code_body }}</textarea>
               <span class="hint">{{ _("The code is always shown in the email, the validity sentence is kept.") }}</span>
             </div>
+            <fieldset class="dependent-fields field--wide" data-depends-on="password_reset_enabled"
+                      data-disabled-title="{{ _('Enable built-in password reset in the Password reset tab to edit these.') }}"{% if not values.password_reset_enabled %} disabled title="{{ _('Enable built-in password reset in the Password reset tab to edit these.') }}"{% endif %}>
             <div class="field field--wide">
               <label for="mail_reset_subject">{{ _("Password reset email: subject") }}</label>
               <input class="input" type="text" id="mail_reset_subject" name="mail_reset_subject" maxlength="150"
@@ -586,6 +588,7 @@
                         placeholder="{{ _('Hello {name}, you asked to reset your {app} password. Click the button below:') }}">{{ values.mail_reset_body }}</textarea>
               <span class="hint">{{ _("The reset button and the link are always added to the email.") }}</span>
             </div>
+            </fieldset>
           </div>
         </section>
       </div>
@@ -632,7 +635,16 @@
       <div class="tab-panel" id="panel-reset">
         <section class="group">
           <h2>{{ _("Password reset") }}</h2>
-          <p class="hint">{{ _("Lets a user request, by email, a link to change their password. Uses a <strong>dedicated service account</strong> in LLDAP, with only the <code>lldap_password_manager</code> role. Password reset requires a <strong>public URL</strong> (General section).")|safe }}</p>
+          <p class="hint">{{ _("If your identity provider (for example Authelia, Authentik, or Keycloak) already handles password resets, you can leave this turned off.") }}</p>
+          <div class="field">
+            <input type="hidden" name="password_reset_enabled_present" value="1">
+            <label class="choice">
+              <input type="checkbox" id="password_reset_enabled" name="password_reset_enabled" value="1" {{ "checked" if values.password_reset_enabled }}>
+              <span>{{ _("Enable built-in password reset") }}</span>
+            </label>
+          </div>
+          <fieldset class="dependent-fields" data-depends-on="password_reset_enabled"{{ " disabled" if not values.password_reset_enabled }}>
+          <p class="hint">{{ _("Lets a user request, by email, a link to change their password. Uses a <strong>dedicated service account</strong> in LLDAP, with only the <code>lldap_password_manager</code> role. Password reset requires a <strong>public URL</strong> (Network section).")|safe }}</p>
           <div class="grid">
             <div class="field">
               <label for="reset_bind_user">{{ _("Service account") }}</label>
@@ -668,6 +680,7 @@
             <span>{{ _("Email the user when their password is changed") }}
               <span class="hint">{{ _("Includes the date and IP address, with a link to react if it was not them.") }}</span></span>
           </label>
+          </fieldset>
         </section>
       </div>
 

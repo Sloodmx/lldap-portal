@@ -204,7 +204,7 @@ All optional. Most settings only pre-fill the configuration until it is first sa
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TIMEOUT` | Email |
 | `LLDAP_URL`, `LLDAP_BASE_DN`, `LLDAP_HTTP_URL`, `LLDAP_ADMIN_USERNAME`, `LLDAP_ADMIN_PASSWORD`, `LDAP_TIMEOUT` | Directory |
 | `LDAP_CA_FILE`, `LDAP_TLS_VERIFY` | `ldaps://` only, always read from the environment: CA file to trust, and `false` to skip certificate verification (not recommended) |
-| `RESET_BIND_USER`, `RESET_BIND_PASSWORD`, `RESET_ALLOWED_GROUPS`, `RESET_COOLDOWN_SECONDS`, `LOGIN_URL` | Password reset |
+| `RESET_BIND_USER`, `RESET_BIND_PASSWORD`, `RESET_ALLOWED_GROUPS`, `RESET_COOLDOWN_SECONDS`, `LOGIN_URL` | Password reset (setting `RESET_BIND_USER` also turns the feature on) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Anti-bot |
 | `AUDIT_LOG_FORMAT` | `text` (default) or `json` |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` | Pre-set admin account (hash only) |

@@ -6,7 +6,7 @@ import secrets
 import threading
 import time
 
-from flask import make_response, redirect, render_template, request, url_for
+from flask import abort, make_response, redirect, render_template, request, url_for
 from i18n import t
 
 from portal.webapp import app
@@ -88,12 +88,16 @@ def password_rules() -> list:
 
 @app.route("/password-reset", methods=["GET"])
 def forgot_password():
+    if not _conf.PASSWORD_RESET_ENABLED:
+        abort(404)
     return _forgot_page()
 
 
 @app.route("/password-reset", methods=["POST"])
 @limiter.limit("5 per minute; 10 per hour; 20 per day")
 def forgot_password_submit():
+    if not _conf.PASSWORD_RESET_ENABLED:
+        abort(404)
     ip = get_client_ip()
     if not _origin_ok():
         audit("reset_request", "origin_rejected", ip)
@@ -128,6 +132,8 @@ def forgot_password_submit():
 @app.route("/reset/<token>", methods=["GET", "POST"])
 @limiter.limit("20 per minute; 60 per hour")
 def reset_password(token):
+    if not _conf.PASSWORD_RESET_ENABLED:
+        abort(404)
     ip = get_client_ip()
 
     if not RESET_TOKEN_RE.fullmatch(token):

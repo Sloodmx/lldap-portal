@@ -63,6 +63,21 @@
       if (!menu.contains(event.target)) menu.removeAttribute("open");
     });
   });
+  // Enable/disable dependent fieldsets when their master checkbox changes.
+  document.querySelectorAll("fieldset[data-depends-on]").forEach(function (fieldset) {
+    var control = document.getElementById(fieldset.getAttribute("data-depends-on"));
+    if (!control) return;
+    var disabledTitle = fieldset.getAttribute("data-disabled-title");
+    function sync() {
+      fieldset.disabled = !control.checked;
+      if (disabledTitle) {
+        if (fieldset.disabled) fieldset.setAttribute("title", disabledTitle);
+        else fieldset.removeAttribute("title");
+      }
+    }
+    control.addEventListener("change", sync);
+    sync();
+  });
 
   // Prompt for current administrator password when saving sensitive settings.
   document.addEventListener("DOMContentLoaded", function () {
