@@ -130,7 +130,8 @@ def test_privileged_account_is_refused(app_module, admin, monkeypatch):
     assert app_module.get_account("sneaky")["state"] == "active"
 
 
-def test_unknown_account_is_404(admin):
+def test_unknown_account_is_404(app_module, admin, monkeypatch):
+    monkeypatch.setattr(app_module, "_graphql", lambda q, v: {"users": [], "groups": []})
     r = admin.post("/admin/accounts/00000000-0000-0000-0000-000000000099/delete",
                    data={"confirm_username": "ghost"},
                    environ_base=LOCAL, headers=ORIGIN)

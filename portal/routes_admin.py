@@ -32,8 +32,8 @@ from portal.storage import (
     list_invites, purge_inactive_invites, regenerate_invite, remove_accounts, revoke_all_invites,
     revoke_invite, set_account_state)
 from portal.directory import (
-    ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, USER_GROUPS_QUERY, _graphql,
-    _guard_managed_user, _is_reserved_group, group_id_for, lldap_list_groups,
+    ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, _graphql,
+    _guard_managed_user, _is_reserved_group, lldap_list_groups,
     lldap_list_users, sync_accounts)
 from portal.mail import _smtp_error_detail, send_test_email
 from portal.reset import forget_resets
@@ -922,6 +922,11 @@ def admin_regenerate_invite(inv_id):
     return redirect(url_for("admin_home"))
 
 
+def _lldap_down_page():
+    return _admin_accounts_page(
+        error=t("LLDAP could not be reached. Try again in a few moments."), status=502)
+
+
 def _managed_account_or_404(user_uuid: str):
     """Resolve an account strictly by its immutable LLDAP UUID.
 
@@ -933,7 +938,7 @@ def _managed_account_or_404(user_uuid: str):
     try:
         users = lldap_list_users()
     except Exception:
-        abort(404)
+        abort(_lldap_down_page())
     for u in users:
         if (u.get("uuid") or "").lower() == raw:
             username = u["username"]
@@ -972,7 +977,8 @@ def _build_account_row(u: dict, portal_by_user: dict) -> dict:
     }
 
 
-def _granted_group_ids(acc: dict, available_groups: list = None) -> set:
+def _granted_group_ids(acc: dict, available_groups: list) -> set:
+    """Groups the portal gave to this account, resolved against the live group list."""
     if not acc:
         return set()
     granted = set()
@@ -983,33 +989,26 @@ def _granted_group_ids(acc: dict, available_groups: list = None) -> set:
             pass
     by_uuid = {}
     by_name = {}
-    if available_groups is not None:
-        for g in available_groups:
-            gid = g.get("id")
-            if gid is None:
-                continue
-            if g.get("uuid"):
-                by_uuid[str(g["uuid"]).strip().lower()] = int(gid)
-            if g.get("name"):
-                by_name[str(g["name"]).strip().lower()] = int(gid)
+    for g in available_groups:
+        gid = g.get("id")
+        if gid is None:
+            continue
+        if g.get("uuid"):
+            by_uuid[str(g["uuid"]).strip().lower()] = int(gid)
+        if g.get("name"):
+            by_name[str(g["name"]).strip().lower()] = int(gid)
     for app_key in acc.get("apps") or []:
         role = _conf.APP_GROUPS.get(app_key)
         ref = (role["group"] if role is not None else app_key or "").strip()
         if not ref:
             continue
-        if available_groups is not None:
-            ref_lower = ref.lower()
-            if ref.isdigit() and ref.isascii() and int(ref) > 0:
-                granted.add(int(ref))
-            elif ref_lower in by_uuid:
-                granted.add(by_uuid[ref_lower])
-            elif ref_lower in by_name:
-                granted.add(by_name[ref_lower])
-        else:
-            try:
-                granted.add(group_id_for(ref))
-            except LookupError:
-                pass
+        ref_lower = ref.lower()
+        if ref.isdigit() and ref.isascii() and int(ref) > 0:
+            granted.add(int(ref))
+        elif ref_lower in by_uuid:
+            granted.add(by_uuid[ref_lower])
+        elif ref_lower in by_name:
+            granted.add(by_name[ref_lower])
     return granted
 
 
@@ -1041,7 +1040,7 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
                     acc["granted_groups"] = []
                 break
     except Exception:
-        lldap_loaded = False
+        return _lldap_down_page()
     if acc is None:
         abort(404)
     return make_response(render_template(
@@ -1139,7 +1138,8 @@ def admin_account_remove_access(user_uuid):
             status=400)
     try:
         current_groups = _guard_managed_user(username)
-        granted_ids = _granted_group_ids(acc)
+        # Raises when LLDAP is down, so a failed lookup is never reported as a success.
+        granted_ids = _granted_group_ids(acc, lldap_list_groups())
         removed = []
         for gid, name in current_groups:
             if gid in granted_ids and not _is_reserved_group(gid, name):

@@ -378,7 +378,7 @@
           <label for="del-{{ acc.username }}" class="hint">{{ _("Type") }} <code>{{ acc.username }}</code> {{ _("to permanently delete the account from LLDAP:") }}</label>
           <div class="ticket-link">
             <input class="input confirm-input" id="del-{{ acc.username }}" name="confirm_username"
-                   autocomplete="off" spellcheck="false" required pattern="{{ acc.username|e }}">
+                   autocomplete="off" spellcheck="false" required>
             <button type="submit" class="btn btn--danger">{{ _("Delete account") }}</button>
           </div>
         </form>

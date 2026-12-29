@@ -422,4 +422,7 @@ FR_EXTRA = {
     "Strip granted": "Retirer les groupes accordés",
     "Type": "Tape",
     "to permanently delete the account from LLDAP:": "pour supprimer définitivement le compte de LLDAP :",
+    "Invalid group selection.": "Sélection de groupes invalide.",
+    "Reserved LLDAP groups cannot be changed here.": "Les groupes réservés de LLDAP ne peuvent pas être modifiés ici.",
+    "Unknown or reserved group selected.": "Groupe inconnu ou réservé sélectionné.",
 }

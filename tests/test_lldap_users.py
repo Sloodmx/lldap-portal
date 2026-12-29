@@ -249,3 +249,49 @@ def test_strip_granted_confirm_lists_only_portal_granted_groups(app_module, admi
     assert "Strip granted" in body
     assert "Remove marco from these portal-granted groups: jellyfin?" in body
     assert "portal-granted groups: jellyfin, manual-only" not in body
+
+
+def _fail_on(app_module, monkeypatch, needle):
+    working = app_module._graphql
+
+    def flaky(query, variables):
+        if needle in query:
+            raise OSError("LLDAP down")
+        return working(query, variables)
+
+    monkeypatch.setattr(app_module, "_graphql", flaky)
+
+
+def test_strip_granted_is_not_reported_done_when_groups_cannot_be_read(app_module, admin, monkeypatch):
+    # Account recorded before group_ids existed: the group list is needed.
+    app_module.record_account({"username": "luca", "email": "luca@example.org",
+                               "invite_id": "x", "apps": ["media"]}, "203.0.113.4")
+    media = {"id": 7, "displayName": "media"}
+    _setup_fake_lldap(app_module, monkeypatch,
+                      [{"id": "luca", "uuid": LUCA_UID, "groups": [media]}], [media])
+    _fail_on(app_module, monkeypatch, "query { groups")
+    r = admin.post(f"/admin/accounts/{LUCA_UID}/remove-access", environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 502
+    assert app_module.get_account("luca")["state"] == "active"
+
+
+def test_lldap_down_is_not_shown_as_not_found(app_module, admin):
+    url = f"/admin/accounts/{LUCA_UID}"
+    assert admin.get(url, environ_base=LOCAL).status_code == 502
+    r = admin.post(f"{url}/delete", data={"confirm_username": "luca"},
+                   environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 502
+
+
+def test_delete_confirmation_accepts_any_username(app_module, admin, monkeypatch):
+    name = "alice+tv@example.org"
+    calls = []
+    _setup_fake_lldap(app_module, monkeypatch,
+                      [{"id": name, "uuid": EMAIL_UID, "groups": []}], [], calls)
+    page = admin.get(f"/admin/accounts/{EMAIL_UID}", environ_base=LOCAL).data.decode()
+    field = page.split('name="confirm_username"')[1].split(">")[0]
+    assert "pattern" not in field   # a username is not a valid regular expression
+    r = admin.post(f"/admin/accounts/{EMAIL_UID}/delete", data={"confirm_username": name},
+                   environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 302
+    assert any("deleteUser" in q for q, _ in calls)
