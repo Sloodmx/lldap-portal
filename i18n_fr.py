@@ -379,4 +379,12 @@ FR_EXTRA = {
     "An account with this username or email already exists.": "Un compte avec ce nom d'utilisateur ou cette adresse email existe déjà.",
     "This invitation can no longer be regenerated.": "Cette invitation ne peut plus être régénérée.",
     "Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy.": "Réseaux autorisés à transmettre la vraie adresse du visiteur et le schéma HTTPS (X-Forwarded-Proto, Host) depuis Cloudflare ou un proxy inverse.",
+    "Public access": "Accès public",
+    "Reverse proxy": "Proxy inverse",
+    "Trusted proxies": "Proxys de confiance",
+    "Invalid sender email address.": "Adresse email d'expédition invalide.",
+    "Confirm your password": "Confirme ton mot de passe",
+    "Enter your current administrator password to change: {fields}.": "Entre ton mot de passe administrateur actuel pour modifier : {fields}.",
+    "Enter your current administrator password to save these changes.": "Entre ton mot de passe administrateur actuel pour enregistrer ces modifications.",
+    "Confirm and save": "Confirmer et enregistrer",
 }

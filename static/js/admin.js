@@ -72,6 +72,8 @@
 
     var pwInput = document.getElementById("step-up-password");
     var hiddenPw = form.querySelector("input[name='admin_current_password']");
+    var fallback = form.querySelector("[data-step-up-fallback]");
+    if (fallback) fallback.hidden = true;
     var summary = document.getElementById("step-up-summary");
     var confirmBtn = document.getElementById("step-up-confirm");
     var cancelBtn = document.getElementById("step-up-cancel");

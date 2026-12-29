@@ -490,7 +490,7 @@
             <label for="app_url">{{ _("Public URL") }}</label>
             <input class="input" type="url" id="app_url" name="app_url" maxlength="200"
                    placeholder="https://invite.example.com" value="{{ values.app_url }}"
-                   data-step-up="{{ _('Public URL') }}" data-initial="{{ values.app_url }}">
+                   data-step-up="{{ _('Public URL') }}" data-initial="{{ saved.app_url }}">
             <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used.") }}</span>
           </div>
         </section>
@@ -500,7 +500,7 @@
             <label for="trusted_proxies">{{ _("Trusted proxies (CIDR)") }}</label>
             <input class="input mono" type="text" id="trusted_proxies" name="trusted_proxies" maxlength="400"
                    placeholder="10.0.0.0/8, 172.16.0.0/12" value="{{ values.trusted_proxies }}"
-                   data-step-up="{{ _('Trusted proxies') }}" data-initial="{{ values.trusted_proxies }}">
+                   data-step-up="{{ _('Trusted proxies') }}" data-initial="{{ saved.trusted_proxies }}">
             <span class="hint">{{ _("Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy.") }}</span>
           </div>
         </section>
@@ -729,11 +729,17 @@
         <section class="group">
           <h2>{{ _("Administrator access") }}</h2>
           <div class="grid">
-            <div class="field field--wide">
+            <div class="field">
               <label for="admin_username">{{ _("Administrator username") }}</label>
               <input class="input" type="text" id="admin_username" name="admin_username" minlength="3" maxlength="32"
                      pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" value="{{ values.admin_username }}"
-                     data-step-up="{{ _('Administrator username') }}" data-initial="{{ values.admin_username }}">
+                     data-step-up="{{ _('Administrator username') }}" data-initial="{{ saved.admin_username }}">
+            </div>
+            <div class="field" data-step-up-fallback>
+              <label for="admin_current_password">{{ _("Current administrator password") }}</label>
+              <input class="input" type="password" id="admin_current_password" name="admin_current_password"
+                     maxlength="256" autocomplete="current-password">
+              <span class="hint">{{ _("Enter the current administrator password to change the administrator username, password, public URL or trusted proxies.") }}</span>
             </div>
             <div class="field">
               <label for="admin_new_password">{{ _("New administrator password") }}</label>
@@ -796,7 +802,6 @@
         </section>
       </div>
 
-      <input type="hidden" name="admin_current_password" value="">
       <div class="savebar">
         <span class="hint">{{ _("Changes apply as soon as they are saved.") }}</span>
         <button type="submit" class="btn btn--primary">{{ _("Save configuration") }}</button>
