@@ -453,7 +453,7 @@ FR_EXTRA = {
     "Back to Groups": "Retour aux groupes",
     "Group details": "Détails du groupe",
     "Friendly label (optional)": "Libellé convivial (optionnel)",
-    "Shown to guests on the signup page and alongside the group name in Invitations.": "Affiché aux invités sur la page d'inscription et à côté du nom du groupe dans Invitations.",
+    "Only visible to administrators, next to the group name in Invitations. Guests never see it.": "Visible uniquement par les administrateurs, à côté du nom du groupe dans Invitations. Les invités ne le voient jamais.",
     "Service links (optional)": "Liens de service (optionnel)",
     "Buttons shown to guests on the confirmation screen after they sign up with this group (e.g. Jellyfin, BookOrbit).": "Boutons affichés aux invités sur l'écran de confirmation après leur inscription avec ce groupe (ex. Jellyfin, BookOrbit).",
     "Button label": "Libellé du bouton",
