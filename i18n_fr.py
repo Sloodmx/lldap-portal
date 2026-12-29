@@ -465,4 +465,9 @@ FR_EXTRA = {
     "Add link": "Ajouter un lien",
     "Save group": "Enregistrer le groupe",
     "No users in this group.": "Aucun utilisateur dans ce groupe.",
+    "Welcome to {app}": "Bienvenue sur {app}",
+    'Hello <strong style="color:{tcolor};">{name}</strong>, your {app} account is ready. Keep this email handy to access the services available to you:': 'Bonjour <strong style="color:{tcolor};">{name}</strong>, ton compte {app} est prêt. Garde cet email sous la main pour accéder aux services disponibles :',
+    "Sign in with your username <strong>{name}</strong> and the password you chose.": "Connecte-toi avec ton nom d'utilisateur <strong>{name}</strong> et le mot de passe que tu as choisi.",
+    "Hello {name},\n\nYour {app} account is ready. Keep this email handy to access the services available to you:\n\n{links}\n\nSign in with your username {name} and the password you chose.": "Bonjour {name},\n\nTon compte {app} est prêt. Garde cet email sous la main pour accéder aux services disponibles :\n\n{links}\n\nConnecte-toi avec ton nom d'utilisateur {name} et le mot de passe que tu as choisi.",
+    "[{app}] Your account is ready": "[{app}] Ton compte est prêt",
 }

@@ -330,3 +330,96 @@ def send_password_changed_email(to_email: str, username: str, ip: str, lang: str
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))
     _smtp_send(to_email, msg.as_string())
+
+
+def send_welcome_email(to_email: str, username: str, service_links: list,
+                       login_url: str = "", lang: str = None):
+    to_email = to_email.strip()
+    if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
+        raise ValueError(t("Invalid email address.", lang=lang))
+    doc_lang = lang if lang in SUPPORTED_LANGS else get_lang()
+    safe_app = html.escape(_conf.APP_NAME)
+    safe_name = html.escape(username)
+    c = _conf.MAIL_COLORS
+
+    clean_links = []
+    for item in service_links or []:
+        url = (item.get("url") or "").strip()
+        if not url.startswith(("https://", "http://")):
+            continue
+        label = (item.get("label") or "").strip()
+        clean_links.append({"label": label, "url": url})
+
+    if not clean_links and login_url and login_url.strip().startswith(("https://", "http://")):
+        clean_links.append({"label": "", "url": login_url.strip(), "is_login": True})
+
+    if not clean_links:
+        return
+
+    title = t("Welcome to {app}", lang=doc_lang, app=_conf.APP_NAME)
+    intro = t(
+        'Hello <strong style="color:{tcolor};">{name}</strong>, your {app} account is ready. Keep this email handy to access the services available to you:',
+        lang=doc_lang, name=safe_name, app=safe_app, tcolor=c["text"])
+    hint = t("Sign in with your username <strong>{name}</strong> and the password you chose.",
+             lang=doc_lang, name=safe_name)
+
+    buttons_html = []
+    plain_lines = []
+    for item in clean_links:
+        url = item["url"]
+        safe_url = html.escape(url, quote=True)
+        if item.get("is_login"):
+            btn_text = t("Sign in", lang=doc_lang)
+        elif item["label"]:
+            btn_text = t("Open {name}", lang=doc_lang, name=item["label"])
+        else:
+            btn_text = url
+        safe_btn = html.escape(btn_text)
+        buttons_html.append(
+            f'<p style="text-align:center;margin:0 0 12px 0;">'
+            f'<a href="{safe_url}" target="_blank" '
+            f'style="background-color:{c["accent"]};border:1px solid {c["accent"]};'
+            f'border-radius:6px;color:{c["text"]};display:inline-block;'
+            f'font-family:Arial,sans-serif;font-size:15px;font-weight:bold;'
+            f'padding:12px 28px;text-decoration:none;">{safe_btn}</a></p>'
+        )
+        if item.get("is_login"):
+            plain_lines.append(f"- {t('Sign in', lang=doc_lang)}: {url}")
+        elif item["label"]:
+            plain_lines.append(f"- {item['label']}: {url}")
+        else:
+            plain_lines.append(f"- {url}")
+
+    links_html = "\n".join(buttons_html)
+    links_text = "\n".join(plain_lines)
+
+    html_body = f"""<!DOCTYPE html>
+<html lang="{doc_lang}">
+<head><meta charset="UTF-8"><title>{html.escape(title)}</title></head>
+<body style="margin:0;padding:0;background-color:{c['outer']};font-family:'Segoe UI',Arial,sans-serif;color:{c['text']};">
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:{c['outer']};padding:40px 0;">
+<tr><td align="center">
+<table border="0" cellpadding="0" cellspacing="0" width="500" style="background-color:{c['background']};border:1px solid {c['accent']};border-radius:12px;">
+{_logo_block(safe_app)}
+<tr><td style="padding:10px 40px 30px 40px;">
+<h2 style="color:{c['text']};font-size:20px;font-weight:bold;margin:0 0 15px 0;text-transform:uppercase;letter-spacing:1px;">{html.escape(title)}</h2>
+<p style="color:{c['text']};font-size:15px;line-height:1.5;margin:0 0 20px 0;">{intro}</p>
+{links_html}
+<p style="color:#888888;font-size:13px;line-height:1.5;margin:18px 0 0 0;">{hint}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+    text_body = t(
+        "Hello {name},\n\nYour {app} account is ready. Keep this email handy to access the services available to you:\n\n{links}\n\nSign in with your username {name} and the password you chose.",
+        lang=doc_lang, name=username, app=_conf.APP_NAME, links=links_text)
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = t("[{app}] Your account is ready", lang=doc_lang, app=_conf.APP_NAME)
+    msg["From"] = formataddr((_conf.APP_NAME, _conf.SMTP_FROM or _conf.SMTP_USER))
+    msg["To"] = to_email
+    msg.attach(MIMEText(text_body, "plain", "utf-8"))
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
+    _smtp_send(to_email, msg.as_string())
