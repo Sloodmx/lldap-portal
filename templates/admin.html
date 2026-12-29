@@ -242,11 +242,11 @@
     <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached, showing only accounts known to the portal.") }}</div>
     {% endif %}
     <p class="lede">
-      {{ _("All users currently in LLDAP. Edit group memberships, remove access (strips every non-built-in group while keeping the account), or delete an account for good. Administrator and service accounts are always protected.") }}<br>
+      {{ _("All users currently in LLDAP. Edit group memberships, strip portal-granted groups while keeping the account, or delete an account for good. Administrator and service accounts are always protected.") }}<br>
       {% if lldap_web_url %}
-      {{ _("Create or rename users in") }} <a href="{{ lldap_web_url }}" target="_blank" rel="noopener noreferrer">LLDAP</a> {{ _("or by") }} <a href="{{ url_for('admin_home') }}">{{ _("sending a link") }}</a>.
+      {{ _("Create users in") }} <a href="{{ lldap_web_url }}" target="_blank" rel="noopener noreferrer">LLDAP</a> {{ _("or by") }} <a href="{{ url_for('admin_home') }}">{{ _("sending a link") }}</a>.
       {% else %}
-      {{ _("Create or rename users in LLDAP or by") }} <a href="{{ url_for('admin_home') }}">{{ _("sending a link") }}</a>.
+      {{ _("Create users in LLDAP or by") }} <a href="{{ url_for('admin_home') }}">{{ _("sending a link") }}</a>.
       {% endif %}
     </p>
 
