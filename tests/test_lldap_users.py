@@ -280,9 +280,15 @@ def test_groups_page_label_and_service_links(app_module, admin, monkeypatch):
     assert "Media (jellyfin)" in dash.data.decode()
     assert "Comics (comics)" in dash.data.decode()
 
-    # Clickable LLDAP link when configured; red banner when empty
-    assert 'href="http://lldap:17170"' in body
+    # The internal address is never a link; the public one is, once set
+    assert "http://lldap:17170" not in body
     assert "alert--error" not in body
+    app_module.update_settings({"lldap_public_url": "https://lldap.example.org"})
+    for path in ("/admin/groups", "/admin/accounts"):
+        page = admin.get(path, environ_base=LOCAL).data.decode()
+        assert 'href="https://lldap.example.org"' in page
+        assert "alert--error" not in page
+    # Red banner when the GraphQL URL is empty
     monkeypatch.setattr(app_module, "LLDAP_HTTP_URL", "")
     r_missing = admin.get("/admin/groups", environ_base=LOCAL)
     assert r_missing.status_code == 200

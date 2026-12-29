@@ -252,7 +252,7 @@
       </dl>
     </header>
     {{ alerts() }}
-    {% if not lldap_web_url %}
+    {% if not lldap_configured %}
     <div class="alert alert--error" role="alert">{{ _("LLDAP URL is not configured. Set the GraphQL/Web URL under Configuration → Directory.") }}</div>
     {% elif sync_failed %}
     <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached, showing only accounts known to the portal.") }}</div>
@@ -419,7 +419,7 @@
       </dl>
     </header>
     {{ alerts() }}
-    {% if not lldap_web_url %}
+    {% if not lldap_configured %}
     <div class="alert alert--error" role="alert">{{ _("LLDAP URL is not configured. Set the GraphQL/Web URL under Configuration → Directory.") }}</div>
     {% elif not lldap_loaded %}
     <div class="alert alert--warn" role="status">{{ _("LLDAP could not be reached. Groups cannot be loaded right now.") }}</div>
@@ -905,6 +905,12 @@
               <input class="input mono" type="text" id="lldap_http_url" name="lldap_http_url" maxlength="200"
                      placeholder="http://lldap:17170" value="{{ values.lldap_http_url }}">
               <span class="hint">{{ _("LLDAP web interface (HTTP, port 17170 by default), <strong>not</strong> the LDAP URL. The LDAP API can only read the directory and change a password, so the application creates the account here, adds it to the groups defined under “Roles”, and deletes it if a step fails. Enter the address as the container sees it (e.g. http://lldap:17170 in Docker).")|safe }}</span>
+            </div>
+            <div class="field field--wide">
+              <label for="lldap_public_url">{{ _("LLDAP public URL (optional)") }}</label>
+              <input class="input mono" type="text" id="lldap_public_url" name="lldap_public_url" maxlength="200"
+                     placeholder="https://lldap.example.com" value="{{ values.lldap_public_url }}">
+              <span class="hint">{{ _("Address you open in your browser to reach LLDAP. Used for the LLDAP links on the Accounts and Groups pages. Empty: no link is shown.") }}</span>
             </div>
             <div class="field">
               <label for="lldap_admin_username">{{ _("Technical account") }}</label>

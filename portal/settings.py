@@ -123,6 +123,7 @@ ENV_DEFAULTS = {
     "lldap_admin_username": _env("LLDAP_ADMIN_USERNAME", "admin"),
     "lldap_admin_password": _env("LLDAP_ADMIN_PASSWORD"),
     "lldap_http_url": _env("LLDAP_HTTP_URL"),
+    "lldap_public_url": _env("LLDAP_PUBLIC_URL"),
     "ldap_timeout": _env_int("LDAP_TIMEOUT", 5),
     "roles": "",
     "reset_bind_user": _env("RESET_BIND_USER"),
@@ -181,6 +182,7 @@ LDAP_PORT = 389
 LDAP_BASE_DN = ""
 LDAP_TIMEOUT = 5
 LLDAP_HTTP_URL = ""
+LLDAP_PUBLIC_URL = ""
 LLDAP_ADMIN_USERNAME = ""
 LDAP_BIND_DN = ""
 LDAP_BIND_PASSWORD = ""
@@ -463,6 +465,7 @@ def _apply_settings(cfg: dict):
     global MAIL_COLORS
     global TRUSTED_PROXY_NETS, ADMIN_USERNAME, ADMIN_PASSWORD_HASH
     global LDAP_USE_SSL, LDAP_HOST, LDAP_PORT, LDAP_BASE_DN, LDAP_TIMEOUT
+    global LLDAP_PUBLIC_URL
     global LLDAP_HTTP_URL, LLDAP_ADMIN_USERNAME, LDAP_BIND_DN, LDAP_BIND_PASSWORD
     global APP_GROUPS, APP_ROLES
     global RESET_BIND_USER, RESET_BIND_DN, RESET_BIND_PASSWORD
@@ -541,6 +544,7 @@ def _apply_settings(cfg: dict):
     LDAP_TIMEOUT = cfg["ldap_timeout"]
 
     LLDAP_HTTP_URL = (cfg["lldap_http_url"] or "").rstrip("/")
+    LLDAP_PUBLIC_URL = (cfg["lldap_public_url"] or "").strip()
     LLDAP_ADMIN_USERNAME = cfg["lldap_admin_username"]
     LDAP_BIND_DN = (f"uid={LLDAP_ADMIN_USERNAME},{LDAP_BASE_DN}"
                     if LLDAP_ADMIN_USERNAME and LDAP_BASE_DN else "")
