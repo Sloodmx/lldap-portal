@@ -291,7 +291,7 @@ def _smtp_summary() -> list:
     ]
 
 
-TAB_KEYS = ("general", "smtp", "ldap", "reset", "turnstile", "roles", "admin", "diag")
+TAB_KEYS = ("general", "network", "smtp", "ldap", "reset", "turnstile", "roles", "admin", "diag")
 
 
 def _requested_tab() -> str:
@@ -300,13 +300,16 @@ def _requested_tab() -> str:
 
 
 def _admin_settings_page(cfg=None, error=None, info=None, status=200,
-                         smtp_diagnostic=None):
-    cfg = cfg or get_settings()
+                         smtp_diagnostic=None, saved=None):
+    persisted = saved or get_settings()
+    cfg = cfg or persisted
     hidden_keys = set(SECRET_KEYS) | {"admin_password_hash"}
     shown = {k: ("" if k in hidden_keys else v) for k, v in cfg.items()}
+    saved_shown = {k: ("" if k in hidden_keys else v) for k, v in persisted.items()}
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="settings",
         values=shown,
+        saved=saved_shown,
         has_secret={k: bool(cfg[k]) for k in SECRET_KEYS},
         smtp_choices=SMTP_SECURITY_CHOICES,
         status_items=config_status(cfg),
@@ -509,7 +512,7 @@ def admin_save_settings():
     form = request.form
 
     def fail(message, status=400):
-        return _admin_settings_page(cfg, error=message, status=status)
+        return _admin_settings_page(cfg, error=message, status=status, saved=persisted)
 
     old_security = cfg["smtp_security"]
 
@@ -593,7 +596,7 @@ def admin_save_settings():
 
     if cfg["smtp_from"] and (len(cfg["smtp_from"]) > 254
                              or not EMAIL_RE.fullmatch(cfg["smtp_from"])):
-        return fail(t("Invalid email address."))
+        return fail(t("Invalid sender email address."))
 
     url_specs = (
         ("app_url", ("http", "https"), False, "Invalid public URL: e.g. https://auth.example.com"),

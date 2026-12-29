@@ -116,7 +116,6 @@ strong { font-weight: 600; }
 
 .content {
   width: 100%;
-  max-width: 72rem;
   overflow-x: clip;
   padding: 2.25rem clamp(1rem, 3vw, 2.75rem) 4rem;
 }
@@ -141,7 +140,7 @@ strong { font-weight: 600; }
   line-height: 1.15;
 }
 .page-meta { color: var(--muted); }
-.lede { max-width: 70ch; margin: -.5rem 0 1.5rem; color: var(--muted); }
+.lede { margin: -.5rem 0 1.5rem; color: var(--muted); }
 
 .counters { display: flex; gap: 2rem; }
 .counters div { display: flex; flex-direction: column-reverse; }
@@ -198,6 +197,7 @@ strong { font-weight: 600; }
   border-radius: var(--radius-lg);
   padding: 1.4rem;
 }
+.content > .panel + .panel { margin-top: 1.5rem; }
 .panel--flush { padding: 0; overflow: hidden; }
 .panel-title { font-size: 1.15rem; font-weight: 600; margin-bottom: 1rem; }
 .panel-bar {
@@ -491,6 +491,7 @@ select.input {
 .tab-panel { display: none; }
 
 #tab-general:checked ~ .tabs label[for="tab-general"],
+#tab-network:checked ~ .tabs label[for="tab-network"],
 #tab-smtp:checked ~ .tabs label[for="tab-smtp"],
 #tab-ldap:checked ~ .tabs label[for="tab-ldap"],
 #tab-reset:checked ~ .tabs label[for="tab-reset"],
@@ -503,6 +504,7 @@ select.input {
 }
 
 #tab-general:focus-visible ~ .tabs label[for="tab-general"],
+#tab-network:focus-visible ~ .tabs label[for="tab-network"],
 #tab-smtp:focus-visible ~ .tabs label[for="tab-smtp"],
 #tab-ldap:focus-visible ~ .tabs label[for="tab-ldap"],
 #tab-reset:focus-visible ~ .tabs label[for="tab-reset"],
@@ -515,6 +517,7 @@ select.input {
 }
 
 #tab-general:checked ~ #panel-general,
+#tab-network:checked ~ #panel-network,
 #tab-smtp:checked ~ #panel-smtp,
 #tab-ldap:checked ~ #panel-ldap,
 #tab-reset:checked ~ #panel-reset,
@@ -721,3 +724,35 @@ select.input {
 /* Sober type: plain system font, no display face, no letter-spaced titles. */
 h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font-weight: 650; }
 .counters dd { font-variant-numeric: tabular-nums; font-weight: 650; }
+.modal {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+}
+.modal::backdrop {
+  background: rgba(0, 0, 0, .65);
+  backdrop-filter: blur(2px);
+}
+.modal-body {
+  padding: 1.4rem;
+  display: grid;
+  gap: 1rem;
+}
+.modal-body h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .6rem;
+  margin-top: .25rem;
+}

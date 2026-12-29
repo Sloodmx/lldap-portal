@@ -382,4 +382,12 @@ FR_EXTRA = {
     "Enable built-in password reset in the Password reset tab to edit these.": "Active la réinitialisation intégrée du mot de passe dans l'onglet Réinitialisation du mot de passe pour modifier ces champs.",
     "If your identity provider (for example Authelia, Authentik, or Keycloak) already handles password resets, you can leave this turned off.": "Si ton fournisseur d'identité (par exemple Authelia, Authentik ou Keycloak) gère déjà la réinitialisation des mots de passe, tu peux laisser cette option désactivée.",
     "Enable built-in password reset": "Activer la réinitialisation intégrée du mot de passe",
+    "Public access": "Accès public",
+    "Reverse proxy": "Proxy inverse",
+    "Trusted proxies": "Proxys de confiance",
+    "Invalid sender email address.": "Adresse email d'expédition invalide.",
+    "Confirm your password": "Confirme ton mot de passe",
+    "Enter your current administrator password to change: {fields}.": "Entre ton mot de passe administrateur actuel pour modifier : {fields}.",
+    "Enter your current administrator password to save these changes.": "Entre ton mot de passe administrateur actuel pour enregistrer ces modifications.",
+    "Confirm and save": "Confirmer et enregistrer",
 }
