@@ -220,7 +220,7 @@ def _current_password_ok(form) -> bool:
 
 SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
 DASHBOARD_DONE_MESSAGES = {
-    "access_removed": "Access removed: the account is no longer in any non-built-in group.",
+    "access_removed": "Access removed: the account was removed from the groups granted by the portal.",
     "groups_updated": "Groups updated in LLDAP.",
     "deleted": "Account deleted from LLDAP.",
 }
@@ -972,6 +972,47 @@ def _build_account_row(u: dict, portal_by_user: dict) -> dict:
     }
 
 
+def _granted_group_ids(acc: dict, available_groups: list = None) -> set:
+    if not acc:
+        return set()
+    granted = set()
+    for gid in acc.get("group_ids") or []:
+        try:
+            granted.add(int(gid))
+        except (TypeError, ValueError):
+            pass
+    by_uuid = {}
+    by_name = {}
+    if available_groups is not None:
+        for g in available_groups:
+            gid = g.get("id")
+            if gid is None:
+                continue
+            if g.get("uuid"):
+                by_uuid[str(g["uuid"]).strip().lower()] = int(gid)
+            if g.get("name"):
+                by_name[str(g["name"]).strip().lower()] = int(gid)
+    for app_key in acc.get("apps") or []:
+        role = _conf.APP_GROUPS.get(app_key)
+        ref = (role["group"] if role is not None else app_key or "").strip()
+        if not ref:
+            continue
+        if available_groups is not None:
+            ref_lower = ref.lower()
+            if ref.isdigit() and ref.isascii() and int(ref) > 0:
+                granted.add(int(ref))
+            elif ref_lower in by_uuid:
+                granted.add(by_uuid[ref_lower])
+            elif ref_lower in by_name:
+                granted.add(by_name[ref_lower])
+        else:
+            try:
+                granted.add(group_id_for(ref))
+            except LookupError:
+                pass
+    return granted
+
+
 def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200):
     raw = (user_uuid or "").strip().lower()
     if not UUID_RE.fullmatch(raw):
@@ -988,6 +1029,16 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
         for u in lldap_users:
             if (u.get("uuid") or "").lower() == raw:
                 acc = _build_account_row(u, portal_by_user)
+                raw_acc = get_account(acc["username"])
+                if raw_acc:
+                    granted_ids = _granted_group_ids(raw_acc, available_groups)
+                    acc["granted_groups"] = [
+                        name or str(gid)
+                        for gid, name in acc["groups"]
+                        if gid in granted_ids and not _is_reserved_group(gid, name)
+                    ]
+                else:
+                    acc["granted_groups"] = []
                 break
     except Exception:
         lldap_loaded = False
@@ -1082,11 +1133,16 @@ def admin_account_remove_access(user_uuid):
     if not _origin_ok():
         return t("Origin not allowed."), 403
     username, acc = _managed_account_or_404(user_uuid)
+    if acc is None:
+        return _admin_accounts_page(
+            error=t("This account was not created through an invitation, so there are no portal-granted groups to remove."),
+            status=400)
     try:
-        groups = _guard_managed_user(username)
+        current_groups = _guard_managed_user(username)
+        granted_ids = _granted_group_ids(acc)
         removed = []
-        for gid, name in groups:
-            if not _is_reserved_group(gid, name):
+        for gid, name in current_groups:
+            if gid in granted_ids and not _is_reserved_group(gid, name):
                 _graphql(REMOVE_FROM_GROUP, {"u": username, "g": gid})
                 removed.append(name or str(gid))
     except PermissionError as e:

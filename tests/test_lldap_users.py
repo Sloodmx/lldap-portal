@@ -78,7 +78,7 @@ def test_accounts_page_lists_all_lldap_users_and_groups(app_module, admin, monke
     assert d.status_code == 200
     detail = d.data.decode()
     assert f"/admin/accounts/{LUCA_UID}/groups" in detail
-    assert f"/admin/accounts/{LUCA_UID}/remove-access" in detail
+    assert f"/admin/accounts/{LUCA_UID}/remove-access" not in detail
     assert f"/admin/accounts/{LUCA_UID}/delete" in detail
 
     # Detail page for protected user is read-only
@@ -173,9 +173,8 @@ def test_remove_access_and_delete_non_invited_user(app_module, admin, monkeypatc
     _setup_fake_lldap(app_module, monkeypatch, users, groups, calls)
 
     r = admin.post(f"/admin/accounts/{LUCA_UID}/remove-access", environ_base=LOCAL, headers=ORIGIN)
-    assert r.status_code == 302
-    removed = {v["g"] for q, v in calls if "removeUserFromGroup" in q}
-    assert removed == {7, 8}
+    assert r.status_code == 400
+    assert not any("removeUserFromGroup" in q for q, _ in calls)
 
     r = admin.post(f"/admin/accounts/{LUCA_UID}/delete", data={"confirm_username": "luca"},
                    environ_base=LOCAL, headers=ORIGIN)
@@ -227,3 +226,26 @@ def test_accounts_page_fallback_when_lldap_down(app_module, admin):
     body = r.data.decode()
     assert "marco" in body
     assert "LLDAP could not be reached" in body
+
+
+def test_strip_granted_confirm_lists_only_portal_granted_groups(app_module, admin, monkeypatch):
+    groups = [
+        {"id": 7, "displayName": "jellyfin"},
+        {"id": 9, "displayName": "manual-only"},
+    ]
+    users = [{
+        "id": "marco", "uuid": LUCA_UID, "displayName": "Marco", "email": "marco@example.org",
+        "groups": [{"id": 7, "displayName": "jellyfin"}, {"id": 9, "displayName": "manual-only"}],
+    }]
+    _setup_fake_lldap(app_module, monkeypatch, users, groups)
+    app_module.record_account({
+        "username": "marco", "email": "marco@example.org",
+        "invite_id": "inv1", "apps": ["jellyfin"], "group_ids": [7],
+    }, "203.0.113.4")
+
+    r = admin.get(f"/admin/accounts/{LUCA_UID}", environ_base=LOCAL)
+    assert r.status_code == 200
+    body = r.data.decode()
+    assert "Strip granted" in body
+    assert "Remove marco from these portal-granted groups: jellyfin?" in body
+    assert "portal-granted groups: jellyfin, manual-only" not in body
