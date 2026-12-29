@@ -156,4 +156,114 @@
       if (hiddenPw) hiddenPw.value = "";
     });
   });
+
+  // Remove a role/link row (persisted on Save).
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-remove-role]");
+    if (!button) return;
+    var row = button.closest(".role-row");
+    if (row) row.remove();
+  });
+
+  // Add a new link row above the template row (persisted on Save).
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-add-role]");
+    if (!button) return;
+    var newRow = button.closest(".role-row--new");
+    var container = newRow && newRow.parentElement;
+    if (!newRow || !container) return;
+
+    var inputs = newRow.querySelectorAll("input");
+    var row = document.createElement("div");
+    row.className = "role-row";
+
+    inputs.forEach(function (src) {
+      var input = document.createElement("input");
+      input.className = src.className;
+      input.type = src.type;
+      input.name = src.name;
+      input.maxLength = src.maxLength;
+      input.placeholder = src.placeholder;
+      input.value = src.value;
+      src.value = "";
+      row.appendChild(input);
+    });
+
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn--danger btn--small role-remove";
+    remove.setAttribute("data-remove-role", "");
+    remove.setAttribute("aria-label", "Remove link");
+    remove.setAttribute("title", "Remove link");
+    remove.textContent = "×";
+    row.appendChild(remove);
+
+    var empty = container.querySelector(".empty--inline");
+    if (empty) empty.remove();
+    container.insertBefore(row, newRow);
+    var first = newRow.querySelector("input");
+    if (first) first.focus();
+  });
+
+  // Searchable group picker with removable selected chips and floating dropdown.
+  document.querySelectorAll("[data-group-picker]").forEach(function (picker) {
+    var chips = picker.querySelector("[data-picker-chips]");
+    var search = picker.querySelector("[data-picker-search]");
+    var list = picker.querySelector("[data-picker-list]");
+    var items = Array.prototype.slice.call(picker.querySelectorAll("[data-picker-item]"));
+    if (!chips || !search || !list || !items.length) return;
+
+    function renderChips() {
+      chips.textContent = "";
+      items.forEach(function (item) {
+        var box = item.querySelector("input[type=checkbox]");
+        if (!box || !box.checked) return;
+        var chip = document.createElement("span");
+        chip.className = "picker-chip";
+        chip.appendChild(document.createTextNode(item.getAttribute("data-label") || box.value));
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("aria-label", "Remove " + (item.getAttribute("data-label") || ""));
+        btn.textContent = "×";
+        btn.addEventListener("click", function () {
+          box.checked = false;
+          renderChips();
+          applyFilter();
+        });
+        chip.appendChild(btn);
+        chips.appendChild(chip);
+      });
+    }
+
+    function applyFilter() {
+      var q = search.value.trim().toLowerCase();
+      var visible = 0;
+      items.forEach(function (item) {
+        var box = item.querySelector("input[type=checkbox]");
+        var label = (item.getAttribute("data-label") || "").toLowerCase();
+        var hide = (box && box.checked) || (q !== "" && label.indexOf(q) === -1);
+        item.hidden = hide;
+        if (!hide) visible++;
+      });
+      if (document.activeElement === search || q !== "") {
+        list.hidden = visible === 0;
+      } else {
+        list.hidden = true;
+      }
+    }
+
+    list.hidden = true;
+    search.addEventListener("focus", applyFilter);
+    search.addEventListener("input", applyFilter);
+    picker.addEventListener("change", function () {
+      search.value = "";
+      renderChips();
+      applyFilter();
+      list.hidden = true;
+    });
+    document.addEventListener("click", function (event) {
+      if (!picker.contains(event.target)) list.hidden = true;
+    });
+    renderChips();
+  });
 })();

@@ -585,7 +585,6 @@ def config_status(cfg: dict = None) -> list:
          bool(cfg["lldap_http_url"] and cfg["lldap_admin_username"]
               and cfg["lldap_admin_password"])),
         ("Administrator password", bool(cfg["admin_password_hash"])),
-        ("Invitation roles", bool(resolve_roles(cfg))),
     ]
     if cfg.get("password_reset_enabled"):
         items.append((

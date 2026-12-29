@@ -40,7 +40,79 @@ def _new_code() -> str:
 
 
 def _labels(apps: list) -> list:
-    return [_conf.APP_GROUPS[a]["label"] for a in apps if a in _conf.APP_GROUPS]
+    from portal.storage import all_group_meta
+    try:
+        meta = all_group_meta()
+    except DataDirError as e:
+        logging.getLogger("app").warning("group metadata unavailable: %s", e)
+        meta = {}
+    label_map = {k: v["label"] for k, v in meta.items() if v.get("label")}
+    for role in _conf.APP_ROLES:
+        ref = (role.get("group") or "").strip().lower()
+        if ref and role.get("label") and ref not in label_map:
+            label_map[ref] = role["label"]
+    groups_by_uuid = {}
+    try:
+        from portal.directory import lldap_list_groups
+        for g in lldap_list_groups():
+            if g.get("uuid"):
+                groups_by_uuid[g["uuid"].lower()] = g["name"]
+    except Exception:
+        pass
+    out = []
+    for a in apps:
+        if a in _conf.APP_GROUPS:
+            out.append(_conf.APP_GROUPS[a]["label"])
+            continue
+        key = (a or "").strip().lower()
+        if key in label_map:
+            out.append(label_map[key])
+        elif key in groups_by_uuid:
+            out.append(groups_by_uuid[key])
+    return out
+
+
+def _group_uuids(apps: list) -> list:
+    """Group UUIDs behind an invitation, whose entries are UUIDs or older role keys."""
+    out = []
+    groups = None
+    for a in apps:
+        role = _conf.APP_GROUPS.get(a)
+        if role is None:
+            out.append((a or "").strip().lower())
+            continue
+        if groups is None:
+            from portal.directory import lldap_list_groups
+            try:
+                groups = lldap_list_groups()
+            except Exception:
+                groups = []
+        ref = (role["group"] or "").strip().lower()
+        out.extend(g["uuid"] for g in groups
+                   if g["uuid"] and ref in (g["uuid"], g["name"].lower(), str(g["id"])))
+    return out
+
+
+def _service_links(apps: list) -> list:
+    """Links of the granted groups, or the general service link when they have none."""
+    from portal.storage import all_group_meta
+    try:
+        meta = all_group_meta()
+    except DataDirError as e:
+        logging.getLogger("app").warning("group metadata unavailable: %s", e)
+        meta = {}
+    seen = set()
+    out = []
+    for key in _group_uuids(apps) if meta else []:
+        for link in (meta.get(key) or {}).get("links") or []:
+            url = link["url"]
+            if url in seen or not url.startswith("https://"):
+                continue
+            seen.add(url)
+            out.append({"label": link["label"], "url": url})
+    if not out and _conf.SERVICE_URL:
+        out.append({"label": _conf.SERVICE_LABEL, "url": _conf.SERVICE_URL})
+    return out
 
 
 def _set_signup_cookie(resp, token: str):
@@ -353,7 +425,7 @@ def verify_code():
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
         resp = _invite_page("done", username=s["username"],
-                            service_url=_conf.SERVICE_URL, service_label=_conf.SERVICE_LABEL)
+                            service_links=_service_links(s["apps"]))
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
     if result == "busy":

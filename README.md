@@ -198,7 +198,7 @@ All optional. Most settings only pre-fill the configuration until it is first sa
 | `SETTINGS_PATH`, `INVITES_PATH`, `ACCOUNTS_PATH`, `AUDIT_LOG_PATH` | Override individual file locations |
 | `SECRET_KEY` | Session signing key (otherwise generated in `.secret_key`) |
 | `APP_NAME`, `APP_URL`, `APP_LOGO_URL`, `DEFAULT_LANG`, `APP_ACCENT_COLOR`, `APP_BUTTON_BORDER_COLOR` | General settings |
-| `SERVICE_URL`, `SERVICE_LABEL` | Button on the signup confirmation page (“Open <label>”, or “Continue” without a label) |
+| `SERVICE_URL`, `SERVICE_LABEL` | Button on the signup confirmation page when none of the granted groups has its own service link (“Open <label>”, or “Continue” without a label) |
 | `TRUSTED_PROXIES` | Comma-separated CIDRs allowed to set `X-Forwarded-*` |
 | `ADMIN_ALLOWED_NETS` | Comma-separated CIDRs allowed to open `/admin` (default: localhost and private networks) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TIMEOUT` | Email |
