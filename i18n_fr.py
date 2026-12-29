@@ -379,4 +379,7 @@ FR_EXTRA = {
     "An account with this username or email already exists.": "Un compte avec ce nom d'utilisateur ou cette adresse email existe déjà.",
     "This invitation can no longer be regenerated.": "Cette invitation ne peut plus être régénérée.",
     "Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy.": "Réseaux autorisés à transmettre la vraie adresse du visiteur et le schéma HTTPS (X-Forwarded-Proto, Host) depuis Cloudflare ou un proxy inverse.",
+    "Enable built-in password reset in the Password reset tab to edit these.": "Active la réinitialisation intégrée du mot de passe dans l'onglet Réinitialisation du mot de passe pour modifier ces champs.",
+    "If your identity provider (for example Authelia, Authentik, or Keycloak) already handles password resets, you can leave this turned off.": "Si ton fournisseur d'identité (par exemple Authelia, Authentik ou Keycloak) gère déjà la réinitialisation des mots de passe, tu peux laisser cette option désactivée.",
+    "Enable built-in password reset": "Activer la réinitialisation intégrée du mot de passe",
 }

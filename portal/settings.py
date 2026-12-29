@@ -136,7 +136,7 @@ ENV_DEFAULTS = {
     "turnstile_secret_key": _env("TURNSTILE_SECRET_KEY"),
     "audit_log_format": _env("AUDIT_LOG_FORMAT", "text").lower(),
     "password_reset_enabled": False,
-    "notify_password_change": False,
+    "notify_password_change": True,
     "session_epoch": 0,
 }
 
@@ -404,6 +404,10 @@ def load_settings() -> dict:
         for key in ENV_DEFAULTS:
             if key in stored:
                 cfg[key] = _coerce(key, stored[key])
+        if "password_reset_enabled" not in stored:
+            # Existing installs created before this setting existed expect
+            # built-in password reset to stay enabled on upgrade.
+            cfg["password_reset_enabled"] = True
     return cfg
 
 

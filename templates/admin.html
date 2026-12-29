@@ -625,16 +625,13 @@
 
       <div class="tab-panel" id="panel-reset">
         <section class="group">
-          <h2>{{ _("Password reset (optional)") }}</h2>
-          <div class="alert alert--warn" role="status">
-            <p><strong>{{ _("Recommended: use your identity provider for password resets.") }}</strong> {{ _("If you already run Authelia, Authentik, Keycloak, or another IdP with password reset enabled, keep this disabled — it is better tested, avoids splitting login and reset across two apps, and avoids exposing an extra unauthenticated reset endpoint.") }}</p>
-            <p>{{ _("Built-in reset here also stores pending tokens only in memory (lost on container restart), requires an extra <code>lldap_password_manager</code> service account, and filters allowed groups by name rather than UUID.")|safe }}</p>
-          </div>
+          <h2>{{ _("Password reset") }}</h2>
+          <p class="hint">{{ _("If your identity provider (for example Authelia, Authentik, or Keycloak) already handles password resets, you can leave this turned off.") }}</p>
           <div class="field">
             <input type="hidden" name="password_reset_enabled_present" value="1">
             <label class="choice">
               <input type="checkbox" id="password_reset_enabled" name="password_reset_enabled" value="1" {{ "checked" if values.password_reset_enabled }}>
-              <span>{{ _("I understand the trade-offs and want to enable built-in password reset") }}</span>
+              <span>{{ _("Enable built-in password reset") }}</span>
             </label>
           </div>
           <fieldset class="dependent-fields" data-depends-on="password_reset_enabled"{{ " disabled" if not values.password_reset_enabled }}>
