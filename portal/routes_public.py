@@ -24,7 +24,7 @@ from portal.storage import (
     release_code_send, reserve_code_send, start_signup)
 from portal import tasks
 from portal.directory import ldap_user_exists, set_ldap_password
-from portal.mail import _smtp_error_detail, send_code_email
+from portal.mail import _smtp_error_detail, send_code_email, send_welcome_email
 from portal.validation import _reset_password_problem, _signup_problem, mask_email
 from portal.turnstile import TURNSTILE_ERROR, turnstile_context, turnstile_ok
 from portal.reset import (
@@ -113,6 +113,13 @@ def _service_links(apps: list) -> list:
     if not out and _conf.SERVICE_URL:
         out.append({"label": _conf.SERVICE_LABEL, "url": _conf.SERVICE_URL})
     return out
+
+
+def _send_welcome_safe(email: str, username: str, service_links: list, login_url: str):
+    try:
+        send_welcome_email(email, username, service_links, login_url=login_url)
+    except Exception as e:
+        logging.getLogger("app").warning("welcome email failed for %s: %s", username, e)
 
 
 def _set_signup_cookie(resp, token: str):
@@ -424,8 +431,12 @@ def verify_code():
         audit("signup", "account_created", ip, username=s["username"],
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
+        service_links = _service_links(s["apps"])
+        if _conf.WELCOME_EMAIL and s.get("email") and (service_links or _conf.LOGIN_URL):
+            tasks.spawn(_send_welcome_safe, s["email"], s["username"],
+                        service_links, _conf.LOGIN_URL)
         resp = _invite_page("done", username=s["username"],
-                            service_links=_service_links(s["apps"]))
+                            service_links=service_links)
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
     if result == "busy":

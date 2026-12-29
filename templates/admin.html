@@ -836,6 +836,13 @@
               <input class="input" type="number" id="smtp_timeout" name="smtp_timeout" min="1" max="120" value="{{ values.smtp_timeout }}">
             </div>
           </div>
+          <input type="hidden" name="welcome_email_present" value="1">
+          <label class="toggle">
+            <input type="checkbox" name="welcome_email" value="1" {{ 'checked' if values.welcome_email }}>
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span>{{ _("Send a welcome email after signup") }}
+              <span class="hint">{{ _("Contains the username and the links to the person's services, never the password.") }}</span></span>
+          </label>
         </section>
         <section class="group">
           <h2>{{ _("Email colours") }}</h2>
