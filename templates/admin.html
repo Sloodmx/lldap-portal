@@ -421,12 +421,13 @@
     <form method="POST" action="{{ url_for('admin_save_settings') }}" class="settings" novalidate>
       {# Implicit submission (Enter key) uses the first submit button: keep it "Save". #}
       <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ _("Save configuration") }}</button>
-      {% set active = tab if tab in ('general','smtp','ldap','reset','turnstile','roles','admin','diag') else 'general' %}
-      {% for key in ('general','smtp','ldap','reset','turnstile','roles','admin','diag') %}
+      {% set active = tab if tab in ('general','network','smtp','ldap','reset','turnstile','roles','admin','diag') else 'general' %}
+      {% for key in ('general','network','smtp','ldap','reset','turnstile','roles','admin','diag') %}
       <input type="radio" class="tab-radio" id="tab-{{ key }}" name="settings_tab" value="{{ key }}" {{ 'checked' if active == key }}>
       {% endfor %}
       <nav class="tabs" aria-label="{{ _('Configuration sections') }}">
         <label for="tab-general">{{ _("General") }}</label>
+        <label for="tab-network">{{ _("Network") }}</label>
         <label for="tab-smtp">{{ _("Email") }}</label>
         <label for="tab-ldap">{{ _("Directory") }}</label>
         <label for="tab-reset">{{ _("Password reset") }}</label>
@@ -453,15 +454,9 @@
               <span class="hint">{{ _("Language of all pages and emails. Set by the administrator for everyone.") }}</span>
             </div>
             <div class="field field--wide">
-              <label for="app_url">{{ _("Public URL") }}</label>
-              <input class="input" type="url" id="app_url" name="app_url" maxlength="200"
-                     placeholder="https://auth.example.com" value="{{ values.app_url }}">
-              <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used.") }}</span>
-            </div>
-            <div class="field field--wide">
               <label for="logo_url">{{ _("Logo URL") }}</label>
               <input class="input" type="url" id="logo_url" name="logo_url" maxlength="300"
-                     placeholder="https://auth.example.com/logo.png" value="{{ values.logo_url }}">
+                     placeholder="https://invite.example.com/logo.png" value="{{ values.logo_url }}">
               <span class="hint">{{ _("Optional. Image shown at the top of the pages. Leave empty for no logo.") }}</span>
             </div>
             <div class="field">
@@ -486,12 +481,26 @@
           </div>
           <span class="hint">{{ _("Colour of buttons, links and focus outlines on all pages and in the administration.") }}</span>
         </section>
+      </div>
+
+      <div class="tab-panel" id="panel-network">
         <section class="group">
-          <h2>{{ _("Network") }}</h2>
+          <h2>{{ _("Public access") }}</h2>
+          <div class="field field--wide">
+            <label for="app_url">{{ _("Public URL") }}</label>
+            <input class="input" type="url" id="app_url" name="app_url" maxlength="200"
+                   placeholder="https://invite.example.com" value="{{ values.app_url }}"
+                   data-step-up="{{ _('Public URL') }}" data-initial="{{ saved.app_url }}">
+            <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used.") }}</span>
+          </div>
+        </section>
+        <section class="group">
+          <h2>{{ _("Reverse proxy") }}</h2>
           <div class="field">
             <label for="trusted_proxies">{{ _("Trusted proxies (CIDR)") }}</label>
             <input class="input mono" type="text" id="trusted_proxies" name="trusted_proxies" maxlength="400"
-                   placeholder="10.0.0.0/8, 172.16.0.0/12" value="{{ values.trusted_proxies }}">
+                   placeholder="10.0.0.0/8, 172.16.0.0/12" value="{{ values.trusted_proxies }}"
+                   data-step-up="{{ _('Trusted proxies') }}" data-initial="{{ saved.trusted_proxies }}">
             <span class="hint">{{ _("Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy.") }}</span>
           </div>
         </section>
@@ -534,7 +543,7 @@
             <div class="field">
               <label for="smtp_from">{{ _("Sender address") }}</label>
               <input class="input" type="email" id="smtp_from" name="smtp_from" maxlength="254"
-                     placeholder="contact@example.org" value="{{ values.smtp_from }}">
+                     autocomplete="off" placeholder="contact@example.org" value="{{ values.smtp_from }}">
             </div>
             <div class="field">
               <label for="smtp_timeout">{{ _("Timeout (s)") }}</label>
@@ -723,9 +732,10 @@
             <div class="field">
               <label for="admin_username">{{ _("Administrator username") }}</label>
               <input class="input" type="text" id="admin_username" name="admin_username" minlength="3" maxlength="32"
-                     pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" value="{{ values.admin_username }}">
+                     pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" value="{{ values.admin_username }}"
+                     data-step-up="{{ _('Administrator username') }}" data-initial="{{ saved.admin_username }}">
             </div>
-            <div class="field">
+            <div class="field" data-step-up-fallback>
               <label for="admin_current_password">{{ _("Current administrator password") }}</label>
               <input class="input" type="password" id="admin_current_password" name="admin_current_password"
                      maxlength="256" autocomplete="current-password">
@@ -734,7 +744,8 @@
             <div class="field">
               <label for="admin_new_password">{{ _("New administrator password") }}</label>
               <input class="input" type="password" id="admin_new_password" name="admin_new_password" minlength="10"
-                     maxlength="256" autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current password') }}">
+                     maxlength="256" autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current password') }}"
+                     data-step-up="{{ _('Administrator password') }}" data-initial="">
               <span class="hint">{{ _("Minimum 10 characters, with an uppercase letter, a digit and a special character.") }}</span>
             </div>
             <div class="field">
@@ -796,6 +807,23 @@
         <button type="submit" class="btn btn--primary">{{ _("Save configuration") }}</button>
       </div>
     </form>
+
+    <dialog class="modal" id="step-up-dialog" aria-labelledby="step-up-title">
+      <div class="modal-body">
+        <h2 id="step-up-title">{{ _("Confirm your password") }}</h2>
+        <p class="hint" id="step-up-summary"
+           data-template="{{ _('Enter your current administrator password to change: {fields}.') }}">{{ _("Enter your current administrator password to save these changes.") }}</p>
+        <div class="field">
+          <label for="step-up-password">{{ _("Current administrator password") }}</label>
+          <input class="input" type="password" id="step-up-password"
+                 maxlength="256" autocomplete="current-password">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--ghost" id="step-up-cancel">{{ _("Cancel") }}</button>
+          <button type="button" class="btn btn--primary" id="step-up-confirm">{{ _("Confirm and save") }}</button>
+        </div>
+      </div>
+    </dialog>
   {% endif %}
 
   </main>
