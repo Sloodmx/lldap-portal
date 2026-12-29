@@ -72,27 +72,46 @@ def _labels(apps: list) -> list:
     return out
 
 
+def _group_uuids(apps: list) -> list:
+    """Group UUIDs behind an invitation, whose entries are UUIDs or older role keys."""
+    out = []
+    groups = None
+    for a in apps:
+        role = _conf.APP_GROUPS.get(a)
+        if role is None:
+            out.append((a or "").strip().lower())
+            continue
+        if groups is None:
+            from portal.directory import lldap_list_groups
+            try:
+                groups = lldap_list_groups()
+            except Exception:
+                groups = []
+        ref = (role["group"] or "").strip().lower()
+        out.extend(g["uuid"] for g in groups
+                   if g["uuid"] and ref in (g["uuid"], g["name"].lower(), str(g["id"])))
+    return out
+
+
 def _service_links(apps: list) -> list:
-    from portal.storage import all_group_meta, migrate_legacy_service_url
-    migrate_legacy_service_url()
+    """Links of the granted groups, or the general service link when they have none."""
+    from portal.storage import all_group_meta
     try:
         meta = all_group_meta()
     except DataDirError as e:
         logging.getLogger("app").warning("group metadata unavailable: %s", e)
-        return []
+        meta = {}
     seen = set()
     out = []
-    for a in apps:
-        key = (a or "").strip().lower()
-        entry = meta.get(key)
-        if not entry:
-            continue
-        for link in entry.get("links") or []:
-            url = (link.get("url") or "").strip()
-            if not url or url in seen or not url.startswith(("http://", "https://")):
+    for key in _group_uuids(apps) if meta else []:
+        for link in (meta.get(key) or {}).get("links") or []:
+            url = link["url"]
+            if url in seen or not url.startswith("https://"):
                 continue
             seen.add(url)
-            out.append({"label": link.get("label") or "", "url": url})
+            out.append({"label": link["label"], "url": url})
+    if not out and _conf.SERVICE_URL:
+        out.append({"label": _conf.SERVICE_LABEL, "url": _conf.SERVICE_URL})
     return out
 
 

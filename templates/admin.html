@@ -400,7 +400,7 @@
           <label for="del-{{ acc.username }}" class="hint">{{ _("Type") }} <code>{{ acc.username }}</code> {{ _("to permanently delete the account from LLDAP:") }}</label>
           <div class="ticket-link">
             <input class="input confirm-input" id="del-{{ acc.username }}" name="confirm_username"
-                   autocomplete="off" spellcheck="false" required pattern="{{ acc.username|e }}">
+                   autocomplete="off" spellcheck="false" required>
             <button type="submit" class="btn btn--danger">{{ _("Delete account") }}</button>
           </div>
         </form>
@@ -744,6 +744,18 @@
               <input class="input" type="url" id="logo_url" name="logo_url" maxlength="300"
                      placeholder="https://invite.example.com/logo.png" value="{{ values.logo_url }}">
               <span class="hint">{{ _("Optional. Image shown at the top of the pages. Leave empty for no logo.") }}</span>
+            </div>
+            <div class="field">
+              <label for="service_url">{{ _("Default link after signup") }}</label>
+              <input class="input" type="url" id="service_url" name="service_url" maxlength="200"
+                     placeholder="https://media.example.com" value="{{ values.service_url }}">
+              <span class="hint">{{ _("Button shown once the account is created, when none of the person's groups has its own link (Groups page). Empty: the sign-in page link is used, if set.") }}</span>
+            </div>
+            <div class="field">
+              <label for="service_label">{{ _("Button name") }}</label>
+              <input class="input" type="text" id="service_label" name="service_label" maxlength="40"
+                     placeholder="{{ _('e.g. Media library') }}" value="{{ values.service_label }}">
+              <span class="hint">{{ _("Shown as “Open {name}”. Empty: “Continue”.", name=_("e.g. Media library")) }}</span>
             </div>
           </div>
         </section>

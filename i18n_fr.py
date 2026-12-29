@@ -470,4 +470,11 @@ FR_EXTRA = {
     "Sign in with your username <strong>{name}</strong> and the password you chose.": "Connecte-toi avec ton nom d'utilisateur <strong>{name}</strong> et le mot de passe que tu as choisi.",
     "Hello {name},\n\nYour {app} account is ready. Keep this email handy to access the services available to you:\n\n{links}\n\nSign in with your username {name} and the password you chose.": "Bonjour {name},\n\nTon compte {app} est prêt. Garde cet email sous la main pour accéder aux services disponibles :\n\n{links}\n\nConnecte-toi avec ton nom d'utilisateur {name} et le mot de passe que tu as choisi.",
     "[{app}] Your account is ready": "[{app}] Ton compte est prêt",
+    "Invalid group selection.": "Sélection de groupes invalide.",
+    "Reserved LLDAP groups cannot be changed here.": "Les groupes réservés de LLDAP ne peuvent pas être modifiés ici.",
+    "Unknown or reserved group selected.": "Groupe inconnu ou réservé sélectionné.",
+    "Default link after signup": "Lien par défaut après l'inscription",
+    "Button shown once the account is created, when none of the person's groups has its own link (Groups page). Empty: the sign-in page link is used, if set.": "Bouton affiché une fois le compte créé, quand aucun des groupes de la personne n'a son propre lien (page Groupes). Vide : le lien de la page de connexion est utilisé, s'il est défini.",
+    "Service link too long (maximum {n} characters).": "Lien de service trop long ({n} caractères maximum).",
+    "groups.json cannot be read, so labels and links are not shown. Fix or delete this file in the data folder. [detail: {error}]": "groups.json est illisible, les noms et les liens ne sont donc pas affichés. Corrige ou supprime ce fichier dans le dossier de données. [détail : {error}]",
 }

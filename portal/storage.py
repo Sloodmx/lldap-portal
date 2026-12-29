@@ -100,7 +100,8 @@ def all_group_meta() -> dict:
         if not isinstance(k, str) or not isinstance(v, dict):
             continue
         links = []
-        for item in v.get("links") or []:
+        raw_links = v.get("links")
+        for item in raw_links if isinstance(raw_links, list) else []:
             if isinstance(item, dict) and item.get("url"):
                 links.append({
                     "label": str(item.get("label") or "").strip(),
@@ -123,7 +124,7 @@ def set_group_meta(group_uuid: str, label: str, links: list):
     clean_label = CONTROL_CHARS_RE.sub(" ", str(label or "")).strip()[:40]
     clean_links = []
     for item in links or []:
-        url = str(item.get("url") or "").strip()[:200]
+        url = str(item.get("url") or "").strip()
         if not url:
             continue
         lbl = CONTROL_CHARS_RE.sub(" ", str(item.get("label") or "")).strip()[:40]
@@ -135,93 +136,6 @@ def set_group_meta(group_uuid: str, label: str, links: list):
         else:
             data[key] = {"label": clean_label, "links": clean_links}
         _write_group_meta(data)
-
-
-def _valid_legacy_https_url(url: str) -> bool:
-    from urllib.parse import urlsplit
-    if not url or any(ord(ch) < 0x20 or ch == "\\" for ch in url):
-        return False
-    try:
-        parsed = urlsplit(url)
-        port = parsed.port
-    except ValueError:
-        return False
-    if parsed.scheme.lower() != "https" or not parsed.hostname:
-        return False
-    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
-        return False
-    if port is not None and not (1 <= port <= 65535):
-        return False
-    return True
-
-
-def migrate_legacy_service_url(lldap_groups=None) -> bool:
-    """Lazily migrate legacy settings.json service_url/service_label + roles to groups.json.
-
-    Non-destructive: leaves settings.json untouched. Runs only when groups.json
-    does not exist yet. Renamed/deleted groups that no longer exist in LLDAP are
-    skipped. Returns True if groups.json was written.
-    """
-    if os.path.exists(_group_meta_path()):
-        return False
-    try:
-        with open(_conf.SETTINGS_PATH, encoding="utf-8") as f:
-            raw = json.load(f)
-    except (OSError, ValueError):
-        return False
-    if not isinstance(raw, dict):
-        return False
-    service_url = str(raw.get("service_url") or "").strip()[:200]
-    service_label = CONTROL_CHARS_RE.sub(" ", str(raw.get("service_label") or "")).strip()[:40]
-    if not service_url or not _valid_legacy_https_url(service_url):
-        return False
-    roles = _conf.resolve_roles({"roles": raw.get("roles")})
-    if not roles:
-        return False
-    if lldap_groups is None:
-        try:
-            lldap_groups = _directory.lldap_list_groups()
-        except Exception:
-            return False
-    by_name = {}
-    by_id = {}
-    by_uuid = {}
-    for g in lldap_groups or []:
-        uuid = str(g.get("uuid") or "").strip().lower()
-        if not uuid:
-            continue
-        by_uuid[uuid] = uuid
-        name = str(g.get("name") or "").strip().lower()
-        if name:
-            by_name[name] = uuid
-        gid = g.get("id")
-        if gid is not None:
-            by_id[str(gid)] = uuid
-    migrated = {}
-    for role in roles:
-        ref = str(role.get("group") or "").strip()
-        ref_lower = ref.lower()
-        uuid = by_uuid.get(ref_lower) or by_id.get(ref) or by_name.get(ref_lower)
-        if not uuid or uuid in migrated:
-            continue
-        lbl = CONTROL_CHARS_RE.sub(" ", str(role.get("label") or "")).strip()[:40]
-        migrated[uuid] = {
-            "label": lbl,
-            "links": [{"label": service_label, "url": service_url}],
-        }
-    if not migrated:
-        return False
-    with _group_meta_lock:
-        if os.path.exists(_group_meta_path()):
-            return False
-        try:
-            _write_group_meta(migrated)
-        except DataDirError as e:
-            logging.getLogger("app").warning("legacy service_url migration failed: %s", e)
-            return False
-    logging.getLogger("app").info(
-        "migrated legacy service_url to %d group(s) in groups.json", len(migrated))
-    return True
 
 
 def _invite_usable(inv: dict) -> bool:
