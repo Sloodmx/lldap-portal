@@ -74,6 +74,7 @@ DELETE_USER = "mutation($u: String!) { deleteUser(userId: $u) { __typename } }"
 GROUPS_QUERY = "query { groups { id displayName } }"
 USER_GROUPS_QUERY = "query($u: String!) { user(userId: $u) { id groups { id displayName } } }"
 USERS_QUERY = "query { users { id } }"
+USERS_DETAIL_QUERY = "query { users { id uuid displayName email creationDate groups { id displayName } } }"
 ACCOUNTS_SYNC_INTERVAL = 60
 _accounts_synced_at = 0.0
 _accounts_sync_lock = threading.Lock()
@@ -128,15 +129,77 @@ def lldap_user_groups(username: str) -> list:
     return out
 
 
+def _is_reserved_group(gid: int, name: str) -> bool:
+    return (gid in _routes_admin.RESERVED_GROUP_IDS
+            or (name or "").lower() in _routes_admin.RESERVED_GROUP_NAMES)
+
+
+def is_protected_user(username: str, groups: list) -> bool:
+    if _reset._is_service_account(username):
+        return True
+    return any(_is_reserved_group(gid, name) for gid, name in groups)
+
+
 def _guard_managed_user(username: str) -> list:
     """Return the user's groups, refusing anything the portal must not touch."""
     if _reset._is_service_account(username):
         raise PermissionError("service account")
     groups = lldap_user_groups(username)
     for gid, name in groups:
-        if gid in _routes_admin.RESERVED_GROUP_IDS or name.lower() in _routes_admin.RESERVED_GROUP_NAMES:
+        if _is_reserved_group(gid, name):
             raise PermissionError("privileged account")
     return groups
+
+
+def lldap_list_users() -> list:
+    """Return all users from LLDAP with their groups and protection status."""
+    data = _graphql(USERS_DETAIL_QUERY, {}) or {}
+    users = data.get("users")
+    if not isinstance(users, list):
+        raise ValueError("unexpected answer")
+    out = []
+    for u in users:
+        if not isinstance(u, dict):
+            continue
+        username = str(u.get("id") or "").strip().lower()
+        if not username:
+            continue
+        groups = []
+        for g in u.get("groups") or []:
+            try:
+                groups.append((int(g["id"]), str(g.get("displayName") or "").strip()))
+            except (KeyError, TypeError, ValueError):
+                continue
+        groups.sort(key=lambda pair: (pair[1].lower(), pair[0]))
+        out.append({
+            "username": username,
+            "uuid": str(u.get("uuid") or "").strip().lower(),
+            "display_name": str(u.get("displayName") or "").strip(),
+            "email": str(u.get("email") or "").strip(),
+            "created": str(u.get("creationDate") or "").strip(),
+            "groups": groups,
+            "protected": is_protected_user(username, groups),
+        })
+    out.sort(key=lambda row: row["username"])
+    return out
+
+
+def lldap_list_groups() -> list:
+    """Return all non-reserved groups from LLDAP sorted by name."""
+    data = _graphql(GROUPS_QUERY, {}) or {}
+    groups = data.get("groups") or []
+    out = []
+    for g in groups:
+        try:
+            gid = int(g["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        name = str(g.get("displayName") or "").strip()
+        if not name or _is_reserved_group(gid, name):
+            continue
+        out.append({"id": gid, "name": name})
+    out.sort(key=lambda row: (row["name"].lower(), row["id"]))
+    return out
 
 
 def lldap_group_map() -> dict:

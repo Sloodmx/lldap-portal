@@ -293,12 +293,17 @@ def test_reserved_or_ambiguous_numeric_groups_are_refused(admin, app_module, gro
 
 
 def test_remove_access_uses_stored_group_ids(admin, app_module, monkeypatch):
+    uid = "00000000-0000-0000-0000-000000000001"
     app_module.record_account({"username": "marco", "email": "marco@example.org",
                                "invite_id": "x", "apps": ["media"], "group_ids": [5]},
                               "203.0.113.4")
     calls = []
     def fake_graphql(query, variables):
         calls.append((query, variables))
+        if "uuid displayName email" in query:
+            return {"users": [{"id": "marco", "uuid": uid, "groups": [
+                {"id": 5, "displayName": "old"}, {"id": 7, "displayName": "media"},
+                {"id": 9, "displayName": "other"}]}]}
         if "user(userId" in query:
             return {"user": {"id": "marco", "groups": [
                 {"id": 5, "displayName": "old"}, {"id": 7, "displayName": "media"},
@@ -307,7 +312,7 @@ def test_remove_access_uses_stored_group_ids(admin, app_module, monkeypatch):
             return {"groups": [{"id": 7, "displayName": "media"}]}
         return {}
     monkeypatch.setattr(app_module, "_graphql", fake_graphql)
-    r = admin.post("/admin/accounts/marco/remove-access",
+    r = admin.post(f"/admin/accounts/{uid}/remove-access",
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     removed = {v["g"] for q, v in calls if "removeUserFromGroup" in q}
