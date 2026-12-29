@@ -4,9 +4,9 @@
 
 A small self-hosted web app that adds the missing self-service pieces to [LLDAP](https://github.com/lldap/lldap):
 
-- **Invitations**: you create a link, the invited person picks a username and password, confirms their email with a 6-digit code, and the account is created in LLDAP and added to the groups of the roles you chose.
+- **Invitations**: you create a link, the invited person picks a username and password, confirms their email with a 6-digit code, and the account is created in LLDAP and added to the groups you chose.
 - **Password reset**: users request a link by email (valid 24 hours while the process keeps running, single use) and choose a new password. They get an email when it changes.
-- **Administration console**: invitations, accounts created through them, an audit log viewer and every setting, all from `/admin`. No configuration file to edit by hand.
+- **Administration console**: invitations, LLDAP accounts and groups, an audit log viewer and every setting, all from `/admin`. No configuration file to edit by hand.
 
 It is built for small private communities (self-hosted services shared with family and friends, for example) and is designed to sit on the internet behind a reverse proxy and Cloudflare.
 
@@ -73,8 +73,8 @@ Open `http://localhost:5000/admin` on the host (or through your reverse proxy):
 1. **Create the administrator account.** There is no admin password in the compose file; it is stored as a scrypt hash in `settings.json`. The first-run setup form has no separate setup token: until an administrator exists, anyone who can reach `/admin` from an allowed network can claim it. Restrict `ADMIN_ALLOWED_NETS` or use a VPN/firewall before first start if your local/private network is not fully trusted.
 2. **Configuration → Email**: fill in the SMTP server, save, then send a test email from **Diagnostics**.
 3. **Configuration → Directory**: LDAP URL, base DN (the users OU, e.g. `ou=people,dc=example,dc=org`), GraphQL URL and the technical account (see [Two URLs for LLDAP](#two-urls-for-lldap)).
-4. **Configuration → Roles**: add at least one role (display name + LLDAP group).
-5. **Configuration → General**: set the public URL (required for password reset and Turnstile) and, optionally, the logo, colours and the link shown after signup.
+4. **Groups**: create your groups in LLDAP if needed, then optionally give them a friendly label and service links.
+5. **Configuration → General**: optionally set the logo, colours and the default link shown after signup. The public URL (required for password reset and Turnstile) is in the **Network** tab.
 6. **Invitations**: create an invite and send the link.
 
 The admin area is only reachable from private networks and localhost by default (see [Admin access](#admin-access)).
@@ -84,6 +84,10 @@ The admin area is only reachable from private networks and localhost by default 
 ```bash
 docker compose pull lldap-portal && docker compose up -d lldap-portal
 ```
+
+Back up the data folder first, and read the [changelog](CHANGELOG.md).
+
+To choose when you update, use a version instead of `latest` in the compose file, e.g. `ghcr.io/sloodmx/lldap-portal:1.0.0`, or `:1.0` to get its fixes only. To go back, put the previous version and restore the backup made before the update. Only `latest` is rebuilt every week with the base-image security fixes, so don't stay on an old version for too long.
 
 `latest` is rebuilt after CI succeeds on a push to `main` and every Monday (to pick up base-image security fixes). `dev` is published from the `dev` branch, `v*` tags publish version tags, and an image is only pushed after CI and its Trivy scan succeed.
 
@@ -115,19 +119,25 @@ An expired, used or superseded link explains why and offers **Request a new link
 
 ## Administration
 
-The console has four sections in the sidebar.
+The console has five sections in the sidebar.
 
 **Invitations**
-- Create a link: roles to grant, optional name (only you see it), number of uses (1–100) and validity (1–365 days).
+- Create a link: groups to grant, optional name (only you see it), number of uses (1–100) and validity (1–365 days).
 - The link is shown **once**, with a copy button. Only a SHA-256 fingerprint of the code is stored.
-- The list shows the name, roles, uses (with a small meter), expiry, status and the accounts each link created.
+- The list shows the name, groups, uses (with a small meter), expiry, status and the accounts each link created.
 - *Revoke* stops a link immediately; *Clear inactive* removes revoked, expired and used-up links from the list.
 
 **Accounts**
-- Every account created through an invite, with its email, invite, roles, creation date and state.
-- **Manage → Remove access** takes the account out of every role group but keeps it in LLDAP.
-- **Manage → Delete account** removes it from LLDAP; you type the username to confirm.
+- Every LLDAP account, with its email, groups, state and the invite it came from, if any.
+- **Manage** lets you change the groups of an account.
+- **Strip granted** removes the groups given by the portal and keeps the account and its other groups.
+- **Delete account** removes it from LLDAP; you type the username to confirm.
 - Members of `lldap_admin`, `lldap_password_manager` or `lldap_strict_readonly`, and the portal's own service accounts, are always refused.
+
+**Groups**
+- The LLDAP groups, with their members. Create or rename them in LLDAP.
+- **Friendly label**: only shown in the console, next to the group name.
+- **Service links**: buttons shown at the end of the signup and in the welcome email.
 
 **Audit log**
 - Free-text search and filters by event, result, level and IP; click an IP to see only its events.
@@ -143,12 +153,12 @@ Everything is set in the web interface and saved to `settings.json`; if the writ
 
 | Tab | Settings |
 | --- | --- |
-| General | Service name, language (English/French), public URL, logo URL, link and button name after signup, accent and button colours, trusted proxies |
-| Email | SMTP server, security (STARTTLS / SSL / none), port, user, password, sender, timeout, email colours, custom subject and text for the code and reset emails |
-| Directory | LDAP URL, base DN (the users OU, e.g. `ou=people,dc=example,dc=org`), GraphQL URL, technical account and password, LDAP timeout |
+| General | Service name, language (English/French), logo URL, default link and button name after signup, accent and button colours |
+| Network | Public URL, trusted proxies |
+| Email | SMTP server, security (STARTTLS / SSL / none), port, user, password, sender, timeout, email colours, welcome email on/off, custom subject and text for the code and reset emails |
+| Directory | LDAP URL, base DN (the users OU, e.g. `ou=people,dc=example,dc=org`), GraphQL URL, public URL of LLDAP (for the links in the console), technical account and password, LDAP timeout |
 | Password reset | Service account and password, allowed groups, delay between requests, sign-in page link, password-changed email on/off |
 | Anti-bot | Cloudflare Turnstile site key and secret key |
-| Roles | Roles offered on invitations (display name + LLDAP group) |
 | Admin access | Admin username and password, sign out other sessions |
 | Diagnostics | Test email, audit log format (text or JSON), data folder and files |
 
@@ -171,15 +181,13 @@ With `ldaps://`, the server certificate is verified (trusted authority and host 
 
 LDAP cannot create users, so account management goes through LLDAP's web API (port 17170), using the technical account. Both URLs must be filled in.
 
-### Roles
+### Groups and service links
 
-Each role has a **display name** (what people see, e.g. `Media`) and an **LLDAP group** (exact group name such as `media`, or its numeric ID).
+An invitation grants one or more LLDAP groups. LLDAP's built-in groups cannot be used. A group deleted after an invite was created is skipped at signup and logged as `role_absent`.
 
-- **Add**: fill the empty row at the bottom and save.
-- **Rename**: change the display name; existing invites keep working.
-- **Delete**: clear both fields and save (clearing only one is refused).
-- Up to 20 roles, display names must be unique. LLDAP's built-in groups cannot be used.
-- A role deleted after an invite was created is skipped at signup and logged as `role_absent`.
+At the end of the signup, the person sees the service links of their groups. If none of them has a link, the default link (General tab) is shown, or the sign-in page if there is no default link.
+
+Roles from older versions still work for the invitations already sent.
 
 ### Cloudflare Turnstile
 
@@ -232,6 +240,7 @@ All optional. Most settings only pre-fill the configuration until it is first sa
 | --- | --- |
 | `settings.json` | All settings and the admin password hash |
 | `invites.json` | Invitations (code fingerprints, uses, expiry) |
+| `groups.json` | Friendly labels and service links of the groups |
 | `accounts.json` | Accounts created through invitations (username, email, invite, state) |
 | `audit.log` | Audit log, rotated at 5 MB (no secrets) |
 | `.secret_key` | Session signing key (hidden file, use `ls -A`) |
