@@ -4,6 +4,7 @@ import functools
 import hmac
 import ipaddress
 import json
+import logging
 import os
 import re
 import secrets
@@ -17,7 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal.webapp import app
 from portal.settings import (
-    ACCENT_DEFAULT, AUDIT_LOG_FORMATS, BUTTON_BORDER_DEFAULT, DATA_DIR, HEX_COLOR_RE,
+    ACCENT_DEFAULT, AUDIT_LOG_FORMATS, BUTTON_BORDER_DEFAULT, DATA_DIR, HEX_COLOR_RE, DataDirError,
     MAIL_BODY_MAX, MAIL_SUBJECT_MAX, MAX_ROLES, ROLE_GROUP_MAX, ROLE_KEY_RE,
     ROLE_LABEL_MAX, SECRET_KEYS, SERVICE_ACCOUNT_RE, SETTINGS_PATH, SMTP_DEFAULT_PORTS,
     SMTP_SECURITY_CHOICES, _data_dir_writable, _role_key, _settings_lock,
@@ -29,7 +30,7 @@ from portal.security import (
     _close_admin_session, _is_admin, _open_admin_session, _origin_ok, get_client_ip, limiter)
 from portal.storage import (
     accounts_by_invite, all_group_meta, clean_invite_name, create_invite, get_account,
-    get_group_meta, list_accounts, list_invites, migrate_legacy_service_url,
+    get_group_meta, list_accounts, list_invites,
     purge_inactive_invites, regenerate_invite, remove_accounts, revoke_all_invites,
     revoke_invite, set_account_state, set_group_meta)
 from portal.directory import (
@@ -47,6 +48,7 @@ _conf = LazyModule("portal.settings")
 MAIL_BODY_FIELDS = ("mail_code_body", "mail_reset_body")
 MAIL_SUBJECT_FIELDS = ("mail_code_subject", "mail_reset_subject")
 CONTROL_NO_NL_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
+SERVICE_LINK_MAX = 200
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 SETTINGS_TEXT_FIELDS = (
@@ -56,7 +58,7 @@ SETTINGS_TEXT_FIELDS = (
     "mail_code_subject", "mail_reset_subject",
     "smtp_host", "smtp_user", "smtp_from",
     "lldap_url", "lldap_base_dn", "lldap_admin_username", "lldap_http_url",
-    "reset_bind_user", "reset_allowed_groups", "login_url",
+    "reset_bind_user", "reset_allowed_groups", "login_url", "service_url", "service_label",
     "turnstile_site_key",
 )
 SETTINGS_INT_FIELDS = {
@@ -81,8 +83,8 @@ ROLE_FIELD_GROUP = "role_group"
 ROLE_FIELD_KEY = "role_key"
 
 FIELD_MAX_LENGTH = {
-    "app_name": 40, "app_url": 200, "logo_url": 300,
-    "trusted_proxies": 400, "smtp_host": 200,
+    "app_name": 40, "app_url": 200, "logo_url": 300, "service_url": 200,
+    "service_label": 40, "trusted_proxies": 400, "smtp_host": 200,
     "smtp_user": 200, "smtp_from": 254, "lldap_url": 200, "lldap_base_dn": 200,
     "lldap_http_url": 200, "lldap_admin_username": 64, "reset_bind_user": 64,
     "reset_allowed_groups": 300, "login_url": 200, "turnstile_site_key": 100,
@@ -231,7 +233,12 @@ DASHBOARD_DONE_MESSAGES = {
 def _group_label_map() -> dict:
     """Map lowercased group UUID (or legacy name) -> optional friendly label."""
     out = {}
-    for k, v in all_group_meta().items():
+    try:
+        meta = all_group_meta()
+    except DataDirError as e:
+        logging.getLogger("app").warning("group metadata unavailable: %s", e)
+        meta = {}
+    for k, v in meta.items():
         if v.get("label"):
             out[k] = v["label"]
     for role in _conf.APP_ROLES:
@@ -428,7 +435,7 @@ def _smtp_summary() -> list:
     ]
 
 
-TAB_KEYS = ("general", "network", "smtp", "ldap", "reset", "turnstile", "roles", "admin", "diag")
+TAB_KEYS = ("general", "network", "smtp", "ldap", "reset", "turnstile", "admin", "diag")
 
 
 def _requested_tab() -> str:
@@ -748,6 +755,7 @@ def admin_save_settings():
         ("lldap_url", ("ldap", "ldaps"), False, "Invalid LDAP URL: e.g. ldap://lldap:3890"),
         ("lldap_http_url", ("http", "https"), False, "Invalid GraphQL URL: e.g. http://lldap:17170"),
         ("logo_url", ("https",), True, "Invalid logo URL: it must start with https://"),
+        ("service_url", ("https",), False, "Invalid service link: it must start with https://"),
         ("login_url", ("https",), False, "Invalid sign-in page: e.g. https://auth.example.com"),
     )
     for key, schemes, allow_query, message in url_specs:
@@ -1144,13 +1152,14 @@ def _admin_groups_page(error=None, info=None, status=200):
     except Exception:
         raw_groups = []
         users = []
-    if lldap_loaded:
-        migrate_legacy_service_url(raw_groups)
+    try:
         meta = all_group_meta()
+    except DataDirError as e:
+        # Keep the page usable: labels and links are missing, LLDAP data is not.
+        meta = {}
+        error = error or t("groups.json cannot be read, so labels and links are not shown. Fix or delete this file in the data folder. [detail: {error}]", error=e)
+    if lldap_loaded:
         counts = {g["id"]: 0 for g in raw_groups}
-    else:
-        meta = all_group_meta()
-    if lldap_loaded:
         for u in users:
             for gid, _ in u["groups"]:
                 if gid in counts:
@@ -1274,7 +1283,11 @@ def admin_group_save(group_uuid):
         except ValueError:
             return _admin_group_detail_page(
                 raw, error=t("Service link URLs must be valid https:// URLs."), status=400)
-        links.append({"label": lbl[:ROLE_LABEL_MAX], "url": url[:200]})
+        if len(url) > SERVICE_LINK_MAX:
+            return _admin_group_detail_page(
+                raw, error=t("Service link too long (maximum {n} characters).", n=SERVICE_LINK_MAX),
+                status=400)
+        links.append({"label": lbl[:ROLE_LABEL_MAX], "url": url})
     set_group_meta(raw, label, links)
     audit("group_meta", "saved", ip, group=target["name"], uuid=raw,
           label=label or None, links=len(links), admin=_conf.ADMIN_USERNAME)

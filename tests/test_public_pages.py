@@ -58,12 +58,18 @@ def test_verify_page_masks_email_and_restart_works(app_module, client, signup_en
 
 
 def test_done_page_links_to_service(app_module, client, signup_env, monkeypatch):
-    app_module.set_group_meta("media", "", [{"label": "Media", "url": "https://media.example.com"}])
+    app_module.update_settings({"service_url": "https://media.example.com", "service_label": "Media"})
     monkeypatch.setattr(app_module, "_new_code", lambda: "123456")
     monkeypatch.setattr(app_module, "create_account_from_signup", lambda s, ip="-": "ok")
     client.post(f"/invite/{signup_env}", data=_form(), headers=ORIGIN)
     page = client.post("/verify", data={"code": "123456"}, headers=ORIGIN).data.decode()
     assert 'href="https://media.example.com"' in page and "newuser" in page
+
+
+def test_service_url_must_be_http(admin):
+    r = admin.post("/admin/settings", data={"service_url": "javascript:alert(1)"},
+                   environ_base={"REMOTE_ADDR": "127.0.0.1"}, headers=ORIGIN)
+    assert r.status_code == 400
 
 
 def test_reset_page_names_the_account(app_module, client):

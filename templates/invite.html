@@ -111,7 +111,7 @@
           <p class="username-chip">{{ username }}</p>
           {% if service_links %}
             {% for link in service_links %}
-            <a class="jelly-btn" href="{{ link.url }}">{% if link.label %}{{ _("Open {name}", name=link.label) }}{% else %}{{ link.url }}{% endif %}</a>
+            <a class="jelly-btn" href="{{ link.url }}">{% if link.label %}{{ _("Open {name}", name=link.label) }}{% elif service_links|length == 1 %}{{ _("Continue") }}{% else %}{{ link.url }}{% endif %}</a>
             {% endfor %}
           {% elif login_url %}
           <a class="jelly-btn" href="{{ login_url }}">{{ _("Sign in") }}</a>

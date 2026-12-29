@@ -342,43 +342,6 @@ def test_accounts_page_fallback_when_lldap_down(app_module, admin):
     assert "LLDAP could not be reached" in body
 
 
-def test_migrate_legacy_service_url_lazy_and_skips_missing(app_module):
-    import json
-    import os
-    from portal import settings as conf
-    from portal.storage import all_group_meta, migrate_legacy_service_url
-
-    groups_path = os.path.join(conf.DATA_DIR, "groups.json")
-    if os.path.exists(groups_path):
-        os.remove(groups_path)
-
-    with open(conf.SETTINGS_PATH, encoding="utf-8") as f:
-        raw = json.load(f)
-    raw["service_url"] = "https://portal.example.org"
-    raw["service_label"] = "Portal"
-    raw["roles"] = json.dumps([
-        {"key": "media", "label": "Media", "group": "jellyfin"},
-        {"key": "gone", "label": "Gone", "group": "deleted-group"},
-    ])
-    with open(conf.SETTINGS_PATH, "w", encoding="utf-8") as f:
-        json.dump(raw, f)
-
-    jf_uuid = "11111111-1111-1111-1111-111111111111"
-    lldap_groups = [{"id": 7, "name": "jellyfin", "uuid": jf_uuid}]
-
-    assert migrate_legacy_service_url(lldap_groups) is True
-    meta = all_group_meta()
-    assert list(meta.keys()) == [jf_uuid]
-    assert meta[jf_uuid]["label"] == "Media"
-    assert meta[jf_uuid]["links"] == [{"label": "Portal", "url": "https://portal.example.org"}]
-
-    # Non-destructive: settings.json keeps service_url; second run is a no-op
-    with open(conf.SETTINGS_PATH, encoding="utf-8") as f:
-        after = json.load(f)
-    assert after["service_url"] == "https://portal.example.org"
-    assert migrate_legacy_service_url(lldap_groups) is False
-
-
 def test_service_links_and_labels_survive_corrupt_groups_json(app_module):
     import os
     from portal import settings as conf
@@ -459,3 +422,53 @@ def test_delete_confirmation_accepts_any_username(app_module, admin, monkeypatch
                    environ_base=LOCAL, headers=ORIGIN)
     assert r.status_code == 302
     assert any("deleteUser" in q for q, _ in calls)
+
+
+JF_UUID = "11111111-1111-1111-1111-111111111111"
+
+
+def _media_group(app_module, monkeypatch):
+    _setup_fake_lldap(app_module, monkeypatch, [],
+                      [{"id": 7, "displayName": "media", "uuid": JF_UUID}])
+
+
+def test_existing_service_url_is_kept_as_default_link(app_module, admin, monkeypatch):
+    _media_group(app_module, monkeypatch)
+    app_module.update_settings({"service_url": "https://portal.example.org",
+                                "service_label": "Portal"})
+    default = [{"label": "Portal", "url": "https://portal.example.org"}]
+    # Saving unrelated settings must not lose it.
+    r = admin.post("/admin/settings", data={"app_name": "New"}, environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 302
+    assert app_module.load_settings()["service_url"] == "https://portal.example.org"
+    assert app_module._service_links([JF_UUID]) == default
+    assert app_module._service_links(["media"]) == default   # invitation made before the update
+    # A link set on the group wins, for old invitations too.
+    app_module.set_group_meta(JF_UUID, "", [{"label": "Jellyfin", "url": "https://jf.example.org"}])
+    own = [{"label": "Jellyfin", "url": "https://jf.example.org"}]
+    assert app_module._service_links([JF_UUID]) == own
+    assert app_module._service_links(["media"]) == own
+
+
+def test_admin_stays_usable_with_corrupt_groups_json(app_module, admin, monkeypatch):
+    import os
+    _media_group(app_module, monkeypatch)
+    path = os.path.join(app_module.DATA_DIR, "groups.json")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("{not valid json")
+    assert admin.get("/admin", environ_base=LOCAL).status_code == 200
+    r = admin.get("/admin/groups", environ_base=LOCAL)
+    assert r.status_code == 200 and "groups.json cannot be read" in r.data.decode()
+    # Saving must not overwrite the damaged file.
+    admin.post(f"/admin/groups/{JF_UUID}", data={"label": "Media"}, environ_base=LOCAL, headers=ORIGIN)
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == "{not valid json"
+
+
+def test_too_long_service_link_is_refused_not_cut(app_module, admin, monkeypatch):
+    _media_group(app_module, monkeypatch)
+    r = admin.post(f"/admin/groups/{JF_UUID}",
+                   data={"link_label": ["Long"], "link_url": ["https://x.example.org/" + "a" * 200]},
+                   environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 400
+    assert app_module.get_group_meta(JF_UUID)["links"] == []
