@@ -432,7 +432,7 @@ def verify_code():
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
         service_links = _service_links(s["apps"])
-        if s.get("email") and (service_links or _conf.LOGIN_URL):
+        if _conf.WELCOME_EMAIL and s.get("email") and (service_links or _conf.LOGIN_URL):
             tasks.spawn(_send_welcome_safe, s["email"], s["username"],
                         service_links, _conf.LOGIN_URL)
         resp = _invite_page("done", username=s["username"],

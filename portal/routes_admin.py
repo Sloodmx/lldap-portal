@@ -721,6 +721,8 @@ def admin_save_settings():
         cfg["audit_log_format"] = log_format
     if "password_reset_enabled_present" in form:
         cfg["password_reset_enabled"] = form.get("password_reset_enabled") == "1"
+    if "welcome_email_present" in form:
+        cfg["welcome_email"] = form.get("welcome_email") == "1"
     if "notify_password_change_present" in form:
         cfg["notify_password_change"] = form.get("notify_password_change") == "1"
 

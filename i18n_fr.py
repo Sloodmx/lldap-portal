@@ -477,4 +477,6 @@ FR_EXTRA = {
     "Button shown once the account is created, when none of the person's groups has its own link (Groups page). Empty: the sign-in page link is used, if set.": "Bouton affiché une fois le compte créé, quand aucun des groupes de la personne n'a son propre lien (page Groupes). Vide : le lien de la page de connexion est utilisé, s'il est défini.",
     "Service link too long (maximum {n} characters).": "Lien de service trop long ({n} caractères maximum).",
     "groups.json cannot be read, so labels and links are not shown. Fix or delete this file in the data folder. [detail: {error}]": "groups.json est illisible, les noms et les liens ne sont donc pas affichés. Corrige ou supprime ce fichier dans le dossier de données. [détail : {error}]",
+    "Send a welcome email after signup": "Envoyer un email de bienvenue après l'inscription",
+    "Contains the username and the links to the person's services, never the password.": "Contient le nom d'utilisateur et les liens vers les services de la personne, jamais le mot de passe.",
 }

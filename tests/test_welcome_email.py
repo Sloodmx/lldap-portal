@@ -1,3 +1,5 @@
+from conftest import LOCAL, ORIGIN
+from test_public_pages import _form
 from email import message_from_string
 
 
@@ -56,3 +58,30 @@ def test_send_welcome_email_skips_when_no_links(app_module, monkeypatch):
     send_welcome_email("carol@example.org", "carol", [], login_url="")
 
     assert sent == []
+
+
+def _sign_up(app_module, client, monkeypatch):
+    """Complete a signup and return the recipients of the emails sent once it is done."""
+    from portal import tasks
+    monkeypatch.setattr(tasks, "spawn", lambda fn, *args: fn(*args) or True)
+    monkeypatch.setattr(app_module, "ldap_user_exists", lambda value: False)
+    monkeypatch.setattr(app_module, "_new_code", lambda: "123456")
+    monkeypatch.setattr(app_module, "create_account_from_signup", lambda s, ip="-": "ok")
+    app_module.update_settings({"login_url": "https://auth.example.org"})
+    _, code = app_module.create_invite(["media"], 1, 7, "Test")
+    client.post(f"/invite/{code}", data=_form(), headers=ORIGIN)
+    app_module.test_sent_mail.clear()
+    assert client.post("/verify", data={"code": "123456"}, headers=ORIGIN).status_code == 200
+    return [to for to, _ in app_module.test_sent_mail]
+
+
+def test_welcome_email_is_sent_after_signup(app_module, client, monkeypatch):
+    assert _sign_up(app_module, client, monkeypatch) == [_form()["email"]]
+
+
+def test_welcome_email_can_be_disabled(app_module, admin, monkeypatch):
+    r = admin.post("/admin/settings", data={"welcome_email_present": "1"},
+                   environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 302
+    assert app_module.WELCOME_EMAIL is False
+    assert _sign_up(app_module, admin, monkeypatch) == []
