@@ -465,4 +465,7 @@ FR_EXTRA = {
     "Add link": "Ajouter un lien",
     "Save group": "Enregistrer le groupe",
     "No users in this group.": "Aucun utilisateur dans ce groupe.",
+    "Invalid group selection.": "Sélection de groupes invalide.",
+    "Reserved LLDAP groups cannot be changed here.": "Les groupes réservés de LLDAP ne peuvent pas être modifiés ici.",
+    "Unknown or reserved group selected.": "Groupe inconnu ou réservé sélectionné.",
 }
