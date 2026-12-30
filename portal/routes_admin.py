@@ -445,7 +445,7 @@ def _requested_tab() -> str:
 
 
 def _admin_settings_page(cfg=None, error=None, info=None, status=200,
-                         smtp_diagnostic=None, saved=None):
+                         smtp_diagnostic=None, saved=None, highlight_fields=None):
     persisted = saved or get_settings()
     cfg = cfg or persisted
     hidden_keys = set(SECRET_KEYS) | {"admin_password_hash"}
@@ -478,6 +478,7 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         turnstile_active=bool(cfg["turnstile_site_key"]
                               and cfg["turnstile_secret_key"] and cfg["app_url"]),
         tab=_requested_tab(),
+        highlight_fields=highlight_fields or (),
         audit_formats=AUDIT_LOG_FORMATS,
         session_since=time.strftime("%Y-%m-%d %H:%M",
                                     time.localtime(session.get("since") or time.time())),
@@ -664,8 +665,9 @@ def admin_save_settings():
     cfg = dict(persisted)
     form = request.form
 
-    def fail(message, status=400):
-        return _admin_settings_page(cfg, error=message, status=status, saved=persisted)
+    def fail(message, status=400, highlight_fields=None):
+        return _admin_settings_page(cfg, error=message, status=status, saved=persisted,
+                                    highlight_fields=highlight_fields)
 
     old_security = cfg["smtp_security"]
 
@@ -798,7 +800,8 @@ def admin_save_settings():
         if missing:
             return fail(t("Changing {field} requires typing the related password(s) "
                           "again: {secrets}.", field=endpoint,
-                          secrets=", ".join(missing)))
+                          secrets=", ".join(missing)),
+                        highlight_fields=missing)
 
     for key in ("reset_bind_user", "lldap_admin_username"):
         if cfg.get(key) and not SERVICE_ACCOUNT_RE.fullmatch(cfg[key]):
