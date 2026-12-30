@@ -14,3 +14,4 @@ MODULES = (webapp, settings, constants, auditlog, security, storage, directory, 
 app = webapp.app
 
 access_notify.restore()
+directory.start_directory_poller()

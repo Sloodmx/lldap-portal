@@ -141,6 +141,7 @@ ENV_DEFAULTS = {
     "lldap_http_url": _env("LLDAP_HTTP_URL"),
     "lldap_public_url": _env("LLDAP_PUBLIC_URL"),
     "ldap_timeout": _env_int("LDAP_TIMEOUT", 5),
+    "lldap_poll_interval": max(1, _env_int("LLDAP_POLL_INTERVAL_SECONDS", 60)),
     "roles": "",
     "reset_bind_user": _env("RESET_BIND_USER"),
     "reset_bind_password": _env("RESET_BIND_PASSWORD"),
@@ -505,7 +506,7 @@ def _apply_settings(cfg: dict):
     global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL, SERVICE_URL, SERVICE_LABEL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
     global AUDIT_LOG_FORMAT, PASSWORD_RESET_ENABLED, NOTIFY_PASSWORD_CHANGE, WELCOME_EMAIL, SESSION_EPOCH
-    global NOTIFY_ACCESS_CHANGE, ACCESS_CHANGE_DELAY
+    global NOTIFY_ACCESS_CHANGE, ACCESS_CHANGE_DELAY, LLDAP_POLL_INTERVAL
     global NOTIFY_GROUPS_ADDED, NOTIFY_GROUPS_REMOVED
     global NOTIFY_LINKS_ADDED, NOTIFY_LINKS_UPDATED, NOTIFY_LINKS_REMOVED
     global ADMIN_PUBLIC
@@ -594,6 +595,10 @@ def _apply_settings(cfg: dict):
             logging.getLogger("app").error("invalid LDAP URL ignored in settings")
     LDAP_BASE_DN = cfg["lldap_base_dn"]
     LDAP_TIMEOUT = cfg["ldap_timeout"]
+    try:
+        LLDAP_POLL_INTERVAL = max(1, min(86400, int(cfg.get("lldap_poll_interval", 60))))
+    except (TypeError, ValueError):
+        LLDAP_POLL_INTERVAL = 60
 
     LLDAP_HTTP_URL = (cfg["lldap_http_url"] or "").rstrip("/")
     LLDAP_PUBLIC_URL = (cfg["lldap_public_url"] or "").strip()

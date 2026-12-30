@@ -225,16 +225,20 @@ def expand_group_refs(refs: list) -> tuple:
     return real_refs, stub_ids
 
 
-def derived_links_for_stub(stub: dict, group_meta: dict = None) -> list:
+def derived_links_for_stub(stub: dict, group_meta: dict = None, valid_uuids=None) -> list:
     if group_meta is None:
         try:
             group_meta = all_group_meta()
         except DataDirError:
             group_meta = {}
+    valid = {str(u).strip().lower() for u in valid_uuids} if valid_uuids is not None else None
     out = []
     seen = set()
     for guuid in stub.get("groups") or []:
-        meta = group_meta.get(guuid.lower()) or {}
+        gl = str(guuid).strip().lower()
+        if valid is not None and gl not in valid:
+            continue
+        meta = group_meta.get(gl) or {}
         for link in meta.get("links") or []:
             url = (link.get("url") or "").strip()
             if not url or url in seen:
@@ -242,6 +246,35 @@ def derived_links_for_stub(stub: dict, group_meta: dict = None) -> list:
             seen.add(url)
             out.append({"label": (link.get("label") or "").strip(), "url": url})
     return out
+
+
+def prune_deleted_groups(group_uuids) -> list:
+    """Remove deleted LLDAP group UUIDs from all stub groups.
+
+    Returns list of (stub_id, stub_name, removed_uuids) for modified stubs.
+    """
+    targets = {(u or "").strip().lower() for u in (group_uuids or []) if (u or "").strip()}
+    if not targets:
+        return []
+    changed = []
+    with _stub_lock:
+        try:
+            store = _read_store()
+        except DataDirError:
+            return []
+        stubs = store.get("stubs") or {}
+        for sid, stub in stubs.items():
+            if not isinstance(stub, dict):
+                continue
+            orig = stub.get("groups") or []
+            kept = [g for g in orig if str(g).strip().lower() not in targets]
+            if len(kept) != len(orig):
+                removed = [str(g).strip().lower() for g in orig if str(g).strip().lower() in targets]
+                stub["groups"] = kept
+                changed.append((sid, stub.get("name") or sid, removed))
+        if changed:
+            _write_store(store)
+    return changed
 
 
 def list_pending_sync() -> list:

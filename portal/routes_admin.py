@@ -37,7 +37,7 @@ from portal.storage import (
 from portal.directory import (
     ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, _graphql,
     _guard_managed_user, _is_reserved_group, lldap_list_groups,
-    lldap_list_users, sync_accounts)
+    lldap_list_users, notify_poll_interval_changed, sync_accounts, sync_groups)
 from portal.access_notify import queue_group_links_change, queue_user_groups_change
 from portal.stub_groups import (
     apply_stub_diff, compute_stub_diff, delete_stub_group_record,
@@ -82,6 +82,7 @@ SETTINGS_TEXT_FIELDS = (
 )
 SETTINGS_INT_FIELDS = {
     "smtp_port": (1, 65535), "smtp_timeout": (1, 120), "ldap_timeout": (1, 120),
+    "lldap_poll_interval": (1, 86400),
     "reset_cooldown": (30, 86400), "access_change_delay": (0, 86400),
 }
 
@@ -307,6 +308,7 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
     try:
         available_groups = lldap_list_groups()
         groups_loaded = True
+        sync_groups(groups=available_groups)
         for g in available_groups:
             if g.get("uuid"):
                 groups_by_uuid[g["uuid"].lower()] = g["name"]
@@ -748,8 +750,12 @@ def admin_save_settings():
         try:
             value = int(raw)
         except ValueError:
+            if key == "lldap_poll_interval":
+                return fail(_("Invalid numeric value: %(field)s, must be >= 1 and int.", field=key))
             return fail(_("Invalid numeric value: %(field)s.", field=key))
         if not lo <= value <= hi:
+            if key == "lldap_poll_interval":
+                return fail(_("Invalid numeric value: %(field)s, must be >= 1 and int.", field=key))
             return fail(_("Value out of range: %(field)s.", field=key))
         cfg[key] = value
 
@@ -939,6 +945,7 @@ def admin_save_settings():
 
     cfg.update(submitted_secrets)
     update_settings(cfg)
+    notify_poll_interval_changed()
     if _is_admin():
         session["admin_user"] = cfg["admin_username"]
     audit("settings", "saved", ip, admin=cfg["admin_username"])
@@ -1249,6 +1256,7 @@ def _admin_groups_page(error=None, info=None, status=200):
         raw_groups = lldap_list_groups(include_reserved=True)
         users = lldap_list_users()
         lldap_loaded = True
+        sync_groups(groups=raw_groups, users=users)
     except Exception:
         raw_groups = []
         users = []
@@ -1730,6 +1738,15 @@ def _admin_stub_groups_page(error=None, info=None, status=200):
     pending_sync = []
     file_error = None
     try:
+        lldap_groups = lldap_list_groups()
+        groups_by_uuid = {(g.get("uuid") or "").lower(): g.get("name") or "" for g in lldap_groups if g.get("uuid")}
+        lldap_loaded = True
+        sync_groups(groups=lldap_groups)
+    except Exception:
+        lldap_groups = []
+        groups_by_uuid = {}
+        lldap_loaded = False
+    try:
         store = load_stub_store()
         pending_sync = list(store.get("pending_sync") or [])
         stubs = list_stub_groups()
@@ -1740,20 +1757,13 @@ def _admin_stub_groups_page(error=None, info=None, status=200):
         meta = all_group_meta()
     except DataDirError:
         meta = {}
-    try:
-        lldap_groups = lldap_list_groups()
-        groups_by_uuid = {(g.get("uuid") or "").lower(): g.get("name") or "" for g in lldap_groups if g.get("uuid")}
-        lldap_loaded = True
-    except Exception:
-        lldap_groups = []
-        groups_by_uuid = {}
-        lldap_loaded = False
+    valid_uuids = set(groups_by_uuid) if lldap_loaded else None
     for s in stubs:
         s["group_names"] = [
             (meta.get(gu) or {}).get("label") or groups_by_uuid.get(gu) or f"{gu} ({_('deleted in LLDAP')})"
             for gu in s["groups"]
         ]
-        s["derived_links"] = derived_links_for_stub(s, meta)
+        s["derived_links"] = derived_links_for_stub(s, meta, valid_uuids=valid_uuids)
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="stub_groups",
         stubs=stubs,
@@ -1771,17 +1781,22 @@ def _admin_stub_group_detail_page(stub_id: str, error=None, info=None, preview=N
     if stub is None:
         abort(404)
     try:
-        meta = all_group_meta()
-    except DataDirError:
-        meta = {}
-    try:
         lldap_groups = lldap_list_groups()
         lldap_users = lldap_list_users()
         lldap_loaded = True
+        sync_groups(groups=lldap_groups, users=lldap_users)
     except Exception:
         lldap_groups = []
         lldap_users = []
         lldap_loaded = False
+    if lldap_loaded:
+        stub = get_stub_group(stub_id)
+        if stub is None:
+            abort(404)
+    try:
+        meta = all_group_meta()
+    except DataDirError:
+        meta = {}
     groups_by_uuid = {(g.get("uuid") or "").lower(): g for g in lldap_groups if g.get("uuid")}
     users_by_uuid = {(u.get("uuid") or "").lower(): u for u in lldap_users if u.get("uuid")}
     current_view = dict(stub)
@@ -1792,7 +1807,7 @@ def _admin_stub_group_detail_page(stub_id: str, error=None, info=None, preview=N
         current_view["members"] = draft["members"]
     missing_groups = [gu for gu in current_view["groups"] if lldap_loaded and gu not in groups_by_uuid]
     missing_members = [mu for mu in current_view["members"] if lldap_loaded and mu not in users_by_uuid]
-    derived_links = derived_links_for_stub(current_view, meta)
+    derived_links = derived_links_for_stub(current_view, meta, valid_uuids=set(groups_by_uuid) if lldap_loaded else None)
     group_choices = [
         (g["uuid"].lower(), ((meta.get(g["uuid"].lower()) or {}).get("label") or g["name"]))
         for g in lldap_groups if g.get("uuid")

@@ -1398,6 +1398,11 @@
               <label for="ldap_timeout">{{ _("LDAP timeout (s)") }}</label>
               <input class="input" type="number" id="ldap_timeout" name="ldap_timeout" min="1" max="120" value="{{ values.ldap_timeout }}">
             </div>
+            <div class="field">
+              <label for="lldap_poll_interval">{{ _("Directory sync interval (s)") }}</label>
+              <input class="input" type="number" id="lldap_poll_interval" name="lldap_poll_interval" min="1" max="86400" step="1" value="{{ values.lldap_poll_interval }}">
+              <span class="hint">{{ _("How often the portal checks LLDAP in the background for deleted users or groups. Minimum 1 second.") }}</span>
+            </div>
           </div>
           <p class="hint">{{ _("Changing the LDAP or GraphQL address asks you to type the related passwords again, so saved passwords are never sent to a new server.") }}</p>
         </section>
