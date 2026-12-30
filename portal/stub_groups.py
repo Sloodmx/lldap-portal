@@ -186,6 +186,45 @@ def add_member_to_stubs(stub_ids: list, user_uuid: str):
             _write_store(store)
 
 
+def set_member_stubs(user_uuid: str, stub_ids: list) -> tuple:
+    """Set the exact stub group memberships for a user UUID.
+
+    Returns ``(added_names, removed_names)``.
+    """
+    uid = (user_uuid or "").strip().lower()
+    if not uid:
+        return [], []
+    wanted = {(sid or "").strip().lower() for sid in (stub_ids or []) if (sid or "").strip()}
+    added = []
+    removed = []
+    with _stub_lock:
+        try:
+            store = _read_store()
+        except DataDirError as e:
+            _log.warning("stub groups unavailable when updating member: %s", e)
+            return [], []
+        changed = False
+        for sid, entry in (store.get("stubs") or {}).items():
+            if not isinstance(entry, dict):
+                continue
+            members = [str(m).strip().lower() for m in (entry.get("members") or []) if str(m).strip()]
+            in_stub = uid in members
+            want_in = sid in wanted
+            name = str(entry.get("name") or sid).strip()
+            if want_in and not in_stub:
+                members.append(uid)
+                entry["members"] = sorted(set(members))
+                added.append(name)
+                changed = True
+            elif in_stub and not want_in:
+                entry["members"] = [m for m in members if m != uid]
+                removed.append(name)
+                changed = True
+        if changed:
+            _write_store(store)
+    return added, removed
+
+
 def expand_group_refs(refs: list) -> tuple:
     """Expand mixed real-group and stub:<uuid> refs into (real_refs, stub_ids)."""
     real_refs = []

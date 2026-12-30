@@ -378,17 +378,44 @@
     {% elif acc.state != "deleted" %}
     <section class="panel">
       <h2 class="panel-title">{{ _("Groups") }}</h2>
-      {% if lldap_loaded and available_groups %}
-      <form method="POST" action="{{ url_for('admin_account_update_groups', user_uuid=acc.uuid) }}" class="stack">
+      {% if lldap_loaded and (available_groups or stub_choices) %}
+      <form method="POST" action="{{ url_for('admin_account_update_groups', user_uuid=acc.uuid) }}" class="stack" data-stub-group-sync>
+        {% if stub_choices %}
+        <input type="hidden" name="stub_ids_present" value="1">
         <fieldset class="choices">
-          <legend>{{ _("Group memberships for %(user)s", user=acc.username) }}</legend>
-          {% for g in available_groups %}
+          <legend>{{ _("Stub groups") }}</legend>
+          <p class="hint">{{ _("Selecting a stub group automatically ticks and keeps its real LLDAP groups in sync. Unticking a stub group unticks its unique real groups.") }}</p>
+          {% for s in stub_choices %}
           <label class="choice">
-            <input type="checkbox" name="group_ids" value="{{ g.id }}" {{ 'checked' if g.id in acc.group_ids }}>
-            <span>{{ g.name }}</span>
+            <input type="checkbox" name="stub_ids" value="{{ s.id }}"
+                   data-stub-name="{{ s.name }}"
+                   data-stub-groups="{{ s.group_ids|join(',') }}"
+                   {{ 'checked' if s.member }}>
+            <span>
+              <strong>{{ s.name }}</strong>
+              {% if s.group_names %}<span class="hint"> — {{ _("includes: %(groups)s", groups=s.group_names|join(', ')) }}</span>{% endif %}
+            </span>
           </label>
           {% endfor %}
         </fieldset>
+        {% endif %}
+        {% if available_groups %}
+        <fieldset class="choices">
+          <legend>{{ _("Real LLDAP groups") }}</legend>
+          <p class="hint">{{ _("Groups granted by a checked stub group are locked until the stub group is unchecked.") }}</p>
+          {% for g in available_groups %}
+          {% set via_stubs = stub_grant_map.get(g.id, []) %}
+          <label class="choice">
+            <input type="checkbox" name="group_ids" value="{{ g.id }}"
+                   data-real-group-id="{{ g.id }}"
+                   {{ 'checked' if (g.id in acc.group_ids or via_stubs) }}
+                   {{ 'disabled' if via_stubs }}>
+            <span class="mono">{{ g.name }}</span>
+            <span class="tag" data-stub-via{% if not via_stubs %} hidden{% endif %}>{{ _("via %(names)s", names=via_stubs|join(', ')) }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% endif %}
         <div>
           <button type="submit" class="btn btn--primary">{{ _("Save groups") }}</button>
         </div>

@@ -287,4 +287,67 @@
       try { flashed.focus({ preventScroll: true }); } catch (e) {}
     }, 50);
   });
+
+  // Sync stub group checkboxes with real LLDAP group checkboxes on account detail.
+  document.querySelectorAll("[data-stub-group-sync]").forEach(function (form) {
+    var stubBoxes = Array.prototype.slice.call(form.querySelectorAll('input[name="stub_ids"]'));
+    var groupBoxes = Array.prototype.slice.call(form.querySelectorAll('input[data-real-group-id]'));
+    if (!stubBoxes.length || !groupBoxes.length) return;
+
+    function parseGroups(box) {
+      return (box.getAttribute("data-stub-groups") || "").split(",").filter(Boolean);
+    }
+
+    function grantedMap() {
+      var map = {};
+      stubBoxes.forEach(function (sb) {
+        if (!sb.checked) return;
+        var name = sb.getAttribute("data-stub-name") || sb.value;
+        parseGroups(sb).forEach(function (gid) {
+          if (!map[gid]) map[gid] = [];
+          map[gid].push(name);
+        });
+      });
+      return map;
+    }
+
+    function sync(removedGroups) {
+      var granted = grantedMap();
+      groupBoxes.forEach(function (gb) {
+        var gid = gb.getAttribute("data-real-group-id");
+        var names = granted[gid] || [];
+        var label = gb.closest("label");
+        var badge = label ? label.querySelector("[data-stub-via]") : null;
+        if (names.length) {
+          gb.checked = true;
+          gb.disabled = true;
+          if (badge) {
+            badge.textContent = "via " + names.join(", ");
+            badge.hidden = false;
+          }
+        } else {
+          gb.disabled = false;
+          if (removedGroups && removedGroups[gid]) {
+            gb.checked = false;
+          }
+          if (badge) {
+            badge.textContent = "";
+            badge.hidden = true;
+          }
+        }
+      });
+    }
+
+    stubBoxes.forEach(function (sb) {
+      sb.addEventListener("change", function () {
+        var removed = null;
+        if (!sb.checked) {
+          removed = {};
+          parseGroups(sb).forEach(function (gid) { removed[gid] = true; });
+        }
+        sync(removed);
+      });
+    });
+    sync(null);
+  });
 })();

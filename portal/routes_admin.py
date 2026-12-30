@@ -43,7 +43,7 @@ from portal.stub_groups import (
     apply_stub_diff, compute_stub_diff, delete_stub_group_record,
     derived_links_for_stub, dismiss_pending_sync, get_stub_group, is_stub_ref,
     list_pending_sync, list_stub_groups, load_stub_store, retry_pending_sync,
-    save_stub_group, stub_id_from_ref, stub_ref,
+    save_stub_group, set_member_stubs, stub_id_from_ref, stub_ref,
 )
 from portal.mail import _smtp_error_detail, send_test_email
 from portal.reset import forget_resets
@@ -1236,9 +1236,33 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
         return _lldap_down_page()
     if acc is None:
         abort(404)
+    try:
+        stubs = list_stub_groups()
+    except DataDirError:
+        stubs = []
+    gid_by_uuid = {(g.get("uuid") or "").lower(): g["id"] for g in available_groups if g.get("uuid")}
+    gname_by_uuid = {(g.get("uuid") or "").lower(): g["name"] for g in available_groups if g.get("uuid")}
+    stub_choices = []
+    stub_grant_map = {}
+    for s in stubs:
+        gids = [gid_by_uuid[gu] for gu in s["groups"] if gu in gid_by_uuid]
+        gnames = [gname_by_uuid[gu] for gu in s["groups"] if gu in gname_by_uuid]
+        is_member = raw in s["members"]
+        stub_choices.append({
+            "id": s["id"],
+            "name": s["name"],
+            "description": s["description"],
+            "member": is_member,
+            "group_ids": gids,
+            "group_names": gnames,
+        })
+        if is_member:
+            for gid in gids:
+                stub_grant_map.setdefault(gid, []).append(s["name"])
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="account_detail",
         acc=acc, available_groups=available_groups, lldap_loaded=lldap_loaded,
+        stub_choices=stub_choices, stub_grant_map=stub_grant_map,
         error=error, info=info,
     ), status)
 
@@ -1446,7 +1470,25 @@ def admin_account_update_groups(user_uuid):
                 error=_("Reserved LLDAP groups cannot be changed here."), status=403)
         wanted_ids.add(gid)
     try:
-        available = {g["id"]: g["name"] for g in lldap_list_groups()}
+        all_groups_list = lldap_list_groups()
+        available = {g["id"]: g["name"] for g in all_groups_list}
+        gid_by_uuid = {(g.get("uuid") or "").lower(): g["id"] for g in all_groups_list if g.get("uuid")}
+        update_stubs = "stub_ids_present" in request.form
+        wanted_stub_ids = []
+        if update_stubs:
+            try:
+                stubs_now = list_stub_groups()
+            except DataDirError:
+                stubs_now = []
+            stubs_by_id = {s["id"]: s for s in stubs_now}
+            for raw_sid in request.form.getlist("stub_ids"):
+                sid = (raw_sid or "").strip().lower()
+                if sid in stubs_by_id and sid not in wanted_stub_ids:
+                    wanted_stub_ids.append(sid)
+            for sid in wanted_stub_ids:
+                for gu in stubs_by_id[sid]["groups"]:
+                    if gu in gid_by_uuid:
+                        wanted_ids.add(gid_by_uuid[gu])
         unknown = sorted(wanted_ids - set(available))
         if unknown:
             return _admin_accounts_page(error=_("Unknown or reserved group selected."), status=400)
@@ -1470,11 +1512,18 @@ def admin_account_update_groups(user_uuid):
               admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=_("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
+    stubs_added, stubs_removed = ([], [])
+    if update_stubs:
+        stubs_added, stubs_removed = set_member_stubs(user_uuid, wanted_stub_ids)
     if acc is not None:
         set_account_state(username, "active" if wanted_ids else "access_removed")
+    audit_extra = {}
+    if stubs_added or stubs_removed:
+        audit_extra["stubs_added"] = ",".join(stubs_added) or "none"
+        audit_extra["stubs_removed"] = ",".join(stubs_removed) or "none"
     audit("account_groups", "updated", ip, username=username,
           added=",".join(added) or "none", removed=",".join(removed) or "none",
-          admin=_conf.ADMIN_USERNAME)
+          admin=_conf.ADMIN_USERNAME, **audit_extra)
     if added or removed:
         try:
             users_now = lldap_list_users()

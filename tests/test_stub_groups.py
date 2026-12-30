@@ -278,3 +278,70 @@ def test_admin_stub_group_routes_preview_save_delete(app_module, admin, monkeypa
     assert d.status_code == 302
     assert stub_groups.get_stub_group(sid) is None
     assert live_groups["u-alice"] == [(11, "immich")]
+
+
+def test_account_detail_updates_stub_groups_option_a(app_module, admin, monkeypatch):
+    alice_uuid = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    g_home = "11111111-1111-1111-1111-111111111111"
+    g_media = "22222222-2222-2222-2222-222222222222"
+    g_dev = "33333333-3333-3333-3333-333333333333"
+    sid_home = stub_groups.save_stub_group(None, "Home", "", [g_home, g_media], [])
+    sid_dev = stub_groups.save_stub_group(None, "Dev", "", [g_media, g_dev], [])
+
+    live_groups = {alice_uuid: []}
+    groups_meta = [
+        {"id": 10, "name": "home", "uuid": g_home},
+        {"id": 11, "name": "media", "uuid": g_media},
+        {"id": 12, "name": "dev", "uuid": g_dev},
+    ]
+    by_id = {g["id"]: g["name"] for g in groups_meta}
+
+    def fake_users():
+        return [{
+            "uuid": alice_uuid, "username": "alice", "email": "alice@example.org",
+            "display_name": "Alice", "created": "",
+            "groups": list(live_groups[alice_uuid]), "protected": False,
+        }]
+
+    def fake_graphql(query, variables):
+        if "addUserToGroup" in query:
+            gid = variables["g"]
+            if all(g != gid for g, _ in live_groups[alice_uuid]):
+                live_groups[alice_uuid].append((gid, by_id[gid]))
+        if "removeUserFromGroup" in query:
+            live_groups[alice_uuid] = [(g, n) for g, n in live_groups[alice_uuid] if g != variables["g"]]
+        return {}
+
+    import portal.routes_admin as ra
+    monkeypatch.setattr(ra, "lldap_list_users", fake_users)
+    monkeypatch.setattr(ra, "lldap_list_groups", lambda include_reserved=False: groups_meta)
+    monkeypatch.setattr(ra, "_guard_managed_user", lambda u: list(live_groups[alice_uuid]))
+    monkeypatch.setattr(ra, "_graphql", fake_graphql)
+
+    # Check both stubs on account detail -> adds all 3 real groups & records member
+    r = admin.post(f"/admin/accounts/{alice_uuid}/groups", data={
+        "stub_ids_present": "1",
+        "stub_ids": [sid_home, sid_dev],
+    }, environ_base=LOCAL, headers=ORIGIN)
+    assert r.status_code == 302
+    assert {g for g, _ in live_groups[alice_uuid]} == {10, 11, 12}
+    assert alice_uuid in stub_groups.get_stub_group(sid_home)["members"]
+    assert alice_uuid in stub_groups.get_stub_group(sid_dev)["members"]
+
+    # Detail page renders separate sections and marks shared/granted groups
+    page = admin.get(f"/admin/accounts/{alice_uuid}", environ_base=LOCAL)
+    assert page.status_code == 200
+    html = page.data.decode()
+    assert "Stub groups" in html
+    assert "Real LLDAP groups" in html
+    assert "via Dev, Home" in html
+
+    # Untick Home (Option A): removes g_home (10), keeps g_media (11) & g_dev (12) via Dev
+    r2 = admin.post(f"/admin/accounts/{alice_uuid}/groups", data={
+        "stub_ids_present": "1",
+        "stub_ids": [sid_dev],
+    }, environ_base=LOCAL, headers=ORIGIN)
+    assert r2.status_code == 302
+    assert {g for g, _ in live_groups[alice_uuid]} == {11, 12}
+    assert alice_uuid not in stub_groups.get_stub_group(sid_home)["members"]
+    assert alice_uuid in stub_groups.get_stub_group(sid_dev)["members"]
