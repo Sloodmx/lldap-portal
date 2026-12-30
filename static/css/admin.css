@@ -826,3 +826,61 @@ h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font
 }
 .picker-item:hover { background: var(--panel); }
 .picker-item[hidden] { display: none; }
+
+.collapsible {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  padding: .75rem 1rem;
+  margin-top: .75rem;
+}
+.collapsible summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .5rem;
+}
+.collapsible summary::-webkit-details-marker { display: none; }
+.collapsible summary::before {
+  content: "▸";
+  color: var(--muted);
+  font-size: .85em;
+  transition: transform .15s ease;
+}
+.collapsible[open] summary::before { transform: rotate(90deg); }
+.collapsible[open] summary { margin-bottom: .85rem; }
+.collapsible .toggle { margin-bottom: .85rem; }
+.summary-desc {
+  color: var(--faint);
+  font-weight: 400;
+  font-size: .86rem;
+}
+.collapsible-sub {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.collapsible-sub > h3 {
+  font-size: .98rem;
+  font-weight: 600;
+  margin: 0 0 .25rem 0;
+}
+.collapsible-sub > .hint {
+  margin: 0 0 1rem 0;
+}
+.collapsible-sub .collapsible {
+  margin-top: .85rem;
+}
+
+.input--short { max-width: 10rem; }
+.inline-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+.inline-field .hint { flex: 1 1 18rem; min-width: 0; }

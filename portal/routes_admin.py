@@ -38,6 +38,7 @@ from portal.directory import (
     ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, _graphql,
     _guard_managed_user, _is_reserved_group, lldap_list_groups,
     lldap_list_users, sync_accounts)
+from portal.access_notify import queue_group_links_change, queue_user_groups_change
 from portal.mail import _smtp_error_detail, send_test_email
 from portal.reset import forget_resets
 from portal.validation import password_policy_problem
@@ -46,8 +47,16 @@ from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
 
-MAIL_BODY_FIELDS = ("mail_code_body", "mail_reset_body")
-MAIL_SUBJECT_FIELDS = ("mail_code_subject", "mail_reset_subject")
+MAIL_BODY_FIELDS = (
+    "mail_code_body", "mail_reset_body", "mail_welcome_body", "mail_access_change_body",
+    "mail_groups_added_body", "mail_groups_removed_body",
+    "mail_links_added_body", "mail_links_updated_body", "mail_links_removed_body",
+)
+MAIL_SUBJECT_FIELDS = (
+    "mail_code_subject", "mail_reset_subject", "mail_welcome_subject", "mail_access_change_subject",
+    "mail_groups_added_subject", "mail_groups_removed_subject",
+    "mail_links_added_subject", "mail_links_updated_subject", "mail_links_removed_subject",
+)
 CONTROL_NO_NL_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 SERVICE_LINK_MAX = 200
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -56,7 +65,9 @@ SETTINGS_TEXT_FIELDS = (
     "app_name", "app_url", "logo_url", "default_lang", "mail_lang", "trusted_proxies", "accent_color",
     "button_border_color", "mail_accent_color", "mail_background_color", "mail_outer_color",
     "mail_text_color",
-    "mail_code_subject", "mail_reset_subject",
+    "mail_code_subject", "mail_reset_subject", "mail_welcome_subject", "mail_access_change_subject",
+    "mail_groups_added_subject", "mail_groups_removed_subject",
+    "mail_links_added_subject", "mail_links_updated_subject", "mail_links_removed_subject",
     "smtp_host", "smtp_user", "smtp_from",
     "lldap_url", "lldap_base_dn", "lldap_admin_username", "lldap_http_url",
     "lldap_public_url",
@@ -65,7 +76,7 @@ SETTINGS_TEXT_FIELDS = (
 )
 SETTINGS_INT_FIELDS = {
     "smtp_port": (1, 65535), "smtp_timeout": (1, 120), "ldap_timeout": (1, 120),
-    "reset_cooldown": (30, 86400),
+    "reset_cooldown": (30, 86400), "access_change_delay": (0, 86400),
 }
 
 ROLE_ERROR_EMPTY = "A role needs a display name and an LLDAP group."
@@ -90,8 +101,12 @@ FIELD_MAX_LENGTH = {
     "smtp_user": 200, "smtp_from": 254, "lldap_url": 200, "lldap_base_dn": 200,
     "lldap_http_url": 200, "lldap_public_url": 200, "lldap_admin_username": 64, "reset_bind_user": 64,
     "reset_allowed_groups": 300, "login_url": 200, "turnstile_site_key": 100,
-    "mail_code_subject": MAIL_SUBJECT_MAX, "mail_reset_subject": MAIL_SUBJECT_MAX,
-    "mail_code_body": MAIL_BODY_MAX, "mail_reset_body": MAIL_BODY_MAX,
+    "mail_code_subject": MAIL_SUBJECT_MAX, "mail_reset_subject": MAIL_SUBJECT_MAX, "mail_welcome_subject": MAIL_SUBJECT_MAX, "mail_access_change_subject": MAIL_SUBJECT_MAX,
+    "mail_groups_added_subject": MAIL_SUBJECT_MAX, "mail_groups_removed_subject": MAIL_SUBJECT_MAX,
+    "mail_links_added_subject": MAIL_SUBJECT_MAX, "mail_links_updated_subject": MAIL_SUBJECT_MAX, "mail_links_removed_subject": MAIL_SUBJECT_MAX,
+    "mail_code_body": MAIL_BODY_MAX, "mail_reset_body": MAIL_BODY_MAX, "mail_welcome_body": MAIL_BODY_MAX, "mail_access_change_body": MAIL_BODY_MAX,
+    "mail_groups_added_body": MAIL_BODY_MAX, "mail_groups_removed_body": MAIL_BODY_MAX,
+    "mail_links_added_body": MAIL_BODY_MAX, "mail_links_updated_body": MAIL_BODY_MAX, "mail_links_removed_body": MAIL_BODY_MAX,
 }
 STEP_UP_MESSAGE = ("Enter the current administrator password to change the "
                    "administrator username, password, public URL, trusted proxies or access to /admin.")
@@ -730,6 +745,14 @@ def admin_save_settings():
         cfg["admin_public"] = form.get("admin_public") == "1"
     if "welcome_email_present" in form:
         cfg["welcome_email"] = form.get("welcome_email") == "1"
+    if "notify_access_change_present" in form:
+        cfg["notify_access_change"] = form.get("notify_access_change") == "1"
+    for _notify_key in (
+        "notify_groups_added", "notify_groups_removed",
+        "notify_links_added", "notify_links_updated", "notify_links_removed",
+    ):
+        if f"{_notify_key}_present" in form:
+            cfg[_notify_key] = form.get(_notify_key) == "1"
     if "notify_password_change_present" in form:
         cfg["notify_password_change"] = form.get("notify_password_change") == "1"
 
@@ -1313,9 +1336,12 @@ def admin_group_save(group_uuid):
                 raw, error=_("Service link too long (maximum %(n)s characters).", n=SERVICE_LINK_MAX),
                 status=400)
         links.append({"label": lbl[:ROLE_LABEL_MAX], "url": url})
+    old_meta = get_group_meta(raw)
+    old_links = old_meta.get("links") or []
     set_group_meta(raw, label, links)
     audit("group_meta", "saved", ip, group=target["name"], uuid=raw,
           label=label or None, links=len(links), admin=_conf.ADMIN_USERNAME)
+    queue_group_links_change(raw, label or target["name"], old_links, links)
     return redirect(url_for("admin_group_detail", group_uuid=raw, done="group_saved"))
 
 
@@ -1389,6 +1415,34 @@ def admin_account_update_groups(user_uuid):
     audit("account_groups", "updated", ip, username=username,
           added=",".join(added) or "none", removed=",".join(removed) or "none",
           admin=_conf.ADMIN_USERNAME)
+    if added or removed:
+        try:
+            users_now = lldap_list_users()
+            groups_now = lldap_list_groups()
+            meta_now = all_group_meta()
+            user_email = next(
+                (u.get("email") or "" for u in users_now if (u.get("id") or "").lower() == username.lower()),
+                (acc or {}).get("email") or "",
+            )
+            by_name = {g["name"]: g for g in groups_now if g.get("name")}
+            added_payload = []
+            for gname in added:
+                gobj = by_name.get(gname) or {}
+                guuid = (gobj.get("uuid") or "").lower()
+                gmeta = meta_now.get(guuid) or {}
+                added_payload.append({
+                    "name": gmeta.get("label") or gname,
+                    "links": gmeta.get("links") or [],
+                })
+            removed_payload = []
+            for gname in removed:
+                gobj = by_name.get(gname) or {}
+                guuid = (gobj.get("uuid") or "").lower()
+                gmeta = meta_now.get(guuid) or {}
+                removed_payload.append(gmeta.get("label") or gname)
+            queue_user_groups_change(username, user_email, added_payload, removed_payload)
+        except Exception:
+            pass
     return redirect(url_for("admin_account_detail", user_uuid=user_uuid, done="groups_updated"))
 
 
@@ -1428,6 +1482,9 @@ def admin_account_remove_access(user_uuid):
         set_account_state(username, "access_removed")
     audit("account_access", "removed", ip, username=username, groups=",".join(removed) or "none",
           admin=_conf.ADMIN_USERNAME)
+    if removed:
+        user_email = (acc or {}).get("email") or ""
+        queue_user_groups_change(username, user_email, [], removed)
     return redirect(url_for("admin_accounts", done="access_removed"))
 
 

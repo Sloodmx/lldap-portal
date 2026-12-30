@@ -374,9 +374,14 @@ def send_welcome_email(to_email: str, username: str, service_links: list,
     if not clean_links:
         return
 
+    custom_body = _conf.MAIL_TEMPLATES.get("welcome_body", "")
+    custom_subject = _conf.MAIL_TEMPLATES.get("welcome_subject", "")
     title = _("Welcome to %(app)s", app=_conf.APP_NAME)
-    intro = _(
-        'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, your %(app)s account is ready. Keep this email handy to access the services available to you:', name=safe_name, app=safe_app, tcolor=c["text"])
+    if custom_body:
+        intro = _mail_html_text(custom_body, name=username, app=_conf.APP_NAME)
+    else:
+        intro = _(
+            'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, your %(app)s account is ready. Keep this email handy to access the services available to you:', name=safe_name, app=safe_app, tcolor=c["text"])
     hint = _("Sign in with your username <strong>%(name)s</strong> and the password you chose.", name=safe_name)
 
     buttons_html = []
@@ -429,10 +434,288 @@ def send_welcome_email(to_email: str, username: str, service_links: list,
 </body>
 </html>
 """
-    text_body = _(
-        "Hello %(name)s,\n\nYour %(app)s account is ready. Keep this email handy to access the services available to you:\n\n%(links)s\n\nSign in with your username %(name)s and the password you chose.", name=username, app=_conf.APP_NAME, links=links_text)
+    if custom_body:
+        text_body = _mail_fill(custom_body, name=username, app=_conf.APP_NAME) + f"\n\n{links_text}\n\n" + _(
+            "Sign in with your username %(name)s and the password you chose.", name=username)
+    else:
+        text_body = _(
+            "Hello %(name)s,\n\nYour %(app)s account is ready. Keep this email handy to access the services available to you:\n\n%(links)s\n\nSign in with your username %(name)s and the password you chose.", name=username, app=_conf.APP_NAME, links=links_text)
     msg = MIMEMultipart("alternative")
-    msg["Subject"] = _("[%(app)s] Your account is ready", app=_conf.APP_NAME)
+    if custom_subject:
+        msg["Subject"] = _mail_fill(custom_subject, app=_conf.APP_NAME, name=username)
+    else:
+        msg["Subject"] = _("[%(app)s] Your account is ready", app=_conf.APP_NAME)
+    msg["From"] = formataddr((_conf.APP_NAME, _conf.SMTP_FROM or _conf.SMTP_USER))
+    msg["To"] = to_email
+    msg.attach(MIMEText(text_body, "plain", "utf-8"))
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
+    _smtp_send(to_email, msg.as_string())
+
+
+@_with_mail_ctx
+def send_access_change_email(to_email: str, username: str, changes: dict,
+                             current_links: list = None):
+    """Send a summary email when a user's groups or service links change."""
+    to_email = (to_email or "").strip()
+    if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
+        raise ValueError(_("Invalid email address."))
+
+    added_links = changes.get("added") or []
+    updated_links = changes.get("updated") or []
+    removed_links = changes.get("removed") or []
+    groups_added = changes.get("groups_added") or []
+    groups_removed = changes.get("groups_removed") or []
+
+    if not (added_links or updated_links or removed_links or groups_added or groups_removed):
+        return
+
+    doc_lang = get_mail_lang()
+    safe_app = html.escape(_conf.APP_NAME)
+    safe_name = html.escape(username)
+    c = _conf.MAIL_COLORS
+
+    sections_html = []
+    plain_sections = []
+
+    def _fmt_link_label(item):
+        return item.get("label") or item.get("url") or ""
+
+    if groups_added:
+        items_html = []
+        items_plain = []
+        for g in groups_added:
+            gname = g.get("name") or ""
+            glinks = g.get("links") or []
+            if glinks:
+                sub = ", ".join(
+                    f"{html.escape(l['label'])} ({html.escape(l['url'])})" if l.get("label") else html.escape(l["url"])
+                    for l in glinks
+                )
+                items_html.append(f"<li><strong>{html.escape(gname)}</strong>: {sub}</li>")
+                sub_p = ", ".join(
+                    f"{l['label']} ({l['url']})" if l.get("label") else l["url"]
+                    for l in glinks
+                )
+                items_plain.append(f"  - {gname}: {sub_p}")
+            else:
+                items_html.append(f"<li><strong>{html.escape(gname)}</strong></li>")
+                items_plain.append(f"  - {gname}")
+        heading = _("New access granted")
+        sections_html.append(
+            f'<h3 style="color:{c["text"]};font-size:14px;margin:16px 0 6px 0;">{html.escape(heading)}</h3>'
+            f'<ul style="margin:0 0 8px 0;padding-left:20px;font-size:14px;line-height:1.5;">{"".join(items_html)}</ul>'
+        )
+        plain_sections.append(heading + "\n" + "\n".join(items_plain))
+
+    if groups_removed:
+        items_html = [f"<li>{html.escape(g)}</li>" for g in groups_removed]
+        items_plain = [f"  - {g}" for g in groups_removed]
+        heading = _("Access removed")
+        sections_html.append(
+            f'<h3 style="color:{c["text"]};font-size:14px;margin:16px 0 6px 0;">{html.escape(heading)}</h3>'
+            f'<ul style="margin:0 0 8px 0;padding-left:20px;font-size:14px;line-height:1.5;">{"".join(items_html)}</ul>'
+        )
+        plain_sections.append(heading + "\n" + "\n".join(items_plain))
+
+    if added_links:
+        items_html = [
+            f'<li><strong>{html.escape(_fmt_link_label(i))}</strong> — '
+            f'<a href="{html.escape(i["url"], quote=True)}" style="color:{c["accent"]};">{html.escape(i["url"])}</a></li>'
+            for i in added_links
+        ]
+        items_plain = [f"  - {_fmt_link_label(i)}: {i['url']}" for i in added_links]
+        heading = _("Services added")
+        sections_html.append(
+            f'<h3 style="color:{c["text"]};font-size:14px;margin:16px 0 6px 0;">{html.escape(heading)}</h3>'
+            f'<ul style="margin:0 0 8px 0;padding-left:20px;font-size:14px;line-height:1.5;">{"".join(items_html)}</ul>'
+        )
+        plain_sections.append(heading + "\n" + "\n".join(items_plain))
+
+    if updated_links:
+        items_html = []
+        items_plain = []
+        for i in updated_links:
+            old_lbl = i.get("old_label") or i.get("old_url") or ""
+            new_lbl = i.get("new_label") or i.get("new_url") or ""
+            old_url = i.get("old_url") or ""
+            new_url = i.get("new_url") or ""
+            if old_lbl != new_lbl and old_url != new_url:
+                items_html.append(
+                    f'<li><strong>{html.escape(new_lbl)}</strong> '
+                    f'({html.escape(_("was %(old)s", old=old_lbl))})<br>'
+                    f'<span style="color:#888888;">{html.escape(old_url)} &rarr; </span>'
+                    f'<a href="{html.escape(new_url, quote=True)}" style="color:{c["accent"]};">{html.escape(new_url)}</a></li>'
+                )
+                items_plain.append(f"  - {new_lbl} ({_('was %(old)s', old=old_lbl)}): {old_url} -> {new_url}")
+            elif old_lbl != new_lbl:
+                items_html.append(
+                    f'<li><strong>{html.escape(new_lbl)}</strong> '
+                    f'({html.escape(_("renamed from %(old)s", old=old_lbl))}) — '
+                    f'<a href="{html.escape(new_url, quote=True)}" style="color:{c["accent"]};">{html.escape(new_url)}</a></li>'
+                )
+                items_plain.append(f"  - {new_lbl} ({_('renamed from %(old)s', old=old_lbl)}): {new_url}")
+            else:
+                items_html.append(
+                    f'<li><strong>{html.escape(new_lbl)}</strong><br>'
+                    f'<span style="color:#888888;">{html.escape(old_url)} &rarr; </span>'
+                    f'<a href="{html.escape(new_url, quote=True)}" style="color:{c["accent"]};">{html.escape(new_url)}</a></li>'
+                )
+                items_plain.append(f"  - {new_lbl}: {old_url} -> {new_url}")
+        heading = _("Services updated")
+        sections_html.append(
+            f'<h3 style="color:{c["text"]};font-size:14px;margin:16px 0 6px 0;">{html.escape(heading)}</h3>'
+            f'<ul style="margin:0 0 8px 0;padding-left:20px;font-size:14px;line-height:1.5;">{"".join(items_html)}</ul>'
+        )
+        plain_sections.append(heading + "\n" + "\n".join(items_plain))
+
+    if removed_links:
+        items_html = [
+            f'<li>{html.escape(_fmt_link_label(i))} — <span style="color:#888888;">{html.escape(i["url"])}</span></li>'
+            for i in removed_links
+        ]
+        items_plain = [f"  - {_fmt_link_label(i)}: {i['url']}" for i in removed_links]
+        heading = _("Services removed")
+        sections_html.append(
+            f'<h3 style="color:{c["text"]};font-size:14px;margin:16px 0 6px 0;">{html.escape(heading)}</h3>'
+            f'<ul style="margin:0 0 8px 0;padding-left:20px;font-size:14px;line-height:1.5;">{"".join(items_html)}</ul>'
+        )
+        plain_sections.append(heading + "\n" + "\n".join(items_plain))
+
+    buttons_html = []
+    current_plain = []
+    for item in current_links or []:
+        url = (item.get("url") or "").strip()
+        if not url.startswith(("https://", "http://")):
+            continue
+        lbl = (item.get("label") or "").strip()
+        btn_text = _("Open %(name)s", name=lbl) if lbl else url
+        buttons_html.append(
+            f'<p style="text-align:center;margin:0 0 10px 0;">'
+            f'<a href="{html.escape(url, quote=True)}" target="_blank" '
+            f'style="background-color:{c["accent"]};border:1px solid {c["accent"]};'
+            f'border-radius:6px;color:{c["text"]};display:inline-block;'
+            f'font-family:Arial,sans-serif;font-size:14px;font-weight:bold;'
+            f'padding:10px 24px;text-decoration:none;">{html.escape(btn_text)}</a></p>'
+        )
+        current_plain.append(f"  - {lbl}: {url}" if lbl else f"  - {url}")
+
+    current_html = ""
+    if buttons_html:
+        current_heading = _("Your current services")
+        current_html = (
+            f'<h3 style="color:{c["text"]};font-size:14px;margin:20px 0 10px 0;">{html.escape(current_heading)}</h3>'
+            + "\n".join(buttons_html)
+        )
+        plain_sections.append(current_heading + "\n" + "\n".join(current_plain))
+
+    active_types = []
+    if groups_added:
+        active_types.append("groups_added")
+    if groups_removed:
+        active_types.append("groups_removed")
+    if added_links:
+        active_types.append("links_added")
+    if updated_links:
+        active_types.append("links_updated")
+    if removed_links:
+        active_types.append("links_removed")
+
+    if len(active_types) == 1:
+        kind = active_types[0]
+        custom_body = _conf.MAIL_TEMPLATES.get(f"{kind}_body", "")
+        custom_subject = _conf.MAIL_TEMPLATES.get(f"{kind}_subject", "")
+        if kind == "groups_added":
+            default_subject = _("[%(app)s] You were granted new access", app=_conf.APP_NAME)
+            default_html_intro = _(
+                'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, you were granted new access on %(app)s:',
+                name=safe_name, app=safe_app, tcolor=c["text"],
+            )
+            default_text_intro = _("Hello %(name)s,\n\nYou were granted new access on %(app)s:", name=username, app=_conf.APP_NAME)
+        elif kind == "groups_removed":
+            default_subject = _("[%(app)s] Some of your access was removed", app=_conf.APP_NAME)
+            default_html_intro = _(
+                'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, some of your access on %(app)s was removed:',
+                name=safe_name, app=safe_app, tcolor=c["text"],
+            )
+            default_text_intro = _("Hello %(name)s,\n\nSome of your access on %(app)s was removed:", name=username, app=_conf.APP_NAME)
+        elif kind == "links_added":
+            default_subject = _("[%(app)s] New services are available", app=_conf.APP_NAME)
+            default_html_intro = _(
+                'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, new services are now available to you on %(app)s:',
+                name=safe_name, app=safe_app, tcolor=c["text"],
+            )
+            default_text_intro = _("Hello %(name)s,\n\nNew services are now available to you on %(app)s:", name=username, app=_conf.APP_NAME)
+        elif kind == "links_updated":
+            default_subject = _("[%(app)s] Your service links were updated", app=_conf.APP_NAME)
+            default_html_intro = _(
+                'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, some of your service links on %(app)s were updated:',
+                name=safe_name, app=safe_app, tcolor=c["text"],
+            )
+            default_text_intro = _("Hello %(name)s,\n\nSome of your service links on %(app)s were updated:", name=username, app=_conf.APP_NAME)
+        else:
+            default_subject = _("[%(app)s] Some services were removed", app=_conf.APP_NAME)
+            default_html_intro = _(
+                'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, some services on %(app)s were removed:',
+                name=safe_name, app=safe_app, tcolor=c["text"],
+            )
+            default_text_intro = _("Hello %(name)s,\n\nSome services on %(app)s were removed:", name=username, app=_conf.APP_NAME)
+    else:
+        custom_body = _conf.MAIL_TEMPLATES.get("access_change_body", "")
+        custom_subject = _conf.MAIL_TEMPLATES.get("access_change_subject", "")
+        default_subject = _("[%(app)s] Your access has changed", app=_conf.APP_NAME)
+        default_html_intro = _(
+            'Hello <strong style="color:%(tcolor)s;">%(name)s</strong>, your access or service links on %(app)s have changed:',
+            name=safe_name, app=safe_app, tcolor=c["text"],
+        )
+        default_text_intro = _("Hello %(name)s,\n\nYour access or service links on %(app)s have changed:", name=username, app=_conf.APP_NAME)
+
+    title = _("Your access has changed")
+    if custom_body:
+        intro = _mail_html_text(custom_body, name=username, app=_conf.APP_NAME)
+    else:
+        intro = default_html_intro
+    hint = _(
+        "Sign in with your username <strong>%(name)s</strong> and your existing password.",
+        name=safe_name,
+    )
+
+    html_body = f"""<!DOCTYPE html>
+<html lang="{doc_lang}">
+<head><meta charset="UTF-8"><title>{html.escape(title)}</title></head>
+<body style="margin:0;padding:0;background-color:{c['outer']};font-family:'Segoe UI',Arial,sans-serif;color:{c['text']};">
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:{c['outer']};padding:40px 0;">
+<tr><td align="center">
+<table border="0" cellpadding="0" cellspacing="0" width="500" style="background-color:{c['background']};border:1px solid {c['accent']};border-radius:12px;">
+{_logo_block(safe_app)}
+<tr><td style="padding:10px 40px 30px 40px;">
+<h2 style="color:{c['text']};font-size:20px;font-weight:bold;margin:0 0 15px 0;text-transform:uppercase;letter-spacing:1px;">{html.escape(title)}</h2>
+<p style="color:{c['text']};font-size:15px;line-height:1.5;margin:0 0 10px 0;">{intro}</p>
+{"".join(sections_html)}
+{current_html}
+<p style="color:#888888;font-size:13px;line-height:1.5;margin:18px 0 0 0;">{hint}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+    if custom_body:
+        text_intro = _mail_fill(custom_body, name=username, app=_conf.APP_NAME)
+    else:
+        text_intro = default_text_intro
+    text_body = (
+        text_intro
+        + "\n\n"
+        + "\n\n".join(plain_sections)
+        + "\n\n"
+        + _("Sign in with your username %(name)s and your existing password.", name=username)
+    )
+    msg = MIMEMultipart("alternative")
+    if custom_subject:
+        msg["Subject"] = _mail_fill(custom_subject, app=_conf.APP_NAME, name=username)
+    else:
+        msg["Subject"] = default_subject
     msg["From"] = formataddr((_conf.APP_NAME, _conf.SMTP_FROM or _conf.SMTP_USER))
     msg["To"] = to_email
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
