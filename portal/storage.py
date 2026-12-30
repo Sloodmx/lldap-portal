@@ -591,13 +591,18 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
     created = False
     attempted = False
     group_ids = []
+    stub_ids = []
     try:
+        from portal.stub_groups import add_member_to_stubs, expand_group_refs
+        real_refs, stub_ids = expand_group_refs(s["apps"])
+        if not real_refs:
+            raise LookupError("no valid groups left for this invitation")
         attempted = True
         _directory._graphql(_directory.CREATE_USER, {"user": {"id": username, "email": s["email"],
                                         "displayName": display_name}})
         created = True
         _directory.set_ldap_password(f"uid={username},{_conf.LDAP_BASE_DN}", s["password"])
-        for app_key in s["apps"]:
+        for app_key in real_refs:
             role = _conf.APP_GROUPS.get(app_key)
             group_ref = role["group"] if role is not None else app_key
             try:
@@ -610,6 +615,8 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
                 raise LookupError("group reserved for LLDAP administration")
             _directory._graphql(_directory.ADD_TO_GROUP, {"u": username, "g": gid})
             group_ids.append(gid)
+        if stub_ids and not group_ids:
+            raise LookupError("no valid groups left for this invitation")
     except Exception as e:
         detail = str(e).lower()
         is_conflict = (not created) and (
@@ -645,6 +652,14 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
               error=type(e).__name__, detail=str(e))
         return "failed"
     s["group_ids"] = group_ids
+    if stub_ids:
+        try:
+            for u in _directory.lldap_list_users():
+                if (u.get("username") or "").lower() == username.lower() and u.get("uuid"):
+                    add_member_to_stubs(stub_ids, u["uuid"])
+                    break
+        except Exception as e:
+            logging.getLogger("app").warning("stub membership not recorded for %s: %s", username, e)
     return "ok"
 
 
