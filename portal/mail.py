@@ -12,8 +12,8 @@ from email.utils import formataddr
 from contextlib import nullcontext
 
 from flask import has_app_context
-from flask_babel import gettext as _, lazy_gettext as _l
-from i18n import get_lang
+from flask_babel import force_locale, gettext as _, lazy_gettext as _l
+from i18n import SUPPORTED_LANGS, get_mail_lang
 
 from portal.constants import CONTROL_CHARS_RE, EMAIL_RE
 from portal._lazy import LazyModule
@@ -27,9 +27,12 @@ def _mail_ctx():
     from portal.webapp import app
     return app.app_context()
 
+
 def _with_mail_ctx(fn):
     def wrapper(*args, **kwargs):
-        with _mail_ctx():
+        req_lang = kwargs.get("lang")
+        target = req_lang if req_lang in SUPPORTED_LANGS else get_mail_lang()
+        with _mail_ctx(), force_locale(target):
             return fn(*args, **kwargs)
     return wrapper
 
@@ -164,12 +167,12 @@ def _mail_html_text(template: str, **values) -> str:
 
 
 @_with_mail_ctx
-def send_code_email(to_email: str, display_name: str, code: str):
+def send_code_email(to_email: str, display_name: str, code: str, lang: str = None):
     to_email = to_email.strip()
     if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
         raise ValueError(_("Invalid email address."))
 
-    doc_lang = get_lang()
+    doc_lang = lang if lang in SUPPORTED_LANGS else get_mail_lang()
     safe_name = html.escape(display_name)
     safe_app = html.escape(_conf.APP_NAME)
     safe_code = html.escape(code)
@@ -233,12 +236,12 @@ def send_test_email(to_email: str):
 
 
 @_with_mail_ctx
-def send_reset_email(to_email: str, username: str, reset_url: str):
+def send_reset_email(to_email: str, username: str, reset_url: str, lang: str = None):
     to_email = to_email.strip()
     if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
         raise ValueError(_("Invalid email address."))
 
-    doc_lang = get_lang()
+    doc_lang = lang if lang in SUPPORTED_LANGS else get_mail_lang()
     safe_name = html.escape(username)
     safe_app = html.escape(_conf.APP_NAME)
     safe_url = html.escape(reset_url, quote=True)
@@ -292,11 +295,11 @@ def send_reset_email(to_email: str, username: str, reset_url: str):
 
 
 @_with_mail_ctx
-def send_password_changed_email(to_email: str, username: str, ip: str):
+def send_password_changed_email(to_email: str, username: str, ip: str, lang: str = None):
     to_email = to_email.strip()
     if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
         raise ValueError(_("Invalid email address."))
-    doc_lang = get_lang()
+    doc_lang = lang if lang in SUPPORTED_LANGS else get_mail_lang()
     when = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime())
     reset_url = f"{_conf.APP_URL}/password-reset" if _conf.APP_URL else ""
     safe_app = html.escape(_conf.APP_NAME)
@@ -348,11 +351,11 @@ def send_password_changed_email(to_email: str, username: str, ip: str):
 
 @_with_mail_ctx
 def send_welcome_email(to_email: str, username: str, service_links: list,
-                       login_url: str = ""):
+                       login_url: str = "", lang: str = None):
     to_email = to_email.strip()
     if not EMAIL_RE.fullmatch(to_email) or CONTROL_CHARS_RE.search(to_email):
         raise ValueError(_("Invalid email address."))
-    doc_lang = get_lang()
+    doc_lang = lang if lang in SUPPORTED_LANGS else get_mail_lang()
     safe_app = html.escape(_conf.APP_NAME)
     safe_name = html.escape(username)
     c = _conf.MAIL_COLORS

@@ -12,7 +12,7 @@ import unicodedata
 from urllib.parse import urlparse
 
 from flask_babel import gettext as _
-from i18n import set_default_language
+from i18n import set_default_language, set_mail_language
 
 from portal.webapp import app
 from portal.fsutil import atomic_write_text
@@ -94,6 +94,7 @@ def _env_int(name: str, default: int) -> int:
 ENV_DEFAULTS = {
     "app_name": _env("APP_NAME", "LLDAP Portal"),
     "default_lang": _env("DEFAULT_LANG", "en").lower(),
+    "mail_lang": _env("MAIL_LANG", "").lower(),
     "logo_url": _env("APP_LOGO_URL"),
     "accent_color": _env("APP_ACCENT_COLOR", "#b10008"),
     "button_border_color": _env("APP_BUTTON_BORDER_COLOR", "#2e2e2e"),
@@ -501,6 +502,7 @@ def _apply_settings(cfg: dict):
         "reset_body": cfg["mail_reset_body"] or "",
     }
     set_default_language(cfg["default_lang"])
+    set_mail_language(cfg.get("mail_lang", ""))
     _APP_SCHEME, _APP_NETLOC, APP_URL = "", "", ""
     raw_app_url = (cfg["app_url"] or "").strip()
     if raw_app_url:

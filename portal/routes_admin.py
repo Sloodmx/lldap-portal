@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from flask import abort, make_response, redirect, render_template, request, session, url_for
 from flask_babel import force_locale, gettext as _
+from i18n import SUPPORTED_LANGS, get_mail_lang
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal.webapp import app
@@ -52,7 +53,7 @@ SERVICE_LINK_MAX = 200
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 SETTINGS_TEXT_FIELDS = (
-    "app_name", "app_url", "logo_url", "default_lang", "trusted_proxies", "accent_color",
+    "app_name", "app_url", "logo_url", "default_lang", "mail_lang", "trusted_proxies", "accent_color",
     "button_border_color", "mail_accent_color", "mail_background_color", "mail_outer_color",
     "mail_text_color",
     "mail_code_subject", "mail_reset_subject",
@@ -309,6 +310,8 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
         },
         info=info,
         apps=apps,
+        lang_choices=_conf.LANG_CHOICES,
+        default_mail_lang=get_mail_lang(),
         groups_loaded=groups_loaded,
         roles=list(_conf.APP_ROLES),
         error=error, new_link=new_link,
@@ -463,6 +466,7 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         saved=saved_shown,
         has_secret={k: bool(cfg[k]) for k in SECRET_KEYS},
         smtp_choices=SMTP_SECURITY_CHOICES,
+        lang_choices=_conf.LANG_CHOICES,
         status_items=config_status(cfg),
         settings_path=SETTINGS_PATH,
         settings_saved=os.path.exists(SETTINGS_PATH),
@@ -748,8 +752,11 @@ def admin_save_settings():
             submitted_secrets[key] = new_value
     new_secrets = set(submitted_secrets)
 
-    if cfg["default_lang"] not in ("en", "fr"):
-        return fail(_("Invalid language: {lang}", lang=cfg["default_lang"]))
+    if cfg["default_lang"] not in SUPPORTED_LANGS:
+        return fail(_("Invalid language: %(lang)s", lang=cfg["default_lang"]))
+    cfg["mail_lang"] = (cfg.get("mail_lang") or "").strip().lower()
+    if cfg["mail_lang"] and cfg["mail_lang"] not in SUPPORTED_LANGS:
+        return fail(_("Invalid language: %(lang)s", lang=cfg["mail_lang"]))
 
     if cfg["smtp_from"] and (len(cfg["smtp_from"]) > 254
                              or not EMAIL_RE.fullmatch(cfg["smtp_from"])):
@@ -951,9 +958,14 @@ def admin_create_invite():
         return _admin_dashboard(error=_("Uses: 1 to 100. Duration: 1 to 365 days."),
                                 status=400)
 
-    inv_id, code = create_invite(apps, uses, days, name)
+    invite_lang = (request.form.get("lang") or "").strip().lower()
+    if invite_lang and invite_lang not in SUPPORTED_LANGS:
+        return _admin_dashboard(error=_("Invalid language: %(lang)s", lang=invite_lang),
+                                status=400)
+
+    inv_id, code = create_invite(apps, uses, days, name, lang=invite_lang)
     audit("invite_create", "created", ip, invite=inv_id, name=name or None,
-          apps=",".join(apps), uses=uses, days=days)
+          apps=",".join(apps), uses=uses, days=days, lang=invite_lang or None)
     base = _conf.APP_URL or request.host_url.rstrip("/")
     session["new_link_id"] = _stash_new_link(f"{base}/invite/{code}")
     return redirect(url_for("admin_home"))

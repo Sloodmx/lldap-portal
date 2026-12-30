@@ -162,6 +162,24 @@
                    placeholder="{{ _('e.g. John, family friend') }}">
             <span class="hint">{{ _("Only visible to you, in the list and the audit log.") }}</span>
           </div>
+          <fieldset class="choices group-picker" data-group-picker data-single-select
+                    data-remove-label="{{ _('Remove {name}') }}">
+            <legend>{{ _("Email language") }}</legend>
+            <div class="picker-chips" data-picker-chips></div>
+            <div class="picker-search-wrap">
+              <input type="search" class="input input--small picker-search" data-picker-search
+                     placeholder="{{ _('Search language…') }}" autocomplete="off" spellcheck="false">
+              <div class="picker-list" data-picker-list>
+                {% for code, label in lang_choices %}
+                <label class="choice picker-item" data-picker-item data-label="{{ label }}">
+                  <input type="checkbox" name="lang" value="{{ code }}" {{ "checked" if code == default_mail_lang }}>
+                  <span>{{ label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+            <span class="hint">{{ _("Defaults to the configured email language. Clear to use the default.") }}</span>
+          </fieldset>
           <div class="field-row">
             <div class="field">
               <label for="uses">{{ _("Number of uses") }}</label>
@@ -729,17 +747,28 @@
         <section class="group">
           <h2>{{ _("Identity") }}</h2>
           <div class="grid">
-            <div class="field">
+            <div class="field field--wide">
               <label for="app_name">{{ _("Service name") }}</label>
               <input class="input" type="text" id="app_name" name="app_name" maxlength="40" value="{{ values.app_name }}">
             </div>
             <div class="field">
-              <label for="default_lang">{{ _("Language") }}</label>
+              <label for="default_lang">{{ _("App language") }}</label>
               <select class="input" id="default_lang" name="default_lang">
-                <option value="en" {{ "selected" if values.default_lang == 'en' }}>English</option>
-                <option value="fr" {{ "selected" if values.default_lang == 'fr' }}>Français</option>
+                {% for code, label in lang_choices %}
+                <option value="{{ code }}" {{ "selected" if values.default_lang == code }}>{{ label }}</option>
+                {% endfor %}
               </select>
-              <span class="hint">{{ _("Language of all pages and emails. Set by the administrator for everyone.") }}</span>
+              <span class="hint">{{ _("Language of all portal pages.") }}</span>
+            </div>
+            <div class="field">
+              <label for="mail_lang">{{ _("Email language") }}</label>
+              <select class="input" id="mail_lang" name="mail_lang">
+                <option value="" {{ "selected" if not values.mail_lang }}>{{ _("Same as app language") }}</option>
+                {% for code, label in lang_choices %}
+                <option value="{{ code }}" {{ "selected" if values.mail_lang == code }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <span class="hint">{{ _("Default language of emails sent by the portal. Can be overridden per invitation.") }}</span>
             </div>
             <div class="field field--wide">
               <label for="logo_url">{{ _("Logo URL") }}</label>

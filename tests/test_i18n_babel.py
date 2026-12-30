@@ -55,3 +55,44 @@ def test_audit_smtp_error_stays_english_with_force_locale(app_module):
         assert "Credentials refused" in en_detail
     finally:
         app_module.update_settings({"default_lang": "en"})
+
+
+def test_mail_lang_overrides_app_lang_and_invite_overrides_mail_lang(app_module, admin, monkeypatch):
+    sent = []
+    monkeypatch.setattr(app_module, "_smtp_send", lambda to, raw: sent.append((to, raw)))
+    app_module.update_settings({"default_lang": "en", "mail_lang": "fr"})
+    try:
+        # UI stays English
+        r = admin.get("/admin", environ_base={"REMOTE_ADDR": "127.0.0.1"})
+        assert r.status_code == 200
+        assert '<html lang="en">' in r.data.decode()
+
+        # Email uses mail_lang (French)
+        from portal.mail import send_welcome_email
+        send_welcome_email(
+            "alice@example.org", "alice",
+            [{"label": "Jellyfin", "url": "https://jellyfin.example.org"}],
+        )
+        msg_fr = message_from_string(sent[0][1])
+        parts_fr = {p.get_content_type(): p.get_payload(decode=True).decode("utf-8") for p in msg_fr.walk() if not p.is_multipart()}
+        assert '<html lang="fr">' in parts_fr["text/html"]
+
+        # Explicit lang override (English) wins over mail_lang (French)
+        send_welcome_email(
+            "bob@example.org", "bob",
+            [{"label": "Jellyfin", "url": "https://jellyfin.example.org"}],
+            lang="en",
+        )
+        msg_en = message_from_string(sent[1][1])
+        parts_en = {p.get_content_type(): p.get_payload(decode=True).decode("utf-8") for p in msg_en.walk() if not p.is_multipart()}
+        assert '<html lang="en">' in parts_en["text/html"]
+        assert "Your" in parts_en["text/plain"]
+    finally:
+        app_module.update_settings({"default_lang": "en", "mail_lang": ""})
+
+
+def test_create_invite_stores_lang_override(app_module):
+    inv_id, code = app_module.create_invite(["group-1"], 1, 7, name="Guest", lang="fr")
+    inv = app_module.find_invite_by_code(code)
+    assert inv is not None and inv["id"] == inv_id
+    assert inv["lang"] == "fr"

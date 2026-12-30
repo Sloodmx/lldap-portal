@@ -161,7 +161,7 @@ def clean_invite_name(raw) -> str:
     return " ".join(text.split())[:INVITE_NAME_MAX]
 
 
-def create_invite(apps: list, uses: int, days: int, name: str = ""):
+def create_invite(apps: list, uses: int, days: int, name: str = "", lang: str = ""):
     code = "".join(secrets.choice(INVITE_CODE_ALPHABET) for _ in range(INVITE_CODE_LEN))
     inv = {
         "id": secrets.token_hex(6),
@@ -173,6 +173,7 @@ def create_invite(apps: list, uses: int, days: int, name: str = ""):
         "expires_at": time.time() + days * 86400,
         "created_at": time.time(),
         "revoked": False,
+        "lang": (lang or "").strip().lower(),
     }
     with _invites_lock:
         items = _read_invites()
@@ -491,6 +492,7 @@ def start_signup(invite: dict, username: str, display_name: str, email: str,
             "invite_id": invite["id"],
             "invite_name": invite.get("name", ""),
             "invite_code": invite_code,
+            "lang": (invite.get("lang") or "").strip().lower(),
             "apps": list(invite["apps"]),
             "username": username,
             "display_name": display_name,

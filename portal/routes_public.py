@@ -82,9 +82,11 @@ def _service_links(apps: list) -> list:
     return out
 
 
-def _send_welcome_safe(email: str, username: str, service_links: list, login_url: str):
+def _send_welcome_safe(email: str, username: str, service_links: list,
+                       login_url: str, lang: str = None):
     try:
-        send_welcome_email(email, username, service_links, login_url=login_url)
+        send_welcome_email(email, username, service_links,
+                           login_url=login_url, lang=lang)
     except Exception as e:
         logging.getLogger("app").warning("welcome email failed for %s: %s", username, e)
 
@@ -313,7 +315,8 @@ def invite_flow(code):
 
     code_digits = _new_code()
     try:
-        send_code_email(email, display_name, code_digits)
+        send_code_email(email, display_name, code_digits,
+                        lang=(inv.get("lang") or None))
     except Exception as e:
         refund_address_send(email)
         release_code_send(inv["id"])
@@ -401,7 +404,7 @@ def verify_code():
         service_links = _service_links(s["apps"])
         if _conf.WELCOME_EMAIL and s.get("email") and (service_links or _conf.LOGIN_URL):
             tasks.spawn(_send_welcome_safe, s["email"], s["username"],
-                        service_links, _conf.LOGIN_URL)
+                        service_links, _conf.LOGIN_URL, s.get("lang") or None)
         resp = _invite_page("done", username=s["username"],
                             service_links=service_links)
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
@@ -450,7 +453,8 @@ def resend_code():
                             error=_("Too many code requests for this address. Try again later."))
     new_code = _new_code()
     try:
-        send_code_email(s["email"], s.get("display_name") or s["username"], new_code)
+        send_code_email(s["email"], s.get("display_name") or s["username"],
+                        new_code, lang=s.get("lang") or None)
     except Exception as e:
         refund_address_send(s["email"])
         with force_locale("en"):
