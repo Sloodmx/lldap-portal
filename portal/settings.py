@@ -140,6 +140,7 @@ ENV_DEFAULTS = {
     "password_reset_enabled": bool(_env("RESET_BIND_USER")),
     "notify_password_change": True,
     "welcome_email": True,
+    "admin_public": False,
     "session_epoch": 0,
 }
 
@@ -203,6 +204,7 @@ AUDIT_LOG_FORMAT = "text"
 PASSWORD_RESET_ENABLED = False
 NOTIFY_PASSWORD_CHANGE = True
 WELCOME_EMAIL = True
+ADMIN_PUBLIC = False
 SESSION_EPOCH = 0
 ACCOUNTS_PATH = os.environ.get("ACCOUNTS_PATH") or os.path.join(DATA_DIR, "accounts.json")
 
@@ -472,6 +474,7 @@ def _apply_settings(cfg: dict):
     global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL, SERVICE_URL, SERVICE_LABEL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
     global AUDIT_LOG_FORMAT, PASSWORD_RESET_ENABLED, NOTIFY_PASSWORD_CHANGE, WELCOME_EMAIL, SESSION_EPOCH
+    global ADMIN_PUBLIC
 
     APP_NAME = cfg["app_name"] or "LLDAP Portal"
     LOGO_URL = (cfg["logo_url"] or "").strip()
@@ -566,6 +569,7 @@ def _apply_settings(cfg: dict):
     PASSWORD_RESET_ENABLED = bool(cfg.get("password_reset_enabled", False))
     NOTIFY_PASSWORD_CHANGE = bool(cfg["notify_password_change"])
     WELCOME_EMAIL = bool(cfg["welcome_email"])
+    ADMIN_PUBLIC = bool(cfg["admin_public"])
     try:
         SESSION_EPOCH = int(cfg["session_epoch"] or 0)
     except (TypeError, ValueError):

@@ -159,7 +159,7 @@ Everything is set in the web interface and saved to `settings.json`; if the writ
 | Directory | LDAP URL, base DN (the users OU, e.g. `ou=people,dc=example,dc=org`), GraphQL URL, public URL of LLDAP (for the links in the console), technical account and password, LDAP timeout |
 | Password reset | Service account and password, allowed groups, delay between requests, sign-in page link, password-changed email on/off |
 | Anti-bot | Cloudflare Turnstile site key and secret key |
-| Admin access | Admin username and password, sign out other sessions |
+| Admin access | Admin username and password, access to `/admin` from any address (off by default), sign out other sessions |
 | Diagnostics | Test email, audit log format (text or JSON), data folder and files |
 
 Changing the **SMTP server**, **LDAP URL** or **GraphQL URL** requires typing the related password again, so a saved secret is never sent to a new server. Going from `https://` to `http://` or from `ldaps://` to `ldap://` counts as a change. Changing the **public URL** once it is set requires the current administrator password (Admin access tab), because reset links are built from it.
@@ -266,11 +266,19 @@ Until the first administrator account is created, `/admin` displays the initial 
 
 Two setups to avoid, because every visitor then looks like a private address and can open `/admin`: a reverse proxy that does not send `X-Forwarded-For`, and port 5000 published on a host that is reachable from the internet (Docker may replace the visitor's address with its own gateway, notably over IPv6). Publish on `127.0.0.1` as in `docker-compose.example.yml`, or do not publish the port at all.
 
-If you need remote access, put it behind your VPN or your proxy's own authentication rather than opening it.
+For remote access, a VPN is the safest choice.
+
+You can also let Cloudflare or your reverse proxy do the filtering: turn on **Configuration → Admin access → Allow /admin from any address**. It is off by default and changing it requires the administrator password. `/admin` then answers to everyone who reaches the portal, whatever `ADMIN_ALLOWED_NETS` says, so:
+
+- **Create the filtering rule first.** For example, a Cloudflare custom rule with the action *Block*: `(http.host eq "auth.example.org" and starts_with(http.request.uri.path, "/admin") and not ip.src in {203.0.113.5})`.
+- Make sure nobody can reach your server without going through that rule (e.g. with a Cloudflare Tunnel, or a firewall that only accepts Cloudflare's addresses).
+- Without a rule, anyone can try passwords, and 20 failed attempts lock the login for everybody for 15 minutes.
+
+The first setup form always stays limited to `ADMIN_ALLOWED_NETS`.
 
 ## Security
 
-- Rate limiting on public routes and sensitive actions (IPv6 clients are counted per /64), plus per-address limits on email codes. Admin-only actions such as creating, purging or revoking invitations require an authenticated admin session and an address allowed by `ADMIN_ALLOWED_NETS`.
+- Rate limiting on public routes and sensitive actions (IPv6 clients are counted per /64), plus per-address limits on email codes. Admin-only actions such as creating, purging or revoking invitations require an authenticated admin session and an address allowed by `ADMIN_ALLOWED_NETS` (unless `/admin` was opened to any address, see [Admin access](#admin-access)).
 - Optional Cloudflare Turnstile on public forms; enabling it requires `APP_URL`. A solved challenge is accepted once (plus one accidental double submit within 10 seconds), and the hostname in Cloudflare's answer must match `APP_URL`.
 - The admin network check (`ADMIN_ALLOWED_NETS`) uses the connection address and trusted `X-Forwarded-For` hops only, never the `CF-Connecting-IP` header, which a client reaching the proxy from a Cloudflare address could forge.
 - Admin login is limited per IP and globally: 20 failed attempts in 15 minutes from any address lock the admin login.

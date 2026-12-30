@@ -12,6 +12,7 @@ First numbered version. Before it, only the `latest` image existed.
 - **Groups**: new page to give a group a friendly label and links to its services. Invitations now use LLDAP groups directly.
 - **Service links**: the end of the signup shows one button per service. The general link in Configuration > General is used when no group has its own.
 - **Welcome email** after signup, with the username and the service links. It can be turned off in Configuration > Email.
+- **Allow /admin from any address** in Configuration > Admin access, off by default, when Cloudflare or a reverse proxy already restricts it.
 - **LLDAP public URL** in Configuration > Directory, for the LLDAP links in the console.
 - **Network** tab in the configuration, and password confirmation when a sensitive setting changes.
 - Clearer handling of duplicate accounts at signup.
