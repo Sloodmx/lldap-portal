@@ -1865,12 +1865,47 @@ def _admin_stub_group_detail_page(stub_id: str, error=None, info=None, preview=N
         (u["uuid"].lower(), f"{u['username']} ({u['email']})" if u.get("email") else u["username"])
         for u in lldap_users if u.get("uuid") and not u.get("protected")
     ]
+    group_member_counts = {}
+    for u in lldap_users:
+        for gid, _gname in (u.get("groups") or []):
+            group_member_counts[gid] = group_member_counts.get(gid, 0) + 1
+    portal_usernames = {a["username"].lower() for a in list_accounts()}
+    current_group_set = set(current_view["groups"])
+    current_member_set = set(current_view["members"])
+    group_rows = []
+    for g in lldap_groups:
+        gu = (g.get("uuid") or "").lower()
+        if not gu:
+            continue
+        gm = meta.get(gu) or {}
+        group_rows.append({
+            "uuid": gu,
+            "name": g["name"],
+            "label": gm.get("label") or g["name"],
+            "member_count": group_member_counts.get(g["id"], 0),
+            "links": [lnk.get("url") for lnk in (gm.get("links") or []) if lnk.get("url")],
+            "assigned": gu in current_group_set,
+        })
+    member_rows = []
+    for u in lldap_users:
+        uu = (u.get("uuid") or "").lower()
+        if not uu or u.get("protected"):
+            continue
+        member_rows.append({
+            "uuid": uu,
+            "username": u["username"],
+            "email": u.get("email") or "",
+            "source": "invited" if u["username"].lower() in portal_usernames else "lldap",
+            "assigned": uu in current_member_set,
+        })
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="stub_group_detail",
         stub=current_view,
         stub_id=stub["id"],
         group_choices=group_choices,
         member_choices=member_choices,
+        group_rows=group_rows,
+        member_rows=member_rows,
         missing_groups=missing_groups,
         missing_members=missing_members,
         derived_links=derived_links,

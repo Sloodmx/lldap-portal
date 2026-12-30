@@ -350,4 +350,169 @@
     });
     sync(null);
   });
+
+  // Live filter on Stub groups landing table.
+  document.querySelectorAll("[data-stub-landing]").forEach(function (section) {
+    var filter = section.querySelector("[data-stub-landing-filter]");
+    var rows = Array.prototype.slice.call(section.querySelectorAll("[data-stub-row]"));
+    if (!filter || !rows.length) return;
+    filter.addEventListener("input", function () {
+      var q = filter.value.trim().toLowerCase();
+      rows.forEach(function (row) {
+        var hay = row.getAttribute("data-search") || "";
+        row.hidden = q !== "" && hay.indexOf(q) === -1;
+      });
+    });
+  });
+
+  // Table-based Members & Real LLDAP groups tabs on stub group detail page.
+  document.querySelectorAll("[data-stub-table]").forEach(function (panel) {
+    var kind = panel.getAttribute("data-stub-table");
+    var inputName = panel.getAttribute("data-input-name");
+    var form = panel.closest("form");
+    var filterInput = panel.querySelector("[data-table-filter]");
+    var removeSelectedBtn = panel.querySelector("[data-remove-selected]");
+    var selectAll = panel.querySelector("[data-select-all]");
+    var pickerBox = panel.querySelector("[data-picker-box]");
+    var pickerFilter = panel.querySelector("[data-picker-filter]");
+    var addSelectedBtn = panel.querySelector("[data-add-selected]");
+    var toggleButtons = Array.prototype.slice.call(panel.querySelectorAll("[data-toggle-picker]"));
+    var rows = Array.prototype.slice.call(panel.querySelectorAll("[data-item-row]"));
+    var pickerRows = Array.prototype.slice.call(panel.querySelectorAll("[data-picker-row]"));
+
+    function assignedInput(row) {
+      return row.querySelector("[data-assigned-input]");
+    }
+
+    function setAssigned(row, id, on) {
+      row.hidden = !on;
+      var cb = row.querySelector("[data-row-select]");
+      if (cb) cb.checked = false;
+      var existing = assignedInput(row);
+      if (on && !existing) {
+        var inp = document.createElement("input");
+        inp.type = "hidden";
+        inp.name = inputName;
+        inp.value = id;
+        inp.setAttribute("data-assigned-input", "");
+        row.querySelector(".actions").prepend(inp);
+      } else if (!on && existing) {
+        existing.remove();
+      }
+      pickerRows.forEach(function (pr) {
+        if (pr.getAttribute("data-id") === id) {
+          pr.hidden = on;
+          var pcb = pr.querySelector("[data-picker-check]");
+          if (pcb) pcb.checked = false;
+        }
+      });
+    }
+
+    function applyFilter() {
+      var q = filterInput ? filterInput.value.trim().toLowerCase() : "";
+      rows.forEach(function (row) {
+        var isAssigned = Boolean(assignedInput(row));
+        if (!isAssigned) {
+          row.hidden = true;
+          return;
+        }
+        var hay = row.getAttribute("data-search") || "";
+        row.hidden = q !== "" && hay.indexOf(q) === -1;
+      });
+    }
+
+    function updateCounts() {
+      var count = rows.filter(function (r) { return Boolean(assignedInput(r)); }).length;
+      if (form) {
+        var badge = form.querySelector('[data-count="' + kind + '"]');
+        if (badge) badge.textContent = String(count);
+      }
+      var selected = rows.filter(function (r) {
+        var cb = r.querySelector("[data-row-select]");
+        return Boolean(assignedInput(r)) && !r.hidden && cb && cb.checked;
+      }).length;
+      if (removeSelectedBtn) {
+        removeSelectedBtn.hidden = selected === 0;
+      }
+    }
+
+    if (filterInput) {
+      filterInput.addEventListener("input", function () {
+        applyFilter();
+        updateCounts();
+      });
+    }
+    if (pickerFilter) {
+      pickerFilter.addEventListener("input", function () {
+        var q = pickerFilter.value.trim().toLowerCase();
+        pickerRows.forEach(function (pr) {
+          var id = pr.getAttribute("data-id");
+          var assignedRow = rows.find(function (r) { return r.getAttribute("data-id") === id; });
+          if (assignedRow && assignedInput(assignedRow)) {
+            pr.hidden = true;
+            return;
+          }
+          var hay = pr.getAttribute("data-search") || "";
+          pr.hidden = q !== "" && hay.indexOf(q) === -1;
+        });
+      });
+    }
+    toggleButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!pickerBox) return;
+        pickerBox.hidden = !pickerBox.hidden;
+        if (!pickerBox.hidden && pickerFilter) pickerFilter.focus();
+      });
+    });
+    if (addSelectedBtn) {
+      addSelectedBtn.addEventListener("click", function () {
+        pickerRows.forEach(function (pr) {
+          var pcb = pr.querySelector("[data-picker-check]");
+          if (!pcb || !pcb.checked) return;
+          var id = pr.getAttribute("data-id");
+          var row = rows.find(function (r) { return r.getAttribute("data-id") === id; });
+          if (row) setAssigned(row, id, true);
+        });
+        if (pickerBox) pickerBox.hidden = true;
+        applyFilter();
+        updateCounts();
+      });
+    }
+    if (removeSelectedBtn) {
+      removeSelectedBtn.addEventListener("click", function () {
+        rows.forEach(function (row) {
+          var cb = row.querySelector("[data-row-select]");
+          if (cb && cb.checked) setAssigned(row, row.getAttribute("data-id"), false);
+        });
+        if (selectAll) selectAll.checked = false;
+        applyFilter();
+        updateCounts();
+      });
+    }
+    if (selectAll) {
+      selectAll.addEventListener("change", function () {
+        rows.forEach(function (row) {
+          if (row.hidden || !assignedInput(row)) return;
+          var cb = row.querySelector("[data-row-select]");
+          if (cb) cb.checked = selectAll.checked;
+        });
+        updateCounts();
+      });
+    }
+    panel.addEventListener("click", function (event) {
+      var btn = event.target.closest("[data-remove-one]");
+      if (!btn) return;
+      var row = btn.closest("[data-item-row]");
+      if (!row) return;
+      setAssigned(row, row.getAttribute("data-id"), false);
+      applyFilter();
+      updateCounts();
+    });
+    panel.addEventListener("change", function (event) {
+      if (event.target && event.target.hasAttribute("data-row-select")) {
+        updateCounts();
+      }
+    });
+    updateCounts();
+  });
 })();
