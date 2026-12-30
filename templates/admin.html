@@ -162,24 +162,15 @@
                    placeholder="{{ _('e.g. John, family friend') }}">
             <span class="hint">{{ _("Only visible to you, in the list and the audit log.") }}</span>
           </div>
-          <fieldset class="choices group-picker" data-group-picker data-single-select
-                    data-remove-label="{{ _('Remove {name}') }}">
-            <legend>{{ _("Email language") }}</legend>
-            <div class="picker-chips" data-picker-chips></div>
-            <div class="picker-search-wrap">
-              <input type="search" class="input input--small picker-search" data-picker-search
-                     placeholder="{{ _('Search language…') }}" autocomplete="off" spellcheck="false">
-              <div class="picker-list" data-picker-list>
-                {% for code, label in lang_choices %}
-                <label class="choice picker-item" data-picker-item data-label="{{ label }}">
-                  <input type="checkbox" name="lang" value="{{ code }}" {{ "checked" if code == default_mail_lang }}>
-                  <span>{{ label }}</span>
-                </label>
-                {% endfor %}
-              </div>
-            </div>
-            <span class="hint">{{ _("Defaults to the configured email language. Clear to use the default.") }}</span>
-          </fieldset>
+          <div class="field">
+            <label for="invite-lang">{{ _("Email language") }}</label>
+            <select class="input" id="invite-lang" name="lang">
+              {% for code, label in lang_choices %}
+              <option value="{{ code }}" {{ "selected" if code == default_mail_lang }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="hint">{{ _("Language used for emails sent for this invitation. Defaults to the configured email language.") }}</span>
+          </div>
           <div class="field-row">
             <div class="field">
               <label for="uses">{{ _("Number of uses") }}</label>
@@ -886,12 +877,12 @@
               <div class="field field--wide">
                 <label for="mail_code_subject">{{ _("Verification code email: subject") }}</label>
                 <input class="input" type="text" id="mail_code_subject" name="mail_code_subject" maxlength="150"
-                       placeholder="[{app}] Verification code" value="{{ values.mail_code_subject }}">
+                       placeholder="{{ mail_placeholders.mail_code_subject }}" value="{{ values.mail_code_subject }}">
               </div>
               <div class="field field--wide">
                 <label for="mail_code_body">{{ _("Verification code email: text") }}</label>
                 <textarea class="input" id="mail_code_body" name="mail_code_body" rows="4" maxlength="2000"
-                          placeholder="{{ _('Hello {name}, here is your verification code for {app}:') }}">{{ values.mail_code_body }}</textarea>
+                          placeholder="{{ mail_placeholders.mail_code_body }}">{{ values.mail_code_body }}</textarea>
                 <span class="hint">{{ _("Variables: {name} (user), {app} (service name), {code} (verification code).") }} {{ _("The code is always shown in the email, the validity sentence is kept.") }}</span>
               </div>
             </div>
@@ -910,12 +901,12 @@
                 <div class="field field--wide">
                   <label for="mail_welcome_subject">{{ _("Welcome email: subject") }}</label>
                   <input class="input" type="text" id="mail_welcome_subject" name="mail_welcome_subject" maxlength="150"
-                         placeholder="[{app}] Your account is ready" value="{{ values.mail_welcome_subject }}">
+                         placeholder="{{ mail_placeholders.mail_welcome_subject }}" value="{{ values.mail_welcome_subject }}">
                 </div>
                 <div class="field field--wide">
                   <label for="mail_welcome_body">{{ _("Welcome email: text") }}</label>
                   <textarea class="input" id="mail_welcome_body" name="mail_welcome_body" rows="4" maxlength="2000"
-                            placeholder="{{ _('Hello {name}, your {app} account is ready. Keep this email handy to access the services available to you:') }}">{{ values.mail_welcome_body }}</textarea>
+                            placeholder="{{ mail_placeholders.mail_welcome_body }}">{{ values.mail_welcome_body }}</textarea>
                   <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }} {{ _("The service buttons and username reminder are always added.") }}</span>
                 </div>
               </div>
@@ -942,12 +933,12 @@
                 <div class="field field--wide">
                   <label for="mail_access_change_subject">{{ _("Combined email: subject") }}</label>
                   <input class="input" type="text" id="mail_access_change_subject" name="mail_access_change_subject" maxlength="150"
-                         placeholder="[{app}] Your access has changed" value="{{ values.mail_access_change_subject }}">
+                         placeholder="{{ mail_placeholders.mail_access_change_subject }}" value="{{ values.mail_access_change_subject }}">
                 </div>
                 <div class="field field--wide">
                   <label for="mail_access_change_body">{{ _("Combined email: text") }}</label>
                   <textarea class="input" id="mail_access_change_body" name="mail_access_change_body" rows="4" maxlength="2000"
-                            placeholder="{{ _('Hello {name}, your access or service links on {app} have changed:') }}">{{ values.mail_access_change_body }}</textarea>
+                            placeholder="{{ mail_placeholders.mail_access_change_body }}">{{ values.mail_access_change_body }}</textarea>
                   <span class="hint">{{ _("Used when more than one change type is combined into one email.") }} {{ _("Variables: {name} (user), {app} (service name).") }} {{ _("The list of changes, current service buttons, and username reminder are always added.") }}</span>
                 </div>
               </div>
@@ -967,12 +958,12 @@
                     <div class="field field--wide">
                       <label for="mail_groups_added_subject">{{ _("New access granted: subject") }}</label>
                       <input class="input" type="text" id="mail_groups_added_subject" name="mail_groups_added_subject" maxlength="150"
-                             placeholder="[{app}] You were granted new access" value="{{ values.mail_groups_added_subject }}">
+                             placeholder="{{ mail_placeholders.mail_groups_added_subject }}" value="{{ values.mail_groups_added_subject }}">
                     </div>
                     <div class="field field--wide">
                       <label for="mail_groups_added_body">{{ _("New access granted: text") }}</label>
                       <textarea class="input" id="mail_groups_added_body" name="mail_groups_added_body" rows="3" maxlength="2000"
-                                placeholder="{{ _('Hello {name}, you were granted new access on {app}:') }}">{{ values.mail_groups_added_body }}</textarea>
+                                placeholder="{{ mail_placeholders.mail_groups_added_body }}">{{ values.mail_groups_added_body }}</textarea>
                       <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
                     </div>
                   </div>
@@ -991,12 +982,12 @@
                     <div class="field field--wide">
                       <label for="mail_groups_removed_subject">{{ _("Access removed: subject") }}</label>
                       <input class="input" type="text" id="mail_groups_removed_subject" name="mail_groups_removed_subject" maxlength="150"
-                             placeholder="[{app}] Some of your access was removed" value="{{ values.mail_groups_removed_subject }}">
+                             placeholder="{{ mail_placeholders.mail_groups_removed_subject }}" value="{{ values.mail_groups_removed_subject }}">
                     </div>
                     <div class="field field--wide">
                       <label for="mail_groups_removed_body">{{ _("Access removed: text") }}</label>
                       <textarea class="input" id="mail_groups_removed_body" name="mail_groups_removed_body" rows="3" maxlength="2000"
-                                placeholder="{{ _('Hello {name}, some of your access on {app} was removed:') }}">{{ values.mail_groups_removed_body }}</textarea>
+                                placeholder="{{ mail_placeholders.mail_groups_removed_body }}">{{ values.mail_groups_removed_body }}</textarea>
                       <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
                     </div>
                   </div>
@@ -1015,12 +1006,12 @@
                     <div class="field field--wide">
                       <label for="mail_links_added_subject">{{ _("Services added: subject") }}</label>
                       <input class="input" type="text" id="mail_links_added_subject" name="mail_links_added_subject" maxlength="150"
-                             placeholder="[{app}] New services are available" value="{{ values.mail_links_added_subject }}">
+                             placeholder="{{ mail_placeholders.mail_links_added_subject }}" value="{{ values.mail_links_added_subject }}">
                     </div>
                     <div class="field field--wide">
                       <label for="mail_links_added_body">{{ _("Services added: text") }}</label>
                       <textarea class="input" id="mail_links_added_body" name="mail_links_added_body" rows="3" maxlength="2000"
-                                placeholder="{{ _('Hello {name}, new services are now available to you on {app}:') }}">{{ values.mail_links_added_body }}</textarea>
+                                placeholder="{{ mail_placeholders.mail_links_added_body }}">{{ values.mail_links_added_body }}</textarea>
                       <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
                     </div>
                   </div>
@@ -1039,12 +1030,12 @@
                     <div class="field field--wide">
                       <label for="mail_links_updated_subject">{{ _("Services updated: subject") }}</label>
                       <input class="input" type="text" id="mail_links_updated_subject" name="mail_links_updated_subject" maxlength="150"
-                             placeholder="[{app}] Your service links were updated" value="{{ values.mail_links_updated_subject }}">
+                             placeholder="{{ mail_placeholders.mail_links_updated_subject }}" value="{{ values.mail_links_updated_subject }}">
                     </div>
                     <div class="field field--wide">
                       <label for="mail_links_updated_body">{{ _("Services updated: text") }}</label>
                       <textarea class="input" id="mail_links_updated_body" name="mail_links_updated_body" rows="3" maxlength="2000"
-                                placeholder="{{ _('Hello {name}, some of your service links on {app} were updated:') }}">{{ values.mail_links_updated_body }}</textarea>
+                                placeholder="{{ mail_placeholders.mail_links_updated_body }}">{{ values.mail_links_updated_body }}</textarea>
                       <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
                     </div>
                   </div>
@@ -1063,12 +1054,12 @@
                     <div class="field field--wide">
                       <label for="mail_links_removed_subject">{{ _("Services removed: subject") }}</label>
                       <input class="input" type="text" id="mail_links_removed_subject" name="mail_links_removed_subject" maxlength="150"
-                             placeholder="[{app}] Some services were removed" value="{{ values.mail_links_removed_subject }}">
+                             placeholder="{{ mail_placeholders.mail_links_removed_subject }}" value="{{ values.mail_links_removed_subject }}">
                     </div>
                     <div class="field field--wide">
                       <label for="mail_links_removed_body">{{ _("Services removed: text") }}</label>
                       <textarea class="input" id="mail_links_removed_body" name="mail_links_removed_body" rows="3" maxlength="2000"
-                                placeholder="{{ _('Hello {name}, some services on {app} were removed:') }}">{{ values.mail_links_removed_body }}</textarea>
+                                placeholder="{{ mail_placeholders.mail_links_removed_body }}">{{ values.mail_links_removed_body }}</textarea>
                       <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
                     </div>
                   </div>
@@ -1177,12 +1168,12 @@
             <div class="field field--wide">
               <label for="mail_reset_subject">{{ _("Password reset email: subject") }}</label>
               <input class="input" type="text" id="mail_reset_subject" name="mail_reset_subject" maxlength="150"
-                     placeholder="[{app}] Reset your password" value="{{ values.mail_reset_subject }}">
+                     placeholder="{{ mail_placeholders.mail_reset_subject }}" value="{{ values.mail_reset_subject }}">
             </div>
             <div class="field field--wide">
               <label for="mail_reset_body">{{ _("Password reset email: text") }}</label>
               <textarea class="input" id="mail_reset_body" name="mail_reset_body" rows="4" maxlength="2000"
-                        placeholder="{{ _('Hello {name}, you asked to reset your {app} password. Click the button below:') }}">{{ values.mail_reset_body }}</textarea>
+                        placeholder="{{ mail_placeholders.mail_reset_body }}">{{ values.mail_reset_body }}</textarea>
               <span class="hint">{{ _("Leave a text empty to use the standard wording. Variables: {name} (user), {app} (service name), {url} (reset link).") }} {{ _("The reset button and the link are always added to the email.") }}</span>
             </div>
           </div>

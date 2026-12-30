@@ -126,3 +126,17 @@ def test_ui_and_email_render_italian_when_configured(app_module, admin, monkeypa
         assert "Il tuo account" in parts["text/plain"]
     finally:
         app_module.update_settings({"default_lang": "en"})
+
+
+def test_email_placeholders_follow_mail_lang(app_module, admin):
+    app_module.update_settings({"default_lang": "en", "mail_lang": "it"})
+    try:
+        r = admin.get("/admin/settings", environ_base={"REMOTE_ADDR": "127.0.0.1"})
+        assert r.status_code == 200
+        body = r.data.decode()
+        assert '<html lang="en">' in body
+        assert 'placeholder="[{app}] Codice di verifica"' in body
+        assert 'placeholder="Ciao {name}, ecco il tuo codice di verifica per {app}:"' in body
+        assert 'placeholder="[{app}] Il tuo account è pronto"' in body
+    finally:
+        app_module.update_settings({"default_lang": "en", "mail_lang": ""})
