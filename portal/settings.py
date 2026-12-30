@@ -178,7 +178,7 @@ SMTP_SECURITY_CHOICES = (
     ("none", "None (local network only)"),
 )
 
-LANG_CHOICES = (("en", "English"), ("fr", "Français"))
+LANG_CHOICES = (("en", "English"), ("fr", "Français"), ("it", "Italiano"))
 
 _settings_lock = threading.RLock()
 _settings: dict = dict(ENV_DEFAULTS)

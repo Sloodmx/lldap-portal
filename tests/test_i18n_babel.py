@@ -96,3 +96,33 @@ def test_create_invite_stores_lang_override(app_module):
     inv = app_module.find_invite_by_code(code)
     assert inv is not None and inv["id"] == inv_id
     assert inv["lang"] == "fr"
+
+
+def test_ui_and_email_render_italian_when_configured(app_module, admin, monkeypatch):
+    sent = []
+    monkeypatch.setattr(app_module, "_smtp_send", lambda to, raw: sent.append((to, raw)))
+    app_module.update_settings({"default_lang": "it"})
+    try:
+        r = admin.get("/admin", environ_base={"REMOTE_ADDR": "127.0.0.1"})
+        assert r.status_code == 200
+        body = r.data.decode()
+        assert '<html lang="it">' in body
+        assert "Inviti" in body and "Configurazione" in body and "Esci" in body
+
+        from portal.mail import send_welcome_email
+        send_welcome_email(
+            "alice@example.org",
+            "alice",
+            [{"label": "Jellyfin", "url": "https://jellyfin.example.org"}],
+        )
+        assert len(sent) == 1
+        msg = message_from_string(sent[0][1])
+        parts = {
+            p.get_content_type(): p.get_payload(decode=True).decode("utf-8")
+            for p in msg.walk()
+            if not p.is_multipart()
+        }
+        assert '<html lang="it">' in parts["text/html"]
+        assert "Il tuo account" in parts["text/plain"]
+    finally:
+        app_module.update_settings({"default_lang": "en"})
