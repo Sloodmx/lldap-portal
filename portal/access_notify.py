@@ -137,7 +137,7 @@ def _current_links_for_user(username: str) -> list:
         meta = all_group_meta()
         uuid_by_id = {g["id"]: (g.get("uuid") or "").lower() for g in groups if g.get("id") is not None}
         for u in users:
-            if (u.get("id") or "").lower() == username.lower():
+            if (u.get("username") or "").lower() == username.lower():
                 links = []
                 for gid, _gname in u.get("groups") or []:
                     guuid = uuid_by_id.get(gid)
@@ -234,7 +234,7 @@ def queue_group_links_change(group_uuid: str, group_label: str, old_links: list,
     with _lock:
         for u in users:
             email = (u.get("email") or "").strip()
-            username = (u.get("id") or "").strip()
+            username = (u.get("username") or "").strip()
             if not email or not username:
                 continue
             member_gids = {gid for gid, _gname in (u.get("groups") or [])}

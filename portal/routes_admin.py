@@ -1421,7 +1421,7 @@ def admin_account_update_groups(user_uuid):
             groups_now = lldap_list_groups()
             meta_now = all_group_meta()
             user_email = next(
-                (u.get("email") or "" for u in users_now if (u.get("id") or "").lower() == username.lower()),
+                (u.get("email") or "" for u in users_now if (u.get("username") or "").lower() == username.lower()),
                 (acc or {}).get("email") or "",
             )
             by_name = {g["name"]: g for g in groups_now if g.get("name")}

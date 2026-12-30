@@ -37,7 +37,7 @@ def test_queue_coalesces_changes_into_single_email(app_module, monkeypatch):
     sent = []
     monkeypatch.setattr(app_module, "_smtp_send", lambda to, raw: sent.append((to, raw)))
     monkeypatch.setattr(access_notify, "lldap_list_users", lambda: [
-        {"id": "alice", "email": "alice@example.org", "groups": [(7, "media")]},
+        {"username": "alice", "email": "alice@example.org", "groups": [(7, "media")]},
     ])
     monkeypatch.setattr(access_notify, "lldap_list_groups", lambda: [
         {"id": 7, "uuid": "11111111-1111-1111-1111-111111111111", "name": "media"},
@@ -283,7 +283,7 @@ def test_queue_collapses_added_then_updated_and_updated_then_removed(app_module,
     sent = []
     monkeypatch.setattr(app_module, "_smtp_send", lambda to, raw: sent.append((to, raw)))
     monkeypatch.setattr(access_notify, "lldap_list_users", lambda: [
-        {"id": "alice", "email": "alice@example.org", "groups": [(7, "media")]},
+        {"username": "alice", "email": "alice@example.org", "groups": [(7, "media")]},
     ])
     monkeypatch.setattr(access_notify, "lldap_list_groups", lambda: [
         {"id": 7, "uuid": "11111111-1111-1111-1111-111111111111", "name": "media"},
