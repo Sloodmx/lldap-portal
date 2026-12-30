@@ -10,3 +10,4 @@ data/
 /accounts.json
 .venv/
 venv/
+translations/**/LC_MESSAGES/*.mo

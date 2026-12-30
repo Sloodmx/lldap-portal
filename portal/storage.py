@@ -9,7 +9,7 @@ import secrets
 import threading
 import time
 
-from i18n import t
+from flask_babel import gettext as _
 
 from portal.settings import ACCOUNTS_PATH, DataDirError, _data_dir_hint
 from portal.fsutil import atomic_write_text
@@ -41,13 +41,13 @@ def _read_invites() -> list:
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("invites file unreadable (%s): %s",
                                        _conf.INVITES_PATH, e)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error=e)) from e
     if not isinstance(data, list) or any(
             not isinstance(inv, dict) or any(k not in inv for k in _INVITE_KEYS)
             for inv in data):
         logging.getLogger("app").error("invites file invalid (%s)", _conf.INVITES_PATH)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error="invites.json invalid"))
     return data
 
@@ -57,7 +57,7 @@ def _write_invites(items: list):
         atomic_write_text(_conf.INVITES_PATH,
                           json.dumps(items, ensure_ascii=False, indent=2))
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 # --- per-group metadata (friendly label + service links, keyed by group UUID) ---
@@ -78,10 +78,10 @@ def _read_group_meta() -> dict:
         return {}
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("groups file unreadable (%s): %s", path, e)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
     if not isinstance(data, dict):
         logging.getLogger("app").error("groups file invalid (%s)", path)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error="groups.json invalid"))
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error="groups.json invalid"))
     return data
 
 
@@ -89,7 +89,7 @@ def _write_group_meta(data: dict):
     try:
         atomic_write_text(_group_meta_path(), json.dumps(data, ensure_ascii=False, indent=2))
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 def all_group_meta() -> dict:
@@ -328,11 +328,11 @@ def _read_accounts() -> list:
         return []
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("accounts file unreadable (%s): %s", ACCOUNTS_PATH, e)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error=e)) from e
     if not isinstance(data, list) or any(not isinstance(a, dict) for a in data):
         logging.getLogger("app").error("accounts file invalid (%s)", ACCOUNTS_PATH)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error="accounts.json invalid"))
     return data
 
@@ -342,7 +342,7 @@ def _write_accounts(items: list):
         atomic_write_text(ACCOUNTS_PATH,
                           json.dumps(items, ensure_ascii=False, indent=2))
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 def record_account(s: dict, ip: str):

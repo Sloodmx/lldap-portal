@@ -4,7 +4,8 @@ import ipaddress
 import os
 
 from flask import Flask, request
-from i18n import get_lang, t
+from flask_babel import Babel
+from i18n import get_lang
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -17,11 +18,12 @@ os.umask(0o077)
 # Import name and root path of the former single-file app.py: keeps the
 # templates/ and static/ folders and the "app" name unchanged.
 app = Flask("app", root_path=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+babel = Babel(app, locale_selector=get_lang)
 
 
 @app.context_processor
 def _inject_ui():
-    return {"_": t, "lang": get_lang(), "logo_url": _conf.LOGO_URL}
+    return {"lang": get_lang(), "logo_url": _conf.LOGO_URL}
 
 
 _proxy_fix = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1)

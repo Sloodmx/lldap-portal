@@ -1,0 +1,2179 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-30 11:02+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: portal/handlers.py:66
+msgid "Service temporarily unavailable. Try again later."
+msgstr ""
+
+#: portal/handlers.py:67
+msgid "Settings not saved"
+msgstr ""
+
+#: portal/handlers.py:67 portal/routes_admin.py:422
+msgid "Service unavailable"
+msgstr ""
+
+#: portal/handlers.py:78 portal/routes_admin.py:841 portal/routes_public.py:355
+msgid "Too many attempts. Try again later."
+msgstr ""
+
+#: portal/mail.py:38
+msgid ""
+"Temporary authentication failure on the server side: try again, and check"
+" that the account is not locked."
+msgstr ""
+
+#: portal/mail.py:39
+msgid ""
+"The server requires authentication before sending: fill in the SMTP user "
+"and password."
+msgstr ""
+
+#: portal/mail.py:40
+msgid ""
+"The server refuses the authentication method offered: it requires an app "
+"password (or a stronger mechanism)."
+msgstr ""
+
+#: portal/mail.py:41
+msgid ""
+"Credentials refused: the SMTP user or password is incorrect. Gmail, "
+"Outlook and Yahoo usually require an app password (16 characters, copied "
+"without spaces), not the account password."
+msgstr ""
+
+#: portal/mail.py:42
+msgid ""
+"The server refused the encrypted credentials: enable STARTTLS (port 587) "
+"or SSL (port 465)."
+msgstr ""
+
+#: portal/mail.py:43
+msgid ""
+"The server refuses the sender address: it must belong to the domain of "
+"the SMTP account."
+msgstr ""
+
+#: portal/mail.py:47
+msgid ""
+"Encrypted connection refused: check the chosen security (STARTTLS on port"
+" 587, SSL on 465). Choosing SSL on a plain port causes exactly this "
+"message."
+msgstr ""
+
+#: portal/mail.py:59
+msgid ""
+"The server does not offer STARTTLS: switch security to SSL (port 465), or"
+" to none if it is a local relay."
+msgstr ""
+
+#: portal/mail.py:61
+msgid ""
+"The server does not advertise authentication (AUTH): leave the SMTP user "
+"empty, or check that the security matches the port (STARTTLS 587, SSL "
+"465)."
+msgstr ""
+
+#: portal/mail.py:62
+msgid ""
+"The server does not support the requested feature: check the chosen "
+"security (STARTTLS 587, SSL 465)."
+msgstr ""
+
+#: portal/mail.py:64
+msgid ""
+"The server closed the connection: the port or security (STARTTLS/SSL) "
+"probably does not match."
+msgstr ""
+
+#: portal/mail.py:66
+msgid "Connection refused: check the SMTP host and port, and the firewall."
+msgstr ""
+
+#: portal/mail.py:68
+msgid ""
+"The server refuses the sender address: use an address from the domain of "
+"the SMTP account."
+msgstr ""
+
+#: portal/mail.py:70
+msgid "The server refuses the recipient address."
+msgstr ""
+
+#: portal/mail.py:72
+msgid "The server rejected the EHLO greeting: check the SMTP host."
+msgstr ""
+
+#: portal/mail.py:74
+msgid "The server rejected the message content."
+msgstr ""
+
+#: portal/mail.py:76
+msgid "SMTP failure: check the host, port, security and credentials."
+msgstr ""
+
+#: portal/mail.py:78
+msgid ""
+"The server certificate could not be verified: the host name does not "
+"match the certificate presented."
+msgstr ""
+
+#: portal/mail.py:82
+msgid ""
+"SMTP host name not found: check the SMTP host (DNS name as seen from the "
+"container)."
+msgstr ""
+
+#: portal/mail.py:84
+msgid "Connection refused: nothing is listening on this host and port."
+msgstr ""
+
+#: portal/mail.py:86
+msgid ""
+"Timeout: the SMTP host may not resolve from the container, or the port is"
+" filtered by a firewall."
+msgstr ""
+
+#: portal/mail.py:88
+msgid "Network error: check the host, port and firewall."
+msgstr ""
+
+#: portal/mail.py:101
+#, python-format
+msgid "server response (code %(code)s): \"%(msg)s\""
+msgstr ""
+
+#: portal/mail.py:103
+#, python-format
+msgid "server response: \"%(msg)s\""
+msgstr ""
+
+#: portal/mail.py:105
+#, python-format
+msgid "server code: %(code)s"
+msgstr ""
+
+#: portal/mail.py:110
+msgid ""
+"Also check that the password has no extra space or line break (copy and "
+"paste)."
+msgstr ""
+
+#: portal/mail.py:120
+msgid "SMTP is not configured (see Configuration)."
+msgstr ""
+
+#: portal/mail.py:123
+msgid "Authentication refused without encryption: choose STARTTLS or SSL."
+msgstr ""
+
+#: portal/mail.py:170 portal/mail.py:239 portal/mail.py:298 portal/mail.py:354
+#: portal/routes_admin.py:906 portal/validation.py:18 portal/validation.py:41
+msgid "Invalid email address."
+msgstr ""
+
+#: portal/mail.py:178 templates/invite.html:82
+msgid "Verification code"
+msgstr ""
+
+#: portal/mail.py:182
+#, python-format
+msgid ""
+"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, here is your"
+" verification code for <span style=\"color:%(tcolor)s;\">%(app)s</span>:"
+msgstr ""
+
+#: portal/mail.py:183
+msgid ""
+"This code is valid for <strong>10 minutes</strong>. If you did not "
+"request this account, you can ignore this email."
+msgstr ""
+
+#: portal/mail.py:209
+#, python-format
+msgid ""
+"Hello %(name)s,\n"
+"\n"
+"Your %(app)s verification code is: %(code)s\n"
+"\n"
+"It is valid for 10 minutes.\n"
+"\n"
+"If you did not request an account, you can ignore this email."
+msgstr ""
+
+#: portal/mail.py:215
+#, python-format
+msgid "[%(app)s] Verification code"
+msgstr ""
+
+#: portal/mail.py:226
+#, python-format
+msgid "[%(app)s] SMTP configuration test"
+msgstr ""
+
+#: portal/mail.py:230
+#, python-format
+msgid ""
+"This is a test email sent from the configuration page of %(app)s.\n"
+"\n"
+"If you receive this message, the SMTP settings are correct."
+msgstr ""
+
+#: portal/mail.py:247 templates/admin.html:722 templates/admin.html:938
+#: templates/forgot.html:6
+msgid "Password reset"
+msgstr ""
+
+#: portal/mail.py:251
+#, python-format
+msgid ""
+"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, you asked to"
+" reset your %(app)s password. Click the button below:"
+msgstr ""
+
+#: portal/mail.py:252
+msgid "Reset my password"
+msgstr ""
+
+#: portal/mail.py:253
+msgid ""
+"This link is valid for <strong>24 hours</strong> and can only be used "
+"once. If you did not make this request, you can ignore this email."
+msgstr ""
+
+#: portal/mail.py:254
+msgid "If the button does not work, copy this link:"
+msgstr ""
+
+#: portal/mail.py:281
+#, python-format
+msgid ""
+"Hello %(name)s,\n"
+"\n"
+"Reset your %(app)s password by clicking this link:\n"
+"%(url)s\n"
+"\n"
+"This link is valid for 24 hours and can only be used once.\n"
+"\n"
+"If you did not make this request, you can ignore this email."
+msgstr ""
+
+#: portal/mail.py:286
+#, python-format
+msgid "[%(app)s] Reset your password"
+msgstr ""
+
+#: portal/mail.py:304 templates/reset.html:23 templates/reset.html:53
+msgid "Password changed"
+msgstr ""
+
+#: portal/mail.py:305
+#, python-format
+msgid ""
+"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, the password"
+" of your %(app)s account was just changed."
+msgstr ""
+
+#: portal/mail.py:306
+#, python-format
+msgid "Date: <strong>%(when)s</strong><br>IP address: <strong>%(ip)s</strong>"
+msgstr ""
+
+#: portal/mail.py:307
+msgid ""
+"If you made this change, you have nothing to do. <strong>If it was not "
+"you</strong>, request a new reset link right away and contact the "
+"administrator."
+msgstr ""
+
+#: portal/mail.py:315
+msgid "It was not me"
+msgstr ""
+
+#: portal/mail.py:337
+#, python-format
+msgid ""
+"Hello %(name)s,\n"
+"\n"
+"The password of your %(app)s account was just changed.\n"
+"\n"
+"Date: %(when)s\n"
+"IP address: %(ip)s\n"
+"\n"
+"If it was not you, request a new reset link right away and contact the "
+"administrator."
+msgstr ""
+
+#: portal/mail.py:341
+#, python-format
+msgid "[%(app)s] Your password was changed"
+msgstr ""
+
+#: portal/mail.py:374
+#, python-format
+msgid "Welcome to %(app)s"
+msgstr ""
+
+#: portal/mail.py:376
+#, python-format
+msgid ""
+"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, your %(app)s"
+" account is ready. Keep this email handy to access the services available"
+" to you:"
+msgstr ""
+
+#: portal/mail.py:377
+#, python-format
+msgid ""
+"Sign in with your username <strong>%(name)s</strong> and the password you"
+" chose."
+msgstr ""
+
+#: portal/mail.py:385 portal/mail.py:400 templates/invite.html:117
+#: templates/reset.html:59
+msgid "Sign in"
+msgstr ""
+
+#: portal/mail.py:387 templates/invite.html:114
+#, python-format
+msgid "Open %(name)s"
+msgstr ""
+
+#: portal/mail.py:430
+#, python-format
+msgid ""
+"Hello %(name)s,\n"
+"\n"
+"Your %(app)s account is ready. Keep this email handy to access the "
+"services available to you:\n"
+"\n"
+"%(links)s\n"
+"\n"
+"Sign in with your username %(name)s and the password you chose."
+msgstr ""
+
+#: portal/mail.py:432
+#, python-format
+msgid "[%(app)s] Your account is ready"
+msgstr ""
+
+#: portal/routes_admin.py:423
+msgid ""
+"The settings file exists but cannot be read. Restore it from a backup or "
+"fix its permissions, then restart the container."
+msgstr ""
+
+#: portal/routes_admin.py:428 templates/admin.html:829 templates/admin.html:925
+#: templates/admin.html:958 templates/admin.html:1002
+msgid "None"
+msgstr ""
+
+#: portal/routes_admin.py:430 portal/routes_admin.py:434
+msgid "(empty)"
+msgstr ""
+
+#: portal/routes_admin.py:433
+msgid "(empty: no authentication attempted)"
+msgstr ""
+
+#: portal/routes_admin.py:434
+msgid "set"
+msgstr ""
+
+#: portal/routes_admin.py:435
+msgid "(empty: the user is used as sender)"
+msgstr ""
+
+#: portal/routes_admin.py:536 portal/routes_admin.py:600
+#: portal/routes_admin.py:638 portal/routes_admin.py:661
+#: portal/routes_admin.py:902 portal/routes_admin.py:930
+#: portal/routes_admin.py:969 portal/routes_admin.py:983
+#: portal/routes_admin.py:997 portal/routes_admin.py:1012
+#: portal/routes_admin.py:1270 portal/routes_admin.py:1336
+#: portal/routes_admin.py:1390 portal/routes_admin.py:1429
+#: portal/routes_admin.py:1599 portal/routes_public.py:150
+#: portal/routes_public.py:201 portal/routes_public.py:257
+#: portal/routes_public.py:343 portal/routes_public.py:431
+#: portal/routes_public.py:475
+msgid "Origin not allowed."
+msgstr ""
+
+#: portal/routes_admin.py:548 portal/validation.py:12 portal/validation.py:37
+msgid ""
+"Invalid username: 3 to 32 characters, lowercase letters, digits, dot, "
+"hyphen or underscore."
+msgstr ""
+
+#: portal/routes_admin.py:551 portal/routes_admin.py:851
+#: portal/validation.py:50 portal/validation.py:63 templates/_forms.html:41
+msgid "The two passwords do not match."
+msgstr ""
+
+#: portal/routes_admin.py:555 portal/routes_admin.py:856
+#: portal/validation.py:48 portal/validation.py:61
+msgid "Invalid password."
+msgstr ""
+
+#: portal/routes_admin.py:607 portal/routes_admin.py:612
+#: portal/routes_admin.py:623 portal/routes_admin.py:628
+msgid "Invalid username or password."
+msgstr ""
+
+#: portal/routes_admin.py:678 portal/routes_admin.py:746
+#, python-format
+msgid "Value too long: %(field)s (maximum %(n)s characters)."
+msgstr ""
+
+#: portal/routes_admin.py:688
+#, python-format
+msgid "Invalid numeric value: %(field)s."
+msgstr ""
+
+#: portal/routes_admin.py:690
+#, python-format
+msgid "Value out of range: %(field)s."
+msgstr ""
+
+#: portal/routes_admin.py:701 portal/routes_admin.py:703
+msgid "Invalid colour: use the form #rrggbb."
+msgstr ""
+
+#: portal/routes_admin.py:711
+#, python-format
+msgid "Email subject too long (max %(n)s characters)."
+msgstr ""
+
+#: portal/routes_admin.py:714
+#, python-format
+msgid "Email text too long (max %(n)s characters)."
+msgstr ""
+
+#: portal/routes_admin.py:752
+#, python-brace-format
+msgid "Invalid language: {lang}"
+msgstr ""
+
+#: portal/routes_admin.py:756
+msgid "Invalid sender email address."
+msgstr ""
+
+#: portal/routes_admin.py:785
+#, python-format
+msgid "Invalid proxy network: %(part)s"
+msgstr ""
+
+#: portal/routes_admin.py:799
+#, python-format
+msgid ""
+"Changing %(field)s requires typing the related password(s) again: "
+"%(secrets)s."
+msgstr ""
+
+#: portal/routes_admin.py:805
+#, python-format
+msgid "Invalid account name: %(field)s."
+msgstr ""
+
+#: portal/routes_admin.py:811
+msgid "Invalid Turnstile site key (letters, digits, - and _)."
+msgstr ""
+
+#: portal/routes_admin.py:813
+msgid "Invalid Turnstile secret key."
+msgstr ""
+
+#: portal/routes_admin.py:815
+msgid "Set the public URL before enabling Turnstile."
+msgstr ""
+
+#: portal/routes_admin.py:846
+msgid "Invalid admin username: 3 to 32 characters."
+msgstr ""
+
+#: portal/routes_admin.py:916
+#, python-format
+msgid "Sending failed (%(error)s). %(detail)s"
+msgstr ""
+
+#: portal/routes_admin.py:920
+#, python-format
+msgid "Test email sent to %(to)s."
+msgstr ""
+
+#: portal/routes_admin.py:943
+msgid "Choose at least one group."
+msgstr ""
+
+#: portal/routes_admin.py:949
+msgid "Invalid values."
+msgstr ""
+
+#: portal/routes_admin.py:951
+msgid "Uses: 1 to 100. Duration: 1 to 365 days."
+msgstr ""
+
+#: portal/routes_admin.py:1017
+msgid "This invitation can no longer be regenerated."
+msgstr ""
+
+#: portal/routes_admin.py:1026 portal/routes_admin.py:1277
+#: portal/routes_admin.py:1373 portal/routes_admin.py:1413
+#: portal/routes_admin.py:1445
+msgid "LLDAP could not be reached. Try again in a few moments."
+msgstr ""
+
+#: portal/routes_admin.py:1173
+#, python-format
+msgid ""
+"groups.json cannot be read, so labels and links are not shown. Fix or "
+"delete this file in the data folder. [detail: %(error)s]"
+msgstr ""
+
+#: portal/routes_admin.py:1293
+msgid "Every service link needs a URL."
+msgstr ""
+
+#: portal/routes_admin.py:1298
+msgid "Service link URLs must be valid https:// URLs."
+msgstr ""
+
+#: portal/routes_admin.py:1301
+#, python-format
+msgid "Service link too long (maximum %(n)s characters)."
+msgstr ""
+
+#: portal/routes_admin.py:1342
+msgid "Invalid group selection."
+msgstr ""
+
+#: portal/routes_admin.py:1348
+msgid "Reserved LLDAP groups cannot be changed here."
+msgstr ""
+
+#: portal/routes_admin.py:1354
+msgid "Unknown or reserved group selected."
+msgstr ""
+
+#: portal/routes_admin.py:1368 portal/routes_admin.py:1408
+#: portal/routes_admin.py:1440
+msgid "This account is protected and cannot be changed here."
+msgstr ""
+
+#: portal/routes_admin.py:1394
+msgid ""
+"This account was not created through an invitation, so there are no "
+"portal-granted groups to remove."
+msgstr ""
+
+#: portal/routes_admin.py:1432
+msgid "Type the username to confirm the deletion."
+msgstr ""
+
+#: portal/routes_public.py:128
+#, python-format
+msgid "At least %(n)s characters"
+msgstr ""
+
+#: portal/routes_public.py:129
+msgid "One uppercase letter"
+msgstr ""
+
+#: portal/routes_public.py:130
+msgid "One digit"
+msgstr ""
+
+#: portal/routes_public.py:131
+msgid "One special character (! ? # - …)"
+msgstr ""
+
+#: portal/routes_public.py:157
+msgid "Email or username is required."
+msgstr ""
+
+#: portal/routes_public.py:160
+msgid "Email or username is invalid."
+msgstr ""
+
+#: portal/routes_public.py:236
+msgid "Could not update the password. Try again in a few moments."
+msgstr ""
+
+#: portal/routes_public.py:294
+msgid "Service temporarily unavailable. Try again in a few moments."
+msgstr ""
+
+#: portal/routes_public.py:300 portal/routes_public.py:305
+#: portal/routes_public.py:311
+msgid "Too many code requests. Try again later."
+msgstr ""
+
+#: portal/routes_public.py:325
+msgid "Could not send the email. Try again in a few moments."
+msgstr ""
+
+#: portal/routes_public.py:352
+msgid "Enter the 6-digit code."
+msgstr ""
+
+#: portal/routes_public.py:371 portal/routes_public.py:390
+msgid "Could not create the account. Try again in a few moments."
+msgstr ""
+
+#: portal/routes_public.py:382
+msgid "An account with this username or email already exists."
+msgstr ""
+
+#: portal/routes_public.py:410
+msgid "This code is already being verified."
+msgstr ""
+
+#: portal/routes_public.py:415
+msgid "Incorrect code."
+msgstr ""
+
+#: portal/routes_public.py:417
+msgid "This code has expired. Request a new one."
+msgstr ""
+
+#: portal/routes_public.py:440 portal/routes_public.py:450
+msgid "Too many code requests for this address. Try again later."
+msgstr ""
+
+#: portal/routes_public.py:447
+#, python-format
+msgid "Wait %(n)s more seconds before requesting a new code."
+msgstr ""
+
+#: portal/routes_public.py:461
+msgid "Could not send the email. Try again later."
+msgstr ""
+
+#: portal/routes_public.py:466
+msgid "A new code has been sent."
+msgstr ""
+
+#: portal/settings.py:42
+#, python-format
+msgid ""
+"Cannot write to the data folder (%(path)s). The container does not have "
+"write permission. On the host, run “sudo chown -R %(uid)s:%(gid)s "
+"./data”, then restart the container (or adjust APP_UID/APP_GID and the "
+"“user:” line in the compose file)."
+msgstr ""
+
+#: portal/settings.py:431 portal/storage.py:44 portal/storage.py:50
+#: portal/storage.py:60 portal/storage.py:81 portal/storage.py:84
+#: portal/storage.py:92 portal/storage.py:331 portal/storage.py:335
+#: portal/storage.py:345
+#, python-format
+msgid "%(hint)s [detail: %(error)s]"
+msgstr ""
+
+#: portal/validation.py:15
+msgid "Invalid display name: 1 to 80 characters."
+msgstr ""
+
+#: portal/validation.py:24
+#, python-format
+msgid "Password must be at least %(n)s characters."
+msgstr ""
+
+#: portal/validation.py:26
+msgid "Password must contain at least one uppercase letter."
+msgstr ""
+
+#: portal/validation.py:28
+msgid "Password must contain at least one digit."
+msgstr ""
+
+#: portal/validation.py:30
+msgid "Password must contain at least one special character (e.g. ! ? # -)."
+msgstr ""
+
+#: portal/validation.py:43 portal/validation.py:56
+msgid "Password is required."
+msgstr ""
+
+#: templates/_forms.html:28 templates/_forms.html:29
+msgid "Show password"
+msgstr ""
+
+#: templates/_forms.html:29
+msgid "Hide password"
+msgstr ""
+
+#: templates/_forms.html:33
+msgid "Missing:"
+msgstr ""
+
+#: templates/_forms.html:33
+msgid "Password rules"
+msgstr ""
+
+#: templates/_forms.html:38 templates/admin.html:46
+msgid "Confirm password"
+msgstr ""
+
+#: templates/_forms.html:44
+msgid "Passwords match"
+msgstr ""
+
+#: templates/_forms.html:44
+msgid "Passwords do not match yet"
+msgstr ""
+
+#: templates/_forms.html:51
+msgid "Steps"
+msgstr ""
+
+#: templates/_forms.html:52
+msgid "Account"
+msgstr ""
+
+#: templates/_forms.html:52
+msgid "Email code"
+msgstr ""
+
+#: templates/_forms.html:52
+msgid "Done"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:83 templates/admin.html:248
+msgid "Accounts"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:85 templates/admin.html:197
+#: templates/admin.html:290 templates/admin.html:357 templates/admin.html:369
+#: templates/admin.html:414 templates/admin.html:416
+msgid "Groups"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:87 templates/admin.html:585
+msgid "Audit log"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:89 templates/admin.html:113
+#: templates/admin.html:117 templates/admin.html:691
+msgid "Configuration"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:53 templates/admin.html:79
+msgid "Administration"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:29
+msgid "Initial setup"
+msgstr ""
+
+#: templates/admin.html:14 templates/admin.html:81 templates/admin.html:102
+msgid "Invitations"
+msgstr ""
+
+#: templates/admin.html:30
+msgid ""
+"No administrator password is set yet. Choose one now: it will be stored "
+"in the configuration file as a hash (never in clear text) and will not "
+"depend on any environment variable."
+msgstr ""
+
+#: templates/admin.html:34 templates/admin.html:57 templates/admin.html:290
+#: templates/admin.html:353 templates/admin.html:556 templates/invite.html:41
+msgid "Username"
+msgstr ""
+
+#: templates/admin.html:40 templates/admin.html:1033
+msgid "Administrator password"
+msgstr ""
+
+#: templates/admin.html:43 templates/admin.html:1034
+msgid ""
+"Minimum 10 characters, with an uppercase letter, a digit and a special "
+"character."
+msgstr ""
+
+#: templates/admin.html:50
+msgid "Create the administrator account"
+msgstr ""
+
+#: templates/admin.html:63 templates/invite.html:60
+msgid "Password"
+msgstr ""
+
+#: templates/admin.html:67
+msgid "Log in"
+msgstr ""
+
+#: templates/admin.html:93
+msgid "Log out"
+msgstr ""
+
+#: templates/admin.html:104
+msgid "Active links"
+msgstr ""
+
+#: templates/admin.html:105
+msgid "Accounts created"
+msgstr ""
+
+#: templates/admin.html:106
+msgid "Roles"
+msgstr ""
+
+#: templates/admin.html:112
+msgid "Some settings are not complete yet: see the"
+msgstr ""
+
+#: templates/admin.html:113
+msgid "page."
+msgstr ""
+
+#: templates/admin.html:116
+#, python-brace-format
+msgid ""
+"The configuration has never been saved: the file <code>{path}</code> does"
+" not exist yet. The values in use are the defaults (or those of the "
+"environment variables). Go to"
+msgstr ""
+
+#: templates/admin.html:117
+msgid "and click “Save” to create the file."
+msgstr ""
+
+#: templates/admin.html:123
+msgid "Invitation ready"
+msgstr ""
+
+#: templates/admin.html:124
+msgid "Copy it now: the link is shown only once."
+msgstr ""
+
+#: templates/admin.html:129
+msgid "Copied"
+msgstr ""
+
+#: templates/admin.html:129
+msgid "Copy link"
+msgstr ""
+
+#: templates/admin.html:136
+msgid "New invitation"
+msgstr ""
+
+#: templates/admin.html:139
+#, python-brace-format
+msgid "Remove {name}"
+msgstr ""
+
+#: templates/admin.html:140
+msgid "Groups granted automatically"
+msgstr ""
+
+#: templates/admin.html:145
+msgid "Search groups…"
+msgstr ""
+
+#: templates/admin.html:156
+msgid "No non-built-in LLDAP groups found (or LLDAP could not be reached)."
+msgstr ""
+
+#: templates/admin.html:160 templates/admin.html:197
+msgid "Purpose"
+msgstr ""
+
+#: templates/admin.html:162
+msgid "e.g. John, family friend"
+msgstr ""
+
+#: templates/admin.html:163
+msgid "Only visible to you, in the list and the audit log."
+msgstr ""
+
+#: templates/admin.html:167
+msgid "Number of uses"
+msgstr ""
+
+#: templates/admin.html:171
+msgid "Valid for (days)"
+msgstr ""
+
+#: templates/admin.html:175
+msgid "Create invite"
+msgstr ""
+
+#: templates/admin.html:181 templates/admin.html:486
+msgid "Links"
+msgstr ""
+
+#: templates/admin.html:184
+msgid ""
+"Revoke all active invitations? Every active link will stop working "
+"immediately."
+msgstr ""
+
+#: templates/admin.html:185
+msgid "Revoke all"
+msgstr ""
+
+#: templates/admin.html:188
+msgid "Remove revoked, expired and used-up invitations from the list?"
+msgstr ""
+
+#: templates/admin.html:189
+msgid "Clear inactive"
+msgstr ""
+
+#: templates/admin.html:197
+msgid "Uses"
+msgstr ""
+
+#: templates/admin.html:197
+msgid "Expires"
+msgstr ""
+
+#: templates/admin.html:197 templates/admin.html:290 templates/admin.html:340
+#: templates/admin.html:442
+msgid "Status"
+msgstr ""
+
+#: templates/admin.html:197 templates/admin.html:290 templates/admin.html:442
+#: templates/admin.html:513 templates/admin.html:556
+msgid "Actions"
+msgstr ""
+
+#: templates/admin.html:205
+msgid "Accounts:"
+msgstr ""
+
+#: templates/admin.html:226
+msgid "Generate a new link? The previous link will stop working immediately."
+msgstr ""
+
+#: templates/admin.html:227
+msgid "Regenerate"
+msgstr ""
+
+#: templates/admin.html:230
+msgid "Revoke this link? It will stop working immediately."
+msgstr ""
+
+#: templates/admin.html:231
+msgid "Revoke"
+msgstr ""
+
+#: templates/admin.html:241
+msgid "No invitation yet. Create one on the left: the link appears here once."
+msgstr ""
+
+#: templates/admin.html:250
+msgid "Total users"
+msgstr ""
+
+#: templates/admin.html:251 templates/admin.html:312 templates/admin.html:315
+#: templates/admin.html:341 templates/admin.html:417 templates/admin.html:453
+#: templates/admin.html:460
+msgid "Protected"
+msgstr ""
+
+#: templates/admin.html:252
+msgid "Invited via portal"
+msgstr ""
+
+#: templates/admin.html:257 templates/admin.html:424
+msgid ""
+"LLDAP URL is not configured. Set the GraphQL/Web URL under Configuration "
+"→ Directory."
+msgstr ""
+
+#: templates/admin.html:259
+msgid "LLDAP could not be reached, showing only accounts known to the portal."
+msgstr ""
+
+#: templates/admin.html:262
+msgid ""
+"All users currently in LLDAP. Edit group memberships, strip portal-"
+"granted groups while keeping the account, or delete an account for good. "
+"Administrator and service accounts are always protected."
+msgstr ""
+
+#: templates/admin.html:264
+msgid "Create users in"
+msgstr ""
+
+#: templates/admin.html:264
+msgid "or by"
+msgstr ""
+
+#: templates/admin.html:264 templates/admin.html:266
+msgid "sending a link"
+msgstr ""
+
+#: templates/admin.html:266
+msgid "Create users in LLDAP or by"
+msgstr ""
+
+#: templates/admin.html:272
+msgid "Groups in LLDAP"
+msgstr ""
+
+#: templates/admin.html:280 templates/admin.html:386
+msgid "No non-built-in groups found in LLDAP yet."
+msgstr ""
+
+#: templates/admin.html:290 templates/admin.html:356 templates/admin.html:556
+#: templates/admin.html:720
+msgid "Email"
+msgstr ""
+
+#: templates/admin.html:290 templates/admin.html:342
+msgid "Source"
+msgstr ""
+
+#: templates/admin.html:290 templates/admin.html:358
+msgid "Created"
+msgstr ""
+
+#: templates/admin.html:304 templates/admin.html:342
+msgid "Invited"
+msgstr ""
+
+#: templates/admin.html:306 templates/admin.html:342
+msgid "LLDAP"
+msgstr ""
+
+#: templates/admin.html:312 templates/admin.html:341 templates/admin.html:455
+msgid "Active"
+msgstr ""
+
+#: templates/admin.html:312 templates/admin.html:341
+msgid "No access"
+msgstr ""
+
+#: templates/admin.html:312 templates/admin.html:341
+msgid "Deleted"
+msgstr ""
+
+#: templates/admin.html:317 templates/admin.html:462 templates/admin.html:570
+msgid "Manage"
+msgstr ""
+
+#: templates/admin.html:326
+msgid "No accounts found."
+msgstr ""
+
+#: templates/admin.html:333
+msgid "Back to Accounts"
+msgstr ""
+
+#: templates/admin.html:347
+msgid "LLDAP could not be reached. Live group editing is unavailable right now."
+msgstr ""
+
+#: templates/admin.html:351
+msgid "Account details"
+msgstr ""
+
+#: templates/admin.html:354 templates/admin.html:495
+msgid "UUID"
+msgstr ""
+
+#: templates/admin.html:355
+msgid "Display name"
+msgstr ""
+
+#: templates/admin.html:364
+msgid "Protected account"
+msgstr ""
+
+#: templates/admin.html:365
+msgid ""
+"This account belongs to a built-in LLDAP administration group or is "
+"configured as a service account. It cannot be edited or deleted from the "
+"portal."
+msgstr ""
+
+#: templates/admin.html:373
+#, python-format
+msgid "Group memberships for %(user)s"
+msgstr ""
+
+#: templates/admin.html:382
+msgid "Save groups"
+msgstr ""
+
+#: templates/admin.html:391
+msgid "Danger zone"
+msgstr ""
+
+#: templates/admin.html:395
+#, python-format
+msgid "Remove %(user)s from these portal-granted groups: %(groups)s?"
+msgstr ""
+
+#: templates/admin.html:396
+#, python-format
+msgid ""
+"Removes this account from the portal-granted groups (%(groups)s) while "
+"keeping it in LLDAP and leaving any other groups untouched."
+msgstr ""
+
+#: templates/admin.html:397
+msgid "Strip granted"
+msgstr ""
+
+#: templates/admin.html:401
+msgid "Type"
+msgstr ""
+
+#: templates/admin.html:401
+msgid "to permanently delete the account from LLDAP:"
+msgstr ""
+
+#: templates/admin.html:405
+msgid "Delete account"
+msgstr ""
+
+#: templates/admin.html:418
+msgid "With label"
+msgstr ""
+
+#: templates/admin.html:419
+msgid "With links"
+msgstr ""
+
+#: templates/admin.html:426
+msgid "LLDAP could not be reached. Groups cannot be loaded right now."
+msgstr ""
+
+#: templates/admin.html:429
+msgid ""
+"Non-built-in groups from LLDAP. Give a group an optional friendly label "
+"and service links (shown to guests right after signup when they join this"
+" group)."
+msgstr ""
+
+#: templates/admin.html:431
+msgid "Create or rename groups in"
+msgstr ""
+
+#: templates/admin.html:433
+msgid "Create or rename groups in LLDAP."
+msgstr ""
+
+#: templates/admin.html:442
+msgid "Group"
+msgstr ""
+
+#: templates/admin.html:442
+msgid "Friendly label"
+msgstr ""
+
+#: templates/admin.html:442 templates/admin.html:485 templates/admin.html:496
+#: templates/admin.html:550
+msgid "Members"
+msgstr ""
+
+#: templates/admin.html:442
+msgid "Service links"
+msgstr ""
+
+#: templates/admin.html:471
+msgid "No non-built-in groups found in LLDAP."
+msgstr ""
+
+#: templates/admin.html:478
+msgid "Back to Groups"
+msgstr ""
+
+#: templates/admin.html:492
+msgid "Group details"
+msgstr ""
+
+#: templates/admin.html:494
+msgid "Name"
+msgstr ""
+
+#: templates/admin.html:503
+msgid "Friendly label (optional)"
+msgstr ""
+
+#: templates/admin.html:505
+msgid "e.g. Media"
+msgstr ""
+
+#: templates/admin.html:506
+msgid ""
+"Only visible to administrators, next to the group name in Invitations. "
+"Guests never see it."
+msgstr ""
+
+#: templates/admin.html:510
+msgid "Service links (optional)"
+msgstr ""
+
+#: templates/admin.html:511
+msgid ""
+"Buttons shown to guests on the confirmation screen after they sign up "
+"with this group (e.g. Jellyfin, BookOrbit)."
+msgstr ""
+
+#: templates/admin.html:513 templates/admin.html:516 templates/admin.html:529
+msgid "Button label"
+msgstr ""
+
+#: templates/admin.html:513 templates/admin.html:519 templates/admin.html:532
+msgid "URL"
+msgstr ""
+
+#: templates/admin.html:518
+msgid "e.g. Jellyfin"
+msgstr ""
+
+#: templates/admin.html:523 templates/admin.html:536
+msgid "Remove link"
+msgstr ""
+
+#: templates/admin.html:526
+msgid "No service links configured for this group yet."
+msgstr ""
+
+#: templates/admin.html:531
+msgid "New link, e.g. Jellyfin"
+msgstr ""
+
+#: templates/admin.html:537
+msgid "Add link"
+msgstr ""
+
+#: templates/admin.html:543
+msgid "Save group"
+msgstr ""
+
+#: templates/admin.html:579
+msgid "No users in this group."
+msgstr ""
+
+#: templates/admin.html:586
+#, python-format
+msgid "%(n)s matching entries"
+msgstr ""
+
+#: templates/admin.html:591
+msgid "Search"
+msgstr ""
+
+#: templates/admin.html:593
+msgid "Username, invitation, error…"
+msgstr ""
+
+#: templates/admin.html:596 templates/admin.html:636
+msgid "Event"
+msgstr ""
+
+#: templates/admin.html:598 templates/admin.html:605 templates/admin.html:612
+msgid "All"
+msgstr ""
+
+#: templates/admin.html:603 templates/admin.html:636
+msgid "Result"
+msgstr ""
+
+#: templates/admin.html:610
+msgid "Level"
+msgstr ""
+
+#: templates/admin.html:617 templates/admin.html:636
+msgid "IP address"
+msgstr ""
+
+#: templates/admin.html:621
+msgid "Show"
+msgstr ""
+
+#: templates/admin.html:627
+msgid "Filter"
+msgstr ""
+
+#: templates/admin.html:628
+msgid "Reset"
+msgstr ""
+
+#: templates/admin.html:636
+msgid "Time"
+msgstr ""
+
+#: templates/admin.html:636
+msgid "Details"
+msgstr ""
+
+#: templates/admin.html:643
+msgid "Show only this address"
+msgstr ""
+
+#: templates/admin.html:654
+msgid "Pagination"
+msgstr ""
+
+#: templates/admin.html:657 templates/admin.html:669
+msgid "Previous"
+msgstr ""
+
+#: templates/admin.html:661 templates/admin.html:673
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr ""
+
+#: templates/admin.html:663 templates/admin.html:675
+msgid "Next"
+msgstr ""
+
+#: templates/admin.html:683
+#, python-format
+msgid "The audit log is empty: no event has been recorded in %(path)s yet."
+msgstr ""
+
+#: templates/admin.html:685
+msgid "No entry matches these filters."
+msgstr ""
+
+#: templates/admin.html:685
+msgid "Show everything"
+msgstr ""
+
+#: templates/admin.html:692
+msgid "Configuration status"
+msgstr ""
+
+#: templates/admin.html:694
+msgid "configured"
+msgstr ""
+
+#: templates/admin.html:694
+msgid "to complete"
+msgstr ""
+
+#: templates/admin.html:702
+msgid ""
+"SMTP settings used for this test (the ones actually applied, not "
+"necessarily the form below):"
+msgstr ""
+
+#: templates/admin.html:706
+msgid ""
+"The applied SMTP settings are shown above (host, port, security, user, "
+"sender); no password is written in the logs."
+msgstr ""
+
+#: templates/admin.html:712 templates/admin.html:1103
+msgid "Save configuration"
+msgstr ""
+
+#: templates/admin.html:717
+msgid "Configuration sections"
+msgstr ""
+
+#: templates/admin.html:718
+msgid "General"
+msgstr ""
+
+#: templates/admin.html:719
+msgid "Network"
+msgstr ""
+
+#: templates/admin.html:721
+msgid "Directory"
+msgstr ""
+
+#: templates/admin.html:723
+msgid "Anti-bot"
+msgstr ""
+
+#: templates/admin.html:724
+msgid "Admin access"
+msgstr ""
+
+#: templates/admin.html:725
+msgid "Diagnostics"
+msgstr ""
+
+#: templates/admin.html:730
+msgid "Identity"
+msgstr ""
+
+#: templates/admin.html:733
+msgid "Service name"
+msgstr ""
+
+#: templates/admin.html:737
+msgid "Language"
+msgstr ""
+
+#: templates/admin.html:742
+msgid "Language of all pages and emails. Set by the administrator for everyone."
+msgstr ""
+
+#: templates/admin.html:745
+msgid "Logo URL"
+msgstr ""
+
+#: templates/admin.html:748
+msgid "Optional. Image shown at the top of the pages. Leave empty for no logo."
+msgstr ""
+
+#: templates/admin.html:751
+msgid "Default link after signup"
+msgstr ""
+
+#: templates/admin.html:754
+msgid ""
+"Button shown once the account is created, when none of the person's "
+"groups has its own link (Groups page). Empty: the sign-in page link is "
+"used, if set."
+msgstr ""
+
+#: templates/admin.html:757
+msgid "Button name"
+msgstr ""
+
+#: templates/admin.html:759 templates/admin.html:760
+msgid "e.g. Media library"
+msgstr ""
+
+#: templates/admin.html:760
+#, python-format
+msgid "Shown as “Open %(name)s”. Empty: “Continue”."
+msgstr ""
+
+#: templates/admin.html:765
+msgid "Colours"
+msgstr ""
+
+#: templates/admin.html:767
+msgid "Accent colour"
+msgstr ""
+
+#: templates/admin.html:768
+msgid "Button outline colour"
+msgstr ""
+
+#: templates/admin.html:770
+msgid ""
+"Colour of buttons, links and focus outlines on all pages and in the "
+"administration."
+msgstr ""
+
+#: templates/admin.html:776
+msgid "Public access"
+msgstr ""
+
+#: templates/admin.html:778 templates/admin.html:781
+msgid "Public URL"
+msgstr ""
+
+#: templates/admin.html:782
+msgid ""
+"Used to build invitation links. Optional: leave empty for local access "
+"(http://localhost:8080 or http://<ip>:8080); invitation links will then "
+"use the address the visitor used."
+msgstr ""
+
+#: templates/admin.html:786
+msgid "Reverse proxy"
+msgstr ""
+
+#: templates/admin.html:788
+msgid "Trusted proxies (CIDR)"
+msgstr ""
+
+#: templates/admin.html:791
+msgid "Trusted proxies"
+msgstr ""
+
+#: templates/admin.html:792
+msgid ""
+"Networks allowed to report the visitor's real address and HTTPS scheme (X"
+"-Forwarded-Proto, Host) from Cloudflare or a reverse proxy."
+msgstr ""
+
+#: templates/admin.html:799 templates/admin.html:802
+msgid "SMTP server"
+msgstr ""
+
+#: templates/admin.html:807
+msgid "Security"
+msgstr ""
+
+#: templates/admin.html:815
+msgid "Port"
+msgstr ""
+
+#: templates/admin.html:818
+msgid ""
+"Leave empty or change the security: the standard port of the chosen mode "
+"is used (587 STARTTLS, 465 SSL, 25 none)."
+msgstr ""
+
+#: templates/admin.html:821
+msgid "SMTP user"
+msgstr ""
+
+#: templates/admin.html:824
+msgid "Leave empty if the server does not require authentication."
+msgstr ""
+
+#: templates/admin.html:827
+msgid "SMTP password"
+msgstr ""
+
+#: templates/admin.html:827 templates/admin.html:923 templates/admin.html:956
+#: templates/admin.html:1000
+msgid "saved"
+msgstr ""
+
+#: templates/admin.html:829 templates/admin.html:925 templates/admin.html:958
+#: templates/admin.html:1002
+msgid "Leave empty to keep the current value"
+msgstr ""
+
+#: templates/admin.html:832
+msgid "Sender address"
+msgstr ""
+
+#: templates/admin.html:837
+msgid "Timeout (s)"
+msgstr ""
+
+#: templates/admin.html:845
+msgid "Send a welcome email after signup"
+msgstr ""
+
+#: templates/admin.html:846
+msgid ""
+"Contains the username and the links to the person's services, never the "
+"password."
+msgstr ""
+
+#: templates/admin.html:850
+msgid "Email colours"
+msgstr ""
+
+#: templates/admin.html:852
+msgid "Email accent colour"
+msgstr ""
+
+#: templates/admin.html:853
+msgid "Email background colour"
+msgstr ""
+
+#: templates/admin.html:854
+msgid "Email outer background colour"
+msgstr ""
+
+#: templates/admin.html:855
+msgid "Email text colour"
+msgstr ""
+
+#: templates/admin.html:859
+msgid "Email content"
+msgstr ""
+
+#: templates/admin.html:860
+#, python-brace-format
+msgid ""
+"Leave a text empty to use the standard wording. Variables: {name} (user),"
+" {app} (service name), {code} (verification code), {url} (reset link)."
+msgstr ""
+
+#: templates/admin.html:863
+msgid "Verification code email: subject"
+msgstr ""
+
+#: templates/admin.html:868
+msgid "Verification code email: text"
+msgstr ""
+
+#: templates/admin.html:870
+#, python-brace-format
+msgid "Hello {name}, here is your verification code for {app}:"
+msgstr ""
+
+#: templates/admin.html:871
+msgid "The code is always shown in the email, the validity sentence is kept."
+msgstr ""
+
+#: templates/admin.html:874
+msgid "Enable built-in password reset in the Password reset tab to edit these."
+msgstr ""
+
+#: templates/admin.html:876
+msgid "Password reset email: subject"
+msgstr ""
+
+#: templates/admin.html:881
+msgid "Password reset email: text"
+msgstr ""
+
+#: templates/admin.html:883
+#, python-brace-format
+msgid ""
+"Hello {name}, you asked to reset your {app} password. Click the button "
+"below:"
+msgstr ""
+
+#: templates/admin.html:884
+msgid "The reset button and the link are always added to the email."
+msgstr ""
+
+#: templates/admin.html:893
+msgid "LLDAP directory"
+msgstr ""
+
+#: templates/admin.html:896
+msgid "LDAP URL"
+msgstr ""
+
+#: templates/admin.html:901
+msgid "Base DN"
+msgstr ""
+
+#: templates/admin.html:906
+msgid "GraphQL URL"
+msgstr ""
+
+#: templates/admin.html:909
+msgid ""
+"LLDAP web interface (HTTP, port 17170 by default), <strong>not</strong> "
+"the LDAP URL. The LDAP API can only read the directory and change a "
+"password, so the application creates the account here, adds it to the "
+"groups defined under “Roles”, and deletes it if a step fails. Enter the "
+"address as the container sees it (e.g. http://lldap:17170 in Docker)."
+msgstr ""
+
+#: templates/admin.html:912
+msgid "LLDAP public URL (optional)"
+msgstr ""
+
+#: templates/admin.html:915
+msgid ""
+"Address you open in your browser to reach LLDAP. Used for the LLDAP links"
+" on the Accounts and Groups pages. Empty: no link is shown."
+msgstr ""
+
+#: templates/admin.html:918
+msgid "Technical account"
+msgstr ""
+
+#: templates/admin.html:923
+msgid "Technical account password"
+msgstr ""
+
+#: templates/admin.html:928
+msgid "LDAP timeout (s)"
+msgstr ""
+
+#: templates/admin.html:932
+msgid ""
+"Changing the LDAP or GraphQL address asks you to type the related "
+"passwords again, so saved passwords are never sent to a new server."
+msgstr ""
+
+#: templates/admin.html:939
+msgid ""
+"If your identity provider (for example Authelia, Authentik, or Keycloak) "
+"already handles password resets, you can leave this turned off."
+msgstr ""
+
+#: templates/admin.html:944
+msgid "Enable built-in password reset"
+msgstr ""
+
+#: templates/admin.html:948
+msgid ""
+"Lets a user request, by email, a link to change their password. Uses a "
+"<strong>dedicated service account</strong> in LLDAP, with only the "
+"<code>lldap_password_manager</code> role. Password reset requires a "
+"<strong>public URL</strong> (Network section)."
+msgstr ""
+
+#: templates/admin.html:951
+msgid "Service account"
+msgstr ""
+
+#: templates/admin.html:953
+msgid "e.g. ldap-reset-pass"
+msgstr ""
+
+#: templates/admin.html:956
+msgid "Service account password"
+msgstr ""
+
+#: templates/admin.html:961
+msgid "Allowed groups"
+msgstr ""
+
+#: templates/admin.html:963
+msgid "e.g. users, family"
+msgstr ""
+
+#: templates/admin.html:964
+msgid ""
+"LLDAP group names, separated by commas. Only members of at least one of "
+"these groups can reset. Empty = all accounts."
+msgstr ""
+
+#: templates/admin.html:964
+msgid ""
+"Members of lldap_admin, lldap_password_manager and lldap_strict_readonly "
+"are always refused."
+msgstr ""
+
+#: templates/admin.html:967
+msgid "Delay between two requests (s)"
+msgstr ""
+
+#: templates/admin.html:971
+msgid "Sign-in page (back link)"
+msgstr ""
+
+#: templates/admin.html:974
+msgid "Optional: “Back to sign-in” link shown on the password reset pages."
+msgstr ""
+
+#: templates/admin.html:981
+msgid "Email the user when their password is changed"
+msgstr ""
+
+#: templates/admin.html:982
+msgid "Includes the date and IP address, with a link to react if it was not them."
+msgstr ""
+
+#: templates/admin.html:990
+msgid "Anti-bot (Cloudflare Turnstile)"
+msgstr ""
+
+#: templates/admin.html:991
+msgid "active"
+msgstr ""
+
+#: templates/admin.html:991
+msgid "disabled"
+msgstr ""
+
+#: templates/admin.html:994
+msgid "Turnstile site key"
+msgstr ""
+
+#: templates/admin.html:997
+msgid "Public: sent to the browser to display the widget."
+msgstr ""
+
+#: templates/admin.html:1000
+msgid "Turnstile secret key"
+msgstr ""
+
+#: templates/admin.html:1003
+msgid "Stays on the server; used to validate the response with Cloudflare."
+msgstr ""
+
+#: templates/admin.html:1007
+msgid ""
+"The widget appears on the “Forgot password” page and on the invitation "
+"form, only when <strong>both keys</strong> are filled in. To disable "
+"Turnstile, empty the site key and save."
+msgstr ""
+
+#: templates/admin.html:1008
+msgid ""
+"The service's domain name must be added to the widget's “Hostnames” on "
+"the Cloudflare side. The administration login is not protected by "
+"Turnstile, so you can always fix the keys if something goes wrong."
+msgstr ""
+
+#: templates/admin.html:1015
+msgid "Administrator access"
+msgstr ""
+
+#: templates/admin.html:1018 templates/admin.html:1021
+msgid "Administrator username"
+msgstr ""
+
+#: templates/admin.html:1024 templates/admin.html:1113
+msgid "Current administrator password"
+msgstr ""
+
+#: templates/admin.html:1027
+msgid ""
+"Enter the current administrator password to change the administrator "
+"username, password, public URL, trusted proxies or access to /admin."
+msgstr ""
+
+#: templates/admin.html:1030
+msgid "New administrator password"
+msgstr ""
+
+#: templates/admin.html:1032
+msgid "Leave empty to keep the current password"
+msgstr ""
+
+#: templates/admin.html:1037
+msgid "Confirm new password"
+msgstr ""
+
+#: templates/admin.html:1044 templates/admin.html:1048
+msgid "Access to /admin"
+msgstr ""
+
+#: templates/admin.html:1050
+msgid "Allow /admin from any address"
+msgstr ""
+
+#: templates/admin.html:1051
+msgid ""
+"Off: /admin only opens from the local network (http://ip:port/admin). On:"
+" it also opens from the public URL, for everyone. Only turn it on if a "
+"Cloudflare rule or your reverse proxy already restricts /admin."
+msgstr ""
+
+#: templates/admin.html:1055
+msgid "Sessions"
+msgstr ""
+
+#: templates/admin.html:1056
+#, python-format
+msgid ""
+"This session started on %(since)s from %(ip)s. Sessions last one hour at "
+"most; changing the administrator password also signs out every session."
+msgstr ""
+
+#: templates/admin.html:1058
+msgid "Sign out every other administrator session?"
+msgstr ""
+
+#: templates/admin.html:1058
+msgid "Sign out all other sessions"
+msgstr ""
+
+#: templates/admin.html:1064
+msgid "Test email"
+msgstr ""
+
+#: templates/admin.html:1067
+msgid "Test email address"
+msgstr ""
+
+#: templates/admin.html:1070
+msgid "Send a test email"
+msgstr ""
+
+#: templates/admin.html:1072
+msgid ""
+"Save the configuration first, then send a test message. The button below "
+"uses the <strong>saved</strong> settings."
+msgstr ""
+
+#: templates/admin.html:1075
+msgid "Audit log format"
+msgstr ""
+
+#: templates/admin.html:1077
+msgid "Format"
+msgstr ""
+
+#: templates/admin.html:1079
+msgid "Text (one line per event)"
+msgstr ""
+
+#: templates/admin.html:1082
+msgid ""
+"Both formats are read by the Audit log page and by the CrowdSec parser "
+"shipped in the crowdsec/ folder of the repository."
+msgstr ""
+
+#: templates/admin.html:1086
+msgid "Data files"
+msgstr ""
+
+#: templates/admin.html:1088
+msgid "Folder"
+msgstr ""
+
+#: templates/admin.html:1088
+msgid "writable"
+msgstr ""
+
+#: templates/admin.html:1088
+msgid "not writable"
+msgstr ""
+
+#: templates/admin.html:1090
+msgid "present"
+msgstr ""
+
+#: templates/admin.html:1090
+msgid "absent"
+msgstr ""
+
+#: templates/admin.html:1094
+#, python-format
+msgid ""
+"Configuration saved in <code>%(path)s</code>. The administrator password "
+"is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP "
+"password, LLDAP technical account password, reset service account "
+"password and Turnstile secret key are stored <strong>in clear "
+"text</strong>: the file is mode 0600 and must stay protected."
+msgstr ""
+
+#: templates/admin.html:1096
+#, python-format
+msgid ""
+"The configuration file <code>%(path)s</code> does not exist yet. Once "
+"saved, the administrator password is kept as a <strong>scrypt "
+"hash</strong> (not reversible), but the SMTP password, LLDAP technical "
+"account password, reset service account password and Turnstile secret key"
+" are stored <strong>in clear text</strong>: the file is mode 0600 and "
+"must stay protected."
+msgstr ""
+
+#: templates/admin.html:1102
+msgid "Changes apply as soon as they are saved."
+msgstr ""
+
+#: templates/admin.html:1109
+msgid "Confirm your password"
+msgstr ""
+
+#: templates/admin.html:1111
+#, python-brace-format
+msgid "Enter your current administrator password to change: {fields}."
+msgstr ""
+
+#: templates/admin.html:1111
+msgid "Enter your current administrator password to save these changes."
+msgstr ""
+
+#: templates/admin.html:1118
+msgid "Cancel"
+msgstr ""
+
+#: templates/admin.html:1119
+msgid "Confirm and save"
+msgstr ""
+
+#: templates/forgot.html:21
+msgid "Forgot your password?"
+msgstr ""
+
+#: templates/forgot.html:23
+#, python-format
+msgid ""
+"Enter your email address or username and we will send you a link to reset"
+" your %(app)s password."
+msgstr ""
+
+#: templates/forgot.html:36
+msgid "Email or username"
+msgstr ""
+
+#: templates/forgot.html:42
+msgid "you@example.com or username"
+msgstr ""
+
+#: templates/forgot.html:56
+msgid "Send reset link"
+msgstr ""
+
+#: templates/forgot.html:61 templates/forgot_sent.html:50
+#: templates/reset.html:71
+msgid "← Back to sign-in"
+msgstr ""
+
+#: templates/forgot_sent.html:6 templates/forgot_sent.html:21
+msgid "Email sent"
+msgstr ""
+
+#: templates/forgot_sent.html:32
+msgid "Check your emails"
+msgstr ""
+
+#: templates/forgot_sent.html:35
+msgid "If an account matches"
+msgstr ""
+
+#: templates/forgot_sent.html:36
+msgid ", a reset link is on its way."
+msgstr ""
+
+#: templates/forgot_sent.html:40
+msgid "The link is valid for <strong>24 hours</strong> and works only once."
+msgstr ""
+
+#: templates/forgot_sent.html:41
+msgid "Nothing after a few minutes? Check your <strong>spam</strong> folder."
+msgstr ""
+
+#: templates/forgot_sent.html:42
+msgid "Only the most recent link works if you ask more than once."
+msgstr ""
+
+#: templates/forgot_sent.html:47
+#, python-brace-format
+msgid "New request possible in {t}"
+msgstr ""
+
+#: templates/forgot_sent.html:48
+msgid "Make another request"
+msgstr ""
+
+#: templates/forgot_sent.html:49
+#, python-format
+msgid "You can request a new link once every %(minutes)s minutes."
+msgstr ""
+
+#: templates/invite.html:7
+msgid "Invitation"
+msgstr ""
+
+#: templates/invite.html:25
+msgid "Create your account"
+msgstr ""
+
+#: templates/invite.html:25
+msgid "Check your email"
+msgstr ""
+
+#: templates/invite.html:25
+msgid "Welcome"
+msgstr ""
+
+#: templates/invite.html:25
+msgid "Invalid invitation"
+msgstr ""
+
+#: templates/invite.html:48
+msgid ""
+"3 to 32 characters: lowercase letters, digits, dot, hyphen or underscore."
+" You will use it to sign in."
+msgstr ""
+
+#: templates/invite.html:52
+msgid "Email address"
+msgstr ""
+
+#: templates/invite.html:57
+msgid "A 6-digit code will be sent there to confirm it."
+msgstr ""
+
+#: templates/invite.html:67
+msgid "Create my account"
+msgstr ""
+
+#: templates/invite.html:78
+#, python-format
+msgid ""
+"We sent a 6-digit code to <strong>%(email)s</strong>. It is valid for 10 "
+"minutes."
+msgstr ""
+
+#: templates/invite.html:87
+msgid "Verify"
+msgstr ""
+
+#: templates/invite.html:93
+#, python-brace-format
+msgid "Resend the code in {t}"
+msgstr ""
+
+#: templates/invite.html:93
+msgid "Resend the code"
+msgstr ""
+
+#: templates/invite.html:97
+msgid "Wrong address? Start over"
+msgstr ""
+
+#: templates/invite.html:101
+msgid "Nothing after a few minutes? Check your spam folder."
+msgstr ""
+
+#: templates/invite.html:109
+msgid "You're all set"
+msgstr ""
+
+#: templates/invite.html:110
+msgid ""
+"Your account has been created. Sign in with this username and the "
+"password you chose:"
+msgstr ""
+
+#: templates/invite.html:114
+msgid "Continue"
+msgstr ""
+
+#: templates/invite.html:123
+msgid ""
+"Check that the folder <code>./data</code> exists and belongs to the right"
+" user:"
+msgstr ""
+
+#: templates/invite.html:130
+msgid "This invitation is no longer valid"
+msgstr ""
+
+#: templates/invite.html:131
+msgid ""
+"It has expired, was revoked, has used all its uses, or the process has "
+"ended. Ask for a new invitation."
+msgstr ""
+
+#: templates/reset.html:7 templates/reset.html:23 templates/reset.html:43
+msgid "New password"
+msgstr ""
+
+#: templates/reset.html:23 templates/reset.html:68
+msgid "This link is no longer valid"
+msgstr ""
+
+#: templates/reset.html:36
+#, python-format
+msgid "Choose a new password for the account <strong>%(user)s</strong>."
+msgstr ""
+
+#: templates/reset.html:44
+msgid "Change my password"
+msgstr ""
+
+#: templates/reset.html:54
+msgid "You can now sign in with your new password."
+msgstr ""
+
+#: templates/reset.html:56
+msgid ""
+"A confirmation email has been sent to you. If you did not make this "
+"change, contact the administrator right away."
+msgstr ""
+
+#: templates/reset.html:69
+msgid ""
+"It has expired (links last 24 hours), has already been used, or a newer "
+"link was sent. Request a new one: it only takes a minute."
+msgstr ""
+
+#: templates/reset.html:70
+msgid "Request a new link"
+msgstr ""
+

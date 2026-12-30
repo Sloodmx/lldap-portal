@@ -6,7 +6,7 @@ import threading
 import time
 
 from flask import abort, g, make_response, redirect, render_template, request, url_for
-from i18n import t
+from flask_babel import gettext as _
 
 from portal.webapp import app
 from portal.settings import DataDirError, _data_dir_writable
@@ -63,8 +63,8 @@ def data_dir_handler(e):
     admin_ctx = request.path.startswith("/admin")
     body = render_template(
         "invite.html", app_name=_conf.APP_NAME, state="invalid",
-        error=str(e) if admin_ctx else t("Service temporarily unavailable. Try again later."),
-        title=t("Settings not saved") if admin_ctx else t("Service unavailable"),
+        error=str(e) if admin_ctx else _("Service temporarily unavailable. Try again later."),
+        title=_("Settings not saved") if admin_ctx else _("Service unavailable"),
         show_config_hint=admin_ctx,
         uid=os.environ.get("APP_UID", "1000"), gid=os.environ.get("APP_GID", "1000"))
     resp = make_response(body, 500)
@@ -75,7 +75,7 @@ def data_dir_handler(e):
 @app.errorhandler(429)
 def ratelimit_handler(e):
     audit("rate_limited", "rate_limited", get_client_ip(), path=safe_path(request.path))
-    return t("Too many attempts. Try again later."), 429
+    return _("Too many attempts. Try again later."), 429
 
 
 @app.route("/")

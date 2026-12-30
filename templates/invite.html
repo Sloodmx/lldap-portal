@@ -75,7 +75,7 @@
           <div class="error-box" role="alert"><p>{{ error }}</p></div>
           {% endif %}
 
-          <p class="body-text"><!--email_off-->{{ _("We sent a 6-digit code to <strong>{email}</strong>. It is valid for 10 minutes.", email=masked_email|e)|safe }}<!--/email_off--></p>
+          <p class="body-text"><!--email_off-->{{ _("We sent a 6-digit code to <strong>%(email)s</strong>. It is valid for 10 minutes.", email=masked_email|e)|safe }}<!--/email_off--></p>
 
           <form method="POST" action="{{ url_for('verify_code') }}" class="form-stack">
             <div class="field">
@@ -111,7 +111,7 @@
           <p class="username-chip">{{ username }}</p>
           {% if service_links %}
             {% for link in service_links %}
-            <a class="jelly-btn" href="{{ link.url }}">{% if link.label %}{{ _("Open {name}", name=link.label) }}{% elif service_links|length == 1 %}{{ _("Continue") }}{% else %}{{ link.url }}{% endif %}</a>
+            <a class="jelly-btn" href="{{ link.url }}">{% if link.label %}{{ _("Open %(name)s", name=link.label) }}{% elif service_links|length == 1 %}{{ _("Continue") }}{% else %}{{ link.url }}{% endif %}</a>
             {% endfor %}
           {% elif login_url %}
           <a class="jelly-btn" href="{{ login_url }}">{{ _("Sign in") }}</a>

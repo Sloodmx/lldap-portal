@@ -34,7 +34,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && rm -rf /usr/local/lib/python3*/ensurepip
 
 COPY . .
-RUN mkdir -p /app/data && chown appuser:appuser /app/data
+RUN pybabel compile -d translations \
+ && mkdir -p /app/data && chown appuser:appuser /app/data
 
 VOLUME ["/app/data"]
 

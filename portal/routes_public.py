@@ -7,7 +7,7 @@ import threading
 import time
 
 from flask import abort, make_response, redirect, render_template, request, url_for
-from i18n import t
+from flask_babel import force_locale, gettext as _
 
 from portal.webapp import app
 from portal.settings import DataDirError, _cookie_secure
@@ -125,10 +125,10 @@ def _verify_page(s: dict, error=None, info=None, status=200):
 def password_rules() -> list:
     """Rules shown live under the password field (kept in sync with password_policy_problem)."""
     return [
-        ("length", t("At least {n} characters", n=MIN_PASSWORD_LEN)),
-        ("upper", t("One uppercase letter")),
-        ("digit", t("One digit")),
-        ("special", t("One special character (! ? # - …)")),
+        ("length", _("At least %(n)s characters", n=MIN_PASSWORD_LEN)),
+        ("upper", _("One uppercase letter")),
+        ("digit", _("One digit")),
+        ("special", _("One special character (! ? # - …)")),
     ]
 
 
@@ -147,25 +147,25 @@ def forgot_password_submit():
     ip = get_client_ip()
     if not _origin_ok():
         audit("reset_request", "origin_rejected", ip)
-        return t("Origin not allowed."), 403
+        return _("Origin not allowed."), 403
 
     # Validate the fields and the configuration BEFORE spending the single-use
     # Turnstile token (same order as the invitation form).
     query_input = (request.form.get("email") or "").strip().lower()
     if not query_input:
         audit("reset_request", "empty_input", ip)
-        return _forgot_page(error=t("Email or username is required."), status=400)
+        return _forgot_page(error=_("Email or username is required."), status=400)
     if len(query_input) > MAX_IDENTIFIER_LEN or CONTROL_CHARS_RE.search(query_input):
         audit("reset_request", "invalid_input", ip)
-        return _forgot_page(error=t("Email or username is invalid."), status=400)
+        return _forgot_page(error=_("Email or username is invalid."), status=400)
 
     problem = reset_problem()
     if problem:
         audit("reset_request", "not_configured", ip, detail=problem)
-        return _forgot_page(error=t(RESET_PUBLIC_ERROR), status=503)
+        return _forgot_page(error=_(RESET_PUBLIC_ERROR), status=503)
 
     if not turnstile_ok(ip, action="password_reset"):
-        return _forgot_page(error=t(TURNSTILE_ERROR), status=400)
+        return _forgot_page(error=_(TURNSTILE_ERROR), status=400)
 
     if not tasks.spawn(_process_reset, query_input, ip):
         audit("reset_request", "busy", ip)
@@ -198,7 +198,7 @@ def reset_password(token):
 
     if not _origin_ok():
         audit("password_change", "origin_rejected", ip, token=ref)
-        return t("Origin not allowed."), 403
+        return _("Origin not allowed."), 403
 
     if account is None:
         audit("password_change", "invalid_token", ip, token=ref)
@@ -233,7 +233,7 @@ def reset_password(token):
               username=entry["uid"], error=type(e).__name__)
         return _reset_page(
             "form", 502, token=token, account=entry["uid"],
-            error=t("Could not update the password. Try again in a few moments."))
+            error=_("Could not update the password. Try again in a few moments."))
     finally:
         finish_reset(token, success)
     audit("password_change", "password_set", ip, token=ref, username=entry["uid"])
@@ -254,7 +254,7 @@ def invite_flow(code):
 
     if request.method == "POST" and not _origin_ok():
         audit("invite", "origin_rejected", ip)
-        return t("Origin not allowed."), 403
+        return _("Origin not allowed."), 403
 
     inv = find_invite_by_code(code)
     if inv is None:
@@ -280,35 +280,35 @@ def invite_flow(code):
                           username=username, email=email, status=400)
 
     if not turnstile_ok(ip, action="invite"):
-        return _form_page(code, error=t(TURNSTILE_ERROR), username=username,
+        return _form_page(code, error=_(TURNSTILE_ERROR), username=username,
                           email=email, status=400)
 
     problem = None
     try:
         if ldap_user_exists(username) or ldap_user_exists(email):
-            problem = t(CONFLICT_MSG)
+            problem = _(CONFLICT_MSG)
             audit("signup", "conflict", ip, invite=inv["id"], username=username)
     except Exception as e:
         audit("signup", "ldap_failed", ip, error=type(e).__name__)
         return _form_page(code,
-                          error=t("Service temporarily unavailable. Try again in a few moments."),
+                          error=_("Service temporarily unavailable. Try again in a few moments."),
                           username=username, email=email, status=502)
 
     if address_locked(email) or not address_send_available(email):
         audit("signup", "address_limited", ip, invite=inv["id"])
         return _form_page(code,
-                          error=t("Too many code requests. Try again later."),
+                          error=_("Too many code requests. Try again later."),
                           username=username, email=email, status=429)
     if not reserve_code_send(inv["id"]):
         audit("signup", "address_limited", ip, invite=inv["id"])
         return _form_page(code,
-                          error=t("Too many code requests. Try again later."),
+                          error=_("Too many code requests. Try again later."),
                           username=username, email=email, status=429)
     if not address_send_allowed(email):
         release_code_send(inv["id"])
         audit("signup", "address_limited", ip, invite=inv["id"])
         return _form_page(code,
-                          error=t("Too many code requests. Try again later."),
+                          error=_("Too many code requests. Try again later."),
                           username=username, email=email, status=429)
 
     code_digits = _new_code()
@@ -317,10 +317,12 @@ def invite_flow(code):
     except Exception as e:
         refund_address_send(email)
         release_code_send(inv["id"])
+        with force_locale("en"):
+            audit_detail = _smtp_error_detail(e)
         audit("signup", "mail_failed", ip, error=type(e).__name__,
-              detail=_smtp_error_detail(e, lang="en"))
+              detail=audit_detail)
         return _form_page(code,
-                          error=t("Could not send the email. Try again in a few moments."),
+                          error=_("Could not send the email. Try again in a few moments."),
                           username=username, email=email, status=502)
 
     token = start_signup(inv, username, display_name, email, password, code_digits,
@@ -338,7 +340,7 @@ def verify_code():
     ip = get_client_ip()
     if not _origin_ok():
         audit("signup", "origin_rejected", ip)
-        return t("Origin not allowed."), 403
+        return _("Origin not allowed."), 403
 
     token = request.cookies.get(SIGNUP_COOKIE, "")
     s = get_signup(token)
@@ -347,10 +349,10 @@ def verify_code():
 
     digits = (request.form.get("code") or "").strip()
     if not CODE_RE.fullmatch(digits):
-        return _verify_page(s, error=t("Enter the 6-digit code."), status=400)
+        return _verify_page(s, error=_("Enter the 6-digit code."), status=400)
 
     if address_locked(s["email"]):
-        return _verify_page(s, error=t("Too many attempts. Try again later."), status=429)
+        return _verify_page(s, error=_("Too many attempts. Try again later."), status=429)
 
     result = check_code(token, digits)
     if result == "ok":
@@ -366,7 +368,7 @@ def verify_code():
                   error=type(e).__name__)
             return _verify_page(
                 s, status=502,
-                error=t("Could not create the account. Try again in a few moments."),
+                error=_("Could not create the account. Try again in a few moments."),
             )
         if outcome == "exhausted":
             finish_signup(token, True)
@@ -377,7 +379,7 @@ def verify_code():
             finish_signup(token, True)
             resp = _verify_page(
                 s, status=409,
-                error=t("An account with this username or email already exists."),
+                error=_("An account with this username or email already exists."),
             )
             resp.delete_cookie(SIGNUP_COOKIE, path="/")
             return resp
@@ -385,7 +387,7 @@ def verify_code():
             finish_signup(token, False)
             return _verify_page(
                 s, status=502,
-                error=t("Could not create the account. Try again in a few moments."),
+                error=_("Could not create the account. Try again in a few moments."),
             )
         finish_signup(token, True)
         forget_resets(s["username"])
@@ -405,14 +407,14 @@ def verify_code():
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
     if result == "busy":
-        return _verify_page(s, error=t("This code is already being verified."),
+        return _verify_page(s, error=_("This code is already being verified."),
                             status=409)
     if result == "wrong":
         record_address_failure(s["email"])
         audit("signup", "wrong_code", ip, username=s["username"])
-        return _verify_page(s, error=t("Incorrect code."), status=400)
+        return _verify_page(s, error=_("Incorrect code."), status=400)
     if result == "expired":
-        return _verify_page(s, error=t("This code has expired. Request a new one."), status=400)
+        return _verify_page(s, error=_("This code has expired. Request a new one."), status=400)
     if result == "locked":
         record_address_failure(s["email"])
         audit("signup", "locked", ip, username=s["username"])
@@ -426,7 +428,7 @@ def resend_code():
     ip = get_client_ip()
     if not _origin_ok():
         audit("signup", "origin_rejected", ip)
-        return t("Origin not allowed."), 403
+        return _("Origin not allowed."), 403
 
     token = request.cookies.get(SIGNUP_COOKIE, "")
     s = get_signup(token)
@@ -435,31 +437,33 @@ def resend_code():
 
     if address_locked(s["email"]):
         return _verify_page(s, status=429,
-                            error=t("Too many code requests for this address. Try again later."))
+                            error=_("Too many code requests for this address. Try again later."))
     wait = code_resend_wait(token)
     if wait < 0:
         return _invalid_signup_page()
     if wait > 0:
         return _verify_page(
             s, status=429,
-            error=t("Wait {n} more seconds before requesting a new code.", n=wait))
+            error=_("Wait %(n)s more seconds before requesting a new code.", n=wait))
     if not address_send_allowed(s["email"]):
         return _verify_page(s, status=429,
-                            error=t("Too many code requests for this address. Try again later."))
+                            error=_("Too many code requests for this address. Try again later."))
     new_code = _new_code()
     try:
         send_code_email(s["email"], s.get("display_name") or s["username"], new_code)
     except Exception as e:
         refund_address_send(s["email"])
+        with force_locale("en"):
+            audit_detail = _smtp_error_detail(e)
         audit("signup", "mail_failed", ip, username=s["username"],
-              error=type(e).__name__, detail=_smtp_error_detail(e, lang="en"))
+              error=type(e).__name__, detail=audit_detail)
         return _verify_page(s, status=502,
-                            error=t("Could not send the email. Try again later."))
+                            error=_("Could not send the email. Try again later."))
     if not commit_new_code(token, new_code):
         return _invalid_signup_page()
     audit("signup", "code_resent", ip, username=s["username"])
     fresh = get_signup(token) or s
-    return _verify_page(fresh, info=t("A new code has been sent."))
+    return _verify_page(fresh, info=_("A new code has been sent."))
 
 
 @app.route("/verify/restart", methods=["POST"])
@@ -468,7 +472,7 @@ def restart_signup():
     ip = get_client_ip()
     if not _origin_ok():
         audit("signup", "origin_rejected", ip)
-        return t("Origin not allowed."), 403
+        return _("Origin not allowed."), 403
     token = request.cookies.get(SIGNUP_COOKIE, "")
     s = get_signup(token)
     if s is None or not s.get("invite_code"):

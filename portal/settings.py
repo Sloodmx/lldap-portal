@@ -11,7 +11,8 @@ import threading
 import unicodedata
 from urllib.parse import urlparse
 
-from i18n import set_default_language, t
+from flask_babel import gettext as _
+from i18n import set_default_language
 
 from portal.webapp import app
 from portal.fsutil import atomic_write_text
@@ -37,9 +38,9 @@ SETTINGS_PATH = os.environ.get("SETTINGS_PATH") or os.path.join(DATA_DIR, "setti
 def _data_dir_hint() -> str:
     uid = os.environ.get("APP_UID", "1000")
     gid = os.environ.get("APP_GID", "1000")
-    return t(
-        "Cannot write to the data folder ({path}). The container does not have "
-        "write permission. On the host, run “sudo chown -R {uid}:{gid} ./data”, "
+    return _(
+        "Cannot write to the data folder (%(path)s). The container does not have "
+        "write permission. On the host, run “sudo chown -R %(uid)s:%(gid)s ./data”, "
         "then restart the container (or adjust APP_UID/APP_GID and the “user:” "
         "line in the compose file).",
         path=DATA_DIR, uid=uid, gid=gid)
@@ -427,7 +428,7 @@ def save_settings(cfg: dict):
         text = json.dumps(cfg, ensure_ascii=False, indent=2)
         atomic_write_text(SETTINGS_PATH, text)
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 def get_settings() -> dict:
