@@ -224,6 +224,14 @@ def _admin_ip_ok() -> bool:
     return any(ip in net for net in ADMIN_ALLOWED_NETS)
 
 
+def _admin_open_to_all() -> bool:
+    """True when the administrator chose to leave the filtering of /admin to a proxy.
+
+    Never before an administrator exists: anyone could claim the setup form.
+    """
+    return _conf.ADMIN_PUBLIC and bool(_conf.ADMIN_PASSWORD_HASH)
+
+
 def _pw_fingerprint() -> str:
     return _hash(_conf.ADMIN_PASSWORD_HASH or "")[:24]
 
@@ -289,7 +297,7 @@ def _should_audit_denied(ip: str) -> bool:
 @app.before_request
 def _restrict_admin():
     if request.path == "/admin" or request.path.startswith("/admin/"):
-        if not _admin_ip_ok():
+        if not _admin_open_to_all() and not _admin_ip_ok():
             client_ip = get_client_ip()
             if _should_audit_denied(client_ip):
                 audit("admin_access", "ip_denied", client_ip, path=safe_path(request.path))
