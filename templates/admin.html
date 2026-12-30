@@ -1024,7 +1024,7 @@
               <label for="admin_current_password">{{ _("Current administrator password") }}</label>
               <input class="input" type="password" id="admin_current_password" name="admin_current_password"
                      maxlength="256" autocomplete="current-password">
-              <span class="hint">{{ _("Enter the current administrator password to change the administrator username, password, public URL or trusted proxies.") }}</span>
+              <span class="hint">{{ _("Enter the current administrator password to change the administrator username, password, public URL, trusted proxies or access to /admin.") }}</span>
             </div>
             <div class="field">
               <label for="admin_new_password">{{ _("New administrator password") }}</label>
@@ -1039,6 +1039,17 @@
                      minlength="10" maxlength="256" autocomplete="new-password">
             </div>
           </div>
+        </section>
+        <section class="group">
+          <h2>{{ _("Access to /admin") }}</h2>
+          <input type="hidden" name="admin_public_present" value="1">
+          <label class="toggle">
+            <input type="checkbox" name="admin_public" value="1" {{ 'checked' if values.admin_public }}
+                   data-step-up="{{ _('Access to /admin') }}" data-initial="{{ '1' if saved.admin_public }}">
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span>{{ _("Allow /admin from any address") }}
+              <span class="hint">{{ _("Off: /admin only opens from the local network (http://ip:port/admin). On: it also opens from the public URL, for everyone. Only turn it on if a Cloudflare rule or your reverse proxy already restricts /admin.") }}</span></span>
+          </label>
         </section>
         <section class="group">
           <h2>{{ _("Sessions") }}</h2>

@@ -98,7 +98,8 @@
       var labels = [];
       fields.forEach(function (el) {
         var initial = (el.getAttribute("data-initial") || "").trim();
-        var current = (el.value || "").trim();
+        var value = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+        var current = (value || "").trim();
         if (current !== initial) {
           labels.push(el.getAttribute("data-step-up"));
         }

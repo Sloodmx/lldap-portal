@@ -93,7 +93,7 @@ FIELD_MAX_LENGTH = {
     "mail_code_body": MAIL_BODY_MAX, "mail_reset_body": MAIL_BODY_MAX,
 }
 STEP_UP_MESSAGE = ("Enter the current administrator password to change the "
-                   "administrator username, password, public URL or trusted proxies.")
+                   "administrator username, password, public URL, trusted proxies or access to /admin.")
 URL_BAD_CHARS_RE = re.compile(r"[\x00-\x20\x7f-\x9f\\]")
 
 
@@ -722,6 +722,8 @@ def admin_save_settings():
         cfg["audit_log_format"] = log_format
     if "password_reset_enabled_present" in form:
         cfg["password_reset_enabled"] = form.get("password_reset_enabled") == "1"
+    if "admin_public_present" in form:
+        cfg["admin_public"] = form.get("admin_public") == "1"
     if "welcome_email_present" in form:
         cfg["welcome_email"] = form.get("welcome_email") == "1"
     if "notify_password_change_present" in form:
@@ -830,7 +832,8 @@ def admin_save_settings():
         (admin_user and admin_user != _conf.ADMIN_USERNAME)
         or bool(new_pass)
         or app_url_changed
-        or proxy_identity != old_proxy_identity)
+        or proxy_identity != old_proxy_identity
+        or cfg["admin_public"] != persisted["admin_public"])
     if need_step_up and not _current_password_ok(form):
         audit("settings", "failed", ip, admin=_conf.ADMIN_USERNAME,
               reason="current_password")
@@ -864,6 +867,9 @@ def admin_save_settings():
     if _is_admin():
         session["admin_user"] = cfg["admin_username"]
     audit("settings", "saved", ip, admin=cfg["admin_username"])
+    if cfg["admin_public"] != persisted["admin_public"]:
+        audit("settings", "admin_public_on" if cfg["admin_public"] else "admin_public_off",
+              ip, admin=cfg["admin_username"])
     return redirect(url_for("admin_settings", info="Settings saved.",
                             tab=_requested_tab()))
 
