@@ -9,6 +9,8 @@ settings.json
 invites.json
 accounts.json
 pending_notifications.json
+stub_groups.json
+groups_snapshot.json
 data/
 *.log
 *.tmp

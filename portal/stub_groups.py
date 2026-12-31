@@ -546,7 +546,8 @@ def retry_pending_sync(ip: str = "-", admin_user: str = "admin") -> dict:
     """Idempotently replay all pending_sync items against live LLDAP."""
     with _stub_lock:
         store = _read_store()
-        pending = list(store.get("pending_sync") or [])
+        pending = [i for i in store.get("pending_sync") or [] if isinstance(i, dict)]
+        stubs = [s for s in store["stubs"].values() if isinstance(s, dict)]
     if not pending:
         return {"applied": 0, "dropped": 0, "failed": 0}
 
@@ -570,6 +571,13 @@ def retry_pending_sync(ip: str = "-", admin_user: str = "admin") -> dict:
         if (action == "add" and gid in current_gids) or (action == "remove" and gid not in current_gids):
             dropped += 1
             continue
+        # The stub groups may have changed since the failure: never undo a newer choice.
+        granted = any(u_uuid in (s.get("members") or [])
+                      and (item.get("group_uuid") or "").lower() in (s.get("groups") or [])
+                      for s in stubs)
+        if granted != (action == "add"):
+            dropped += 1
+            continue
         ok, err, attempts = _run_mutation_with_retry(action, u["username"], gid)
         if ok:
             applied += 1
@@ -584,7 +592,12 @@ def retry_pending_sync(ip: str = "-", admin_user: str = "admin") -> dict:
 
     with _stub_lock:
         store = _read_store()
-        store["pending_sync"] = remaining
+        # Keep the failures queued by another request while this one was running.
+        def key(i):
+            return i.get("user_uuid"), i.get("action"), i.get("group_id")
+        handled = {key(i) for i in pending}
+        store["pending_sync"] = remaining + [
+            i for i in store["pending_sync"] if isinstance(i, dict) and key(i) not in handled]
         _write_store(store)
 
     return {"applied": applied, "dropped": dropped, "failed": len(remaining)}

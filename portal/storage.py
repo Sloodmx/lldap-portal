@@ -178,13 +178,15 @@ def read_groups_snapshot():
     return data if isinstance(data, dict) else None
 
 
-def write_groups_snapshot(data: dict):
-    """Persist the latest LLDAP groups snapshot atomically."""
+def write_groups_snapshot(data: dict) -> bool:
+    """Persist the latest LLDAP groups snapshot atomically. Returns False on failure."""
     with _groups_snapshot_lock:
         try:
             atomic_write_text(_groups_snapshot_path(), json.dumps(data, ensure_ascii=False, indent=2))
         except OSError as e:
             logging.getLogger("app").warning("groups snapshot write failed: %s", e)
+            return False
+    return True
 
 
 def _invite_usable(inv: dict) -> bool:

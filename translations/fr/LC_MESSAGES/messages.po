@@ -7,13 +7,12 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 09:12+0100\n"
+"POT-Creation-Date: 2026-12-31 08:53+0000\n"
 "PO-Revision-Date: 2026-12-30 11:02+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr\n"
 "Language-Team: fr <LL@li.org>\n"
-"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
-"1000000 == 0 ? 1 : 2;\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -40,111 +39,56 @@ msgid "Too many attempts. Try again later."
 msgstr "Trop de tentatives. Réessaie plus tard."
 
 #: portal/mail.py:41
-msgid ""
-"Temporary authentication failure on the server side: try again, and check"
-" that the account is not locked."
-msgstr ""
-"Échec d'authentification temporaire côté serveur : réessaie, et vérifie "
-"que le compte n'est pas verrouillé."
+msgid "Temporary authentication failure on the server side: try again, and check that the account is not locked."
+msgstr "Échec d'authentification temporaire côté serveur : réessaie, et vérifie que le compte n'est pas verrouillé."
 
 #: portal/mail.py:42
-msgid ""
-"The server requires authentication before sending: fill in the SMTP user "
-"and password."
-msgstr ""
-"Le serveur exige une authentification avant l'envoi : renseigne "
-"l'utilisateur et le mot de passe SMTP."
+msgid "The server requires authentication before sending: fill in the SMTP user and password."
+msgstr "Le serveur exige une authentification avant l'envoi : renseigne l'utilisateur et le mot de passe SMTP."
 
 #: portal/mail.py:43
-msgid ""
-"The server refuses the authentication method offered: it requires an app "
-"password (or a stronger mechanism)."
-msgstr ""
-"Le serveur refuse la méthode d'authentification proposée : il exige un "
-"mot de passe d'application (ou un mécanisme plus fort)."
+msgid "The server refuses the authentication method offered: it requires an app password (or a stronger mechanism)."
+msgstr "Le serveur refuse la méthode d'authentification proposée : il exige un mot de passe d'application (ou un mécanisme plus fort)."
 
 #: portal/mail.py:44
-msgid ""
-"Credentials refused: the SMTP user or password is incorrect. Gmail, "
-"Outlook and Yahoo usually require an app password (16 characters, copied "
-"without spaces), not the account password."
-msgstr ""
-"Identifiants refusés : l'utilisateur ou le mot de passe SMTP est "
-"incorrect. Gmail, Outlook et Yahoo demandent en général un mot de passe "
-"d'application (16 caractères, à recopier sans espaces) et non le mot de "
-"passe du compte."
+msgid "Credentials refused: the SMTP user or password is incorrect. Gmail, Outlook and Yahoo usually require an app password (16 characters, copied without spaces), not the account password."
+msgstr "Identifiants refusés : l'utilisateur ou le mot de passe SMTP est incorrect. Gmail, Outlook et Yahoo demandent en général un mot de passe d'application (16 caractères, à recopier sans espaces) et non le mot de passe du compte."
 
 #: portal/mail.py:45
-msgid ""
-"The server refused the encrypted credentials: enable STARTTLS (port 587) "
-"or SSL (port 465)."
-msgstr ""
-"Le serveur a refusé les identifiants chiffrés : active STARTTLS (port "
-"587) ou SSL (port 465)."
+msgid "The server refused the encrypted credentials: enable STARTTLS (port 587) or SSL (port 465)."
+msgstr "Le serveur a refusé les identifiants chiffrés : active STARTTLS (port 587) ou SSL (port 465)."
 
 #: portal/mail.py:46
-msgid ""
-"The server refuses the sender address: it must belong to the domain of "
-"the SMTP account."
-msgstr ""
-"Le serveur refuse l'adresse d'expédition : elle doit appartenir au "
-"domaine du compte SMTP."
+msgid "The server refuses the sender address: it must belong to the domain of the SMTP account."
+msgstr "Le serveur refuse l'adresse d'expédition : elle doit appartenir au domaine du compte SMTP."
 
 #: portal/mail.py:50
-msgid ""
-"Encrypted connection refused: check the chosen security (STARTTLS on port"
-" 587, SSL on 465). Choosing SSL on a plain port causes exactly this "
-"message."
-msgstr ""
-"Connexion chiffrée refusée : vérifie la sécurité choisie (STARTTLS sur le"
-" port 587, SSL sur 465). Choisir SSL sur un port en clair provoque "
-"exactement ce message."
+msgid "Encrypted connection refused: check the chosen security (STARTTLS on port 587, SSL on 465). Choosing SSL on a plain port causes exactly this message."
+msgstr "Connexion chiffrée refusée : vérifie la sécurité choisie (STARTTLS sur le port 587, SSL sur 465). Choisir SSL sur un port en clair provoque exactement ce message."
 
 #: portal/mail.py:62
-msgid ""
-"The server does not offer STARTTLS: switch security to SSL (port 465), or"
-" to none if it is a local relay."
-msgstr ""
-"Le serveur ne propose pas STARTTLS : passe la sécurité à SSL (port 465), "
-"ou à aucune si c'est un relais local."
+msgid "The server does not offer STARTTLS: switch security to SSL (port 465), or to none if it is a local relay."
+msgstr "Le serveur ne propose pas STARTTLS : passe la sécurité à SSL (port 465), ou à aucune si c'est un relais local."
 
 #: portal/mail.py:64
-msgid ""
-"The server does not advertise authentication (AUTH): leave the SMTP user "
-"empty, or check that the security matches the port (STARTTLS 587, SSL "
-"465)."
-msgstr ""
-"Le serveur n'annonce pas l'authentification (AUTH) : laisse l'utilisateur"
-" SMTP vide, ou vérifie que la sécurité choisie correspond au port "
-"(STARTTLS 587, SSL 465)."
+msgid "The server does not advertise authentication (AUTH): leave the SMTP user empty, or check that the security matches the port (STARTTLS 587, SSL 465)."
+msgstr "Le serveur n'annonce pas l'authentification (AUTH) : laisse l'utilisateur SMTP vide, ou vérifie que la sécurité choisie correspond au port (STARTTLS 587, SSL 465)."
 
 #: portal/mail.py:65
-msgid ""
-"The server does not support the requested feature: check the chosen "
-"security (STARTTLS 587, SSL 465)."
-msgstr ""
-"Le serveur ne propose pas la fonctionnalité demandée : vérifie la "
-"sécurité choisie (STARTTLS 587, SSL 465)."
+msgid "The server does not support the requested feature: check the chosen security (STARTTLS 587, SSL 465)."
+msgstr "Le serveur ne propose pas la fonctionnalité demandée : vérifie la sécurité choisie (STARTTLS 587, SSL 465)."
 
 #: portal/mail.py:67
-msgid ""
-"The server closed the connection: the port or security (STARTTLS/SSL) "
-"probably does not match."
-msgstr ""
-"Le serveur a coupé la connexion : le port ou la sécurité (STARTTLS/SSL) "
-"ne correspond probablement pas."
+msgid "The server closed the connection: the port or security (STARTTLS/SSL) probably does not match."
+msgstr "Le serveur a coupé la connexion : le port ou la sécurité (STARTTLS/SSL) ne correspond probablement pas."
 
 #: portal/mail.py:69
 msgid "Connection refused: check the SMTP host and port, and the firewall."
 msgstr "Connexion refusée : vérifie l'hôte et le port SMTP, ainsi que le pare-feu."
 
 #: portal/mail.py:71
-msgid ""
-"The server refuses the sender address: use an address from the domain of "
-"the SMTP account."
-msgstr ""
-"Le serveur refuse l'adresse d'expédition : utilise une adresse du domaine"
-" du compte SMTP."
+msgid "The server refuses the sender address: use an address from the domain of the SMTP account."
+msgstr "Le serveur refuse l'adresse d'expédition : utilise une adresse du domaine du compte SMTP."
 
 #: portal/mail.py:73
 msgid "The server refuses the recipient address."
@@ -163,32 +107,20 @@ msgid "SMTP failure: check the host, port, security and credentials."
 msgstr "Échec SMTP : vérifie l'hôte, le port, la sécurité et les identifiants."
 
 #: portal/mail.py:81
-msgid ""
-"The server certificate could not be verified: the host name does not "
-"match the certificate presented."
-msgstr ""
-"Le certificat du serveur n'a pas pu être vérifié : le nom d'hôte ne "
-"correspond pas au certificat présenté."
+msgid "The server certificate could not be verified: the host name does not match the certificate presented."
+msgstr "Le certificat du serveur n'a pas pu être vérifié : le nom d'hôte ne correspond pas au certificat présenté."
 
 #: portal/mail.py:85
-msgid ""
-"SMTP host name not found: check the SMTP host (DNS name as seen from the "
-"container)."
-msgstr ""
-"Nom d'hôte SMTP introuvable : vérifie l'hôte SMTP (nom DNS vu depuis le "
-"conteneur)."
+msgid "SMTP host name not found: check the SMTP host (DNS name as seen from the container)."
+msgstr "Nom d'hôte SMTP introuvable : vérifie l'hôte SMTP (nom DNS vu depuis le conteneur)."
 
 #: portal/mail.py:87
 msgid "Connection refused: nothing is listening on this host and port."
 msgstr "Connexion refusée : personne n'écoute sur cet hôte et ce port."
 
 #: portal/mail.py:89
-msgid ""
-"Timeout: the SMTP host may not resolve from the container, or the port is"
-" filtered by a firewall."
-msgstr ""
-"Délai d'attente dépassé : le nom d'hôte SMTP n'est peut-être pas "
-"résolvable depuis le conteneur, ou le port est filtré par un pare-feu."
+msgid "Timeout: the SMTP host may not resolve from the container, or the port is filtered by a firewall."
+msgstr "Délai d'attente dépassé : le nom d'hôte SMTP n'est peut-être pas résolvable depuis le conteneur, ou le port est filtré par un pare-feu."
 
 #: portal/mail.py:91
 msgid "Network error: check the host, port and firewall."
@@ -210,12 +142,8 @@ msgid "server code: %(code)s"
 msgstr "code du serveur : %(code)s"
 
 #: portal/mail.py:113
-msgid ""
-"Also check that the password has no extra space or line break (copy and "
-"paste)."
-msgstr ""
-"Vérifie aussi que le mot de passe ne contient pas d'espace ni de saut de "
-"ligne en trop (copier-coller)."
+msgid "Also check that the password has no extra space or line break (copy and paste)."
+msgstr "Vérifie aussi que le mot de passe ne contient pas d'espace ni de saut de ligne en trop (copier-coller)."
 
 #: portal/mail.py:123
 msgid "SMTP is not configured (see Configuration)."
@@ -237,21 +165,12 @@ msgstr "Code de vérification"
 
 #: portal/mail.py:185
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, here is your"
-" verification code for <span style=\"color:%(tcolor)s;\">%(app)s</span>:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, voici ton "
-"code de vérification pour <span "
-"style=\"color:%(tcolor)s;\">%(app)s</span> :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, here is your verification code for <span style=\"color:%(tcolor)s;\">%(app)s</span>:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, voici ton code de vérification pour <span style=\"color:%(tcolor)s;\">%(app)s</span> :"
 
 #: portal/mail.py:186
-msgid ""
-"This code is valid for <strong>10 minutes</strong>. If you did not "
-"request this account, you can ignore this email."
-msgstr ""
-"Ce code est valide <strong>10 minutes</strong>. Si tu n'as pas demandé la"
-" création de ce compte, ignore ce courriel."
+msgid "This code is valid for <strong>10 minutes</strong>. If you did not request this account, you can ignore this email."
+msgstr "Ce code est valide <strong>10 minutes</strong>. Si tu n'as pas demandé la création de ce compte, ignore ce courriel."
 
 #: portal/mail.py:212
 #, python-format
@@ -289,8 +208,7 @@ msgid ""
 "\n"
 "If you receive this message, the SMTP settings are correct."
 msgstr ""
-"Ceci est un courriel de test envoyé depuis la page de configuration de "
-"%(app)s.\n"
+"Ceci est un courriel de test envoyé depuis la page de configuration de %(app)s.\n"
 "\n"
 "Si tu reçois ce message, les réglages SMTP sont bons."
 
@@ -301,25 +219,16 @@ msgstr "Réinitialisation de mot de passe"
 
 #: portal/mail.py:254
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, you asked to"
-" reset your %(app)s password. Click the button below:"
-msgstr ""
-"Salut <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, tu as "
-"demandé à réinitialiser ton mot de passe %(app)s. Clique sur le bouton "
-"ci-dessous :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, you asked to reset your %(app)s password. Click the button below:"
+msgstr "Salut <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, tu as demandé à réinitialiser ton mot de passe %(app)s. Clique sur le bouton ci-dessous :"
 
 #: portal/mail.py:255
 msgid "Reset my password"
 msgstr "Réinitialiser mon mot de passe"
 
 #: portal/mail.py:256
-msgid ""
-"This link is valid for <strong>24 hours</strong> and can only be used "
-"once. If you did not make this request, you can ignore this email."
-msgstr ""
-"Ce lien est valide <strong>24 heures</strong> et ne peut être utilisé "
-"qu'une seule fois. Si tu n'as pas fait cette demande, ignore ce courriel."
+msgid "This link is valid for <strong>24 hours</strong> and can only be used once. If you did not make this request, you can ignore this email."
+msgstr "Ce lien est valide <strong>24 heures</strong> et ne peut être utilisé qu'une seule fois. Si tu n'as pas fait cette demande, ignore ce courriel."
 
 #: portal/mail.py:257
 msgid "If the button does not work, copy this link:"
@@ -357,12 +266,8 @@ msgstr "Mot de passe modifié"
 
 #: portal/mail.py:308
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, the password"
-" of your %(app)s account was just changed."
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, le mot de "
-"passe de ton compte %(app)s vient d'être modifié."
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, the password of your %(app)s account was just changed."
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, le mot de passe de ton compte %(app)s vient d'être modifié."
 
 #: portal/mail.py:309
 #, python-format
@@ -370,14 +275,8 @@ msgid "Date: <strong>%(when)s</strong><br>IP address: <strong>%(ip)s</strong>"
 msgstr "Date : <strong>%(when)s</strong><br>Adresse IP : <strong>%(ip)s</strong>"
 
 #: portal/mail.py:310
-msgid ""
-"If you made this change, you have nothing to do. <strong>If it was not "
-"you</strong>, request a new reset link right away and contact the "
-"administrator."
-msgstr ""
-"Si c'est toi qui as fait ce changement, tu n'as rien à faire. <strong>Si "
-"ce n'était pas toi</strong>, demande tout de suite un nouveau lien de "
-"réinitialisation et contacte l'administrateur."
+msgid "If you made this change, you have nothing to do. <strong>If it was not you</strong>, request a new reset link right away and contact the administrator."
+msgstr "Si c'est toi qui as fait ce changement, tu n'as rien à faire. <strong>Si ce n'était pas toi</strong>, demande tout de suite un nouveau lien de réinitialisation et contacte l'administrateur."
 
 #: portal/mail.py:318
 msgid "It was not me"
@@ -393,8 +292,7 @@ msgid ""
 "Date: %(when)s\n"
 "IP address: %(ip)s\n"
 "\n"
-"If it was not you, request a new reset link right away and contact the "
-"administrator."
+"If it was not you, request a new reset link right away and contact the administrator."
 msgstr ""
 "Bonjour %(name)s,\n"
 "\n"
@@ -403,8 +301,7 @@ msgstr ""
 "Date : %(when)s\n"
 "Adresse IP : %(ip)s\n"
 "\n"
-"Si ce n'était pas toi, demande tout de suite un nouveau lien de "
-"réinitialisation et contacte l'administrateur."
+"Si ce n'était pas toi, demande tout de suite un nouveau lien de réinitialisation et contacte l'administrateur."
 
 #: portal/mail.py:344
 #, python-format
@@ -418,23 +315,13 @@ msgstr "Bienvenue sur %(app)s"
 
 #: portal/mail.py:384
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, your %(app)s"
-" account is ready. Keep this email handy to access the services available"
-" to you:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, ton compte"
-" %(app)s est prêt. Garde cet email sous la main pour accéder aux services"
-" disponibles :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, your %(app)s account is ready. Keep this email handy to access the services available to you:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, ton compte %(app)s est prêt. Garde cet email sous la main pour accéder aux services disponibles :"
 
 #: portal/mail.py:385
 #, python-format
-msgid ""
-"Sign in with your username <strong>%(name)s</strong> and the password you"
-" chose."
-msgstr ""
-"Connecte-toi avec ton nom d'utilisateur <strong>%(name)s</strong> et le "
-"mot de passe que tu as choisi."
+msgid "Sign in with your username <strong>%(name)s</strong> and the password you chose."
+msgstr "Connecte-toi avec ton nom d'utilisateur <strong>%(name)s</strong> et le mot de passe que tu as choisi."
 
 #: portal/mail.py:393 portal/mail.py:408 templates/invite.html:117
 #: templates/reset.html:59
@@ -449,17 +336,14 @@ msgstr "Ouvrir %(name)s"
 #: portal/mail.py:439
 #, python-format
 msgid "Sign in with your username %(name)s and the password you chose."
-msgstr ""
-"Connecte-toi avec ton nom d'utilisateur %(name)s et le mot de passe que "
-"tu as choisi."
+msgstr "Connecte-toi avec ton nom d'utilisateur %(name)s et le mot de passe que tu as choisi."
 
 #: portal/mail.py:442
 #, python-format
 msgid ""
 "Hello %(name)s,\n"
 "\n"
-"Your %(app)s account is ready. Keep this email handy to access the "
-"services available to you:\n"
+"Your %(app)s account is ready. Keep this email handy to access the services available to you:\n"
 "\n"
 "%(links)s\n"
 "\n"
@@ -467,13 +351,11 @@ msgid ""
 msgstr ""
 "Bonjour %(name)s,\n"
 "\n"
-"Ton compte %(app)s est prêt. Garde cet email sous la main pour accéder "
-"aux services disponibles :\n"
+"Ton compte %(app)s est prêt. Garde cet email sous la main pour accéder aux services disponibles :\n"
 "\n"
 "%(links)s\n"
 "\n"
-"Connecte-toi avec ton nom d'utilisateur %(name)s et le mot de passe que "
-"tu as choisi."
+"Connecte-toi avec ton nom d'utilisateur %(name)s et le mot de passe que tu as choisi."
 
 #: portal/mail.py:447 portal/routes_admin.py:504
 #, python-format
@@ -521,12 +403,8 @@ msgstr "[%(app)s] De nouveaux accès t'ont été accordés"
 
 #: portal/mail.py:630
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, you were "
-"granted new access on %(app)s:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, de "
-"nouveaux accès t'ont été accordés sur %(app)s :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, you were granted new access on %(app)s:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, de nouveaux accès t'ont été accordés sur %(app)s :"
 
 #: portal/mail.py:633
 #, python-format
@@ -546,12 +424,8 @@ msgstr "[%(app)s] Certains de tes accès ont été retirés"
 
 #: portal/mail.py:637
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, some of your"
-" access on %(app)s was removed:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, certains "
-"de tes accès sur %(app)s ont été retirés :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, some of your access on %(app)s was removed:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, certains de tes accès sur %(app)s ont été retirés :"
 
 #: portal/mail.py:640
 #, python-format
@@ -571,12 +445,8 @@ msgstr "[%(app)s] De nouveaux services sont disponibles"
 
 #: portal/mail.py:644
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, new services"
-" are now available to you on %(app)s:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, de "
-"nouveaux services sont maintenant disponibles sur %(app)s :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, new services are now available to you on %(app)s:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, de nouveaux services sont maintenant disponibles sur %(app)s :"
 
 #: portal/mail.py:647
 #, python-format
@@ -596,12 +466,8 @@ msgstr "[%(app)s] Tes liens de service ont été mis à jour"
 
 #: portal/mail.py:651
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, some of your"
-" service links on %(app)s were updated:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, certains "
-"de tes liens de service sur %(app)s ont été mis à jour :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, some of your service links on %(app)s were updated:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, certains de tes liens de service sur %(app)s ont été mis à jour :"
 
 #: portal/mail.py:654
 #, python-format
@@ -621,12 +487,8 @@ msgstr "[%(app)s] Certains services ont été retirés"
 
 #: portal/mail.py:658
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, some "
-"services on %(app)s were removed:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, certains "
-"services sur %(app)s ont été retirés :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, some services on %(app)s were removed:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, certains services sur %(app)s ont été retirés :"
 
 #: portal/mail.py:661
 #, python-format
@@ -646,12 +508,8 @@ msgstr "[%(app)s] Tes accès ont changé"
 
 #: portal/mail.py:667
 #, python-format
-msgid ""
-"Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, your access "
-"or service links on %(app)s have changed:"
-msgstr ""
-"Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, tes accès "
-"ou liens de service sur %(app)s ont changé :"
+msgid "Hello <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, your access or service links on %(app)s have changed:"
+msgstr "Bonjour <strong style=\"color:%(tcolor)s;\">%(name)s</strong>, tes accès ou liens de service sur %(app)s ont changé :"
 
 #: portal/mail.py:670
 #, python-format
@@ -670,19 +528,13 @@ msgstr "Tes accès ont changé"
 
 #: portal/mail.py:678
 #, python-format
-msgid ""
-"Sign in with your username <strong>%(name)s</strong> and your existing "
-"password."
-msgstr ""
-"Connecte-toi avec ton nom d'utilisateur <strong>%(name)s</strong> et ton "
-"mot de passe habituel."
+msgid "Sign in with your username <strong>%(name)s</strong> and your existing password."
+msgstr "Connecte-toi avec ton nom d'utilisateur <strong>%(name)s</strong> et ton mot de passe habituel."
 
 #: portal/mail.py:712
 #, python-format
 msgid "Sign in with your username %(name)s and your existing password."
-msgstr ""
-"Connecte-toi avec ton nom d'utilisateur %(name)s et ton mot de passe "
-"habituel."
+msgstr "Connecte-toi avec ton nom d'utilisateur %(name)s et ton mot de passe habituel."
 
 #: portal/reset.py:29
 msgid "The password reset service is temporarily unavailable."
@@ -708,25 +560,16 @@ msgid "%(n)s roles maximum."
 msgstr "%(n)s rôles au maximum."
 
 #: portal/routes_admin.py:93
-msgid ""
-"This LLDAP group is reserved for directory administration: choose another"
-" group."
-msgstr ""
-"Ce groupe LLDAP est réservé à l'administration de l'annuaire : choisis un"
-" autre groupe."
+msgid "This LLDAP group is reserved for directory administration: choose another group."
+msgstr "Ce groupe LLDAP est réservé à l'administration de l'annuaire : choisis un autre groupe."
 
 #: portal/routes_admin.py:98
 msgid "This display name is already used by another role."
 msgstr "Ce nom visuel est déjà utilisé par un autre rôle."
 
 #: portal/routes_admin.py:118 templates/admin.html:1657
-msgid ""
-"Enter the current administrator password to change the administrator "
-"username, password, public URL, trusted proxies or access to /admin."
-msgstr ""
-"Entre le mot de passe administrateur actuel pour changer le nom "
-"d'utilisateur, le mot de passe, l'URL publique, les proxys de confiance "
-"ou l'accès à /admin."
+msgid "Enter the current administrator password to change the administrator username, password, public URL, trusted proxies or access to /admin."
+msgstr "Entre le mot de passe administrateur actuel pour changer le nom d'utilisateur, le mot de passe, l'URL publique, les proxys de confiance ou l'accès à /admin."
 
 #: portal/routes_admin.py:248
 msgid "Settings saved."
@@ -737,9 +580,7 @@ msgid "Other sessions signed out."
 msgstr "Les autres sessions ont été déconnectées."
 
 #: portal/routes_admin.py:250
-msgid ""
-"Access removed: the account was removed from the groups granted by the "
-"portal."
+msgid "Access removed: the account was removed from the groups granted by the portal."
 msgstr "Accès retiré : le compte a été retiré des groupes accordés par le portail."
 
 #: portal/routes_admin.py:251
@@ -759,12 +600,8 @@ msgid "bundle"
 msgstr "groupe virtuel"
 
 #: portal/routes_admin.py:463
-msgid ""
-"The settings file exists but cannot be read. Restore it from a backup or "
-"fix its permissions, then restart the container."
-msgstr ""
-"Le fichier de configuration existe mais est illisible. Restaure-le depuis"
-" une sauvegarde ou corrige ses droits, puis redémarre le conteneur."
+msgid "The settings file exists but cannot be read. Restore it from a backup or fix its permissions, then restart the container."
+msgstr "Le fichier de configuration existe mais est illisible. Restaure-le depuis une sauvegarde ou corrige ses droits, puis redémarre le conteneur."
 
 #: portal/routes_admin.py:468 templates/admin.html:1278
 #: templates/admin.html:1537 templates/admin.html:1575
@@ -819,12 +656,8 @@ msgstr "Bonjour {name}, voici ton code de vérification pour {app} :"
 
 #: portal/routes_admin.py:505
 #, python-brace-format
-msgid ""
-"Hello {name}, your {app} account is ready. Keep this email handy to "
-"access the services available to you:"
-msgstr ""
-"Bonjour {name}, ton compte {app} est prêt. Garde cet email sous la main "
-"pour accéder aux services disponibles :"
+msgid "Hello {name}, your {app} account is ready. Keep this email handy to access the services available to you:"
+msgstr "Bonjour {name}, ton compte {app} est prêt. Garde cet email sous la main pour accéder aux services disponibles :"
 
 #: portal/routes_admin.py:507
 #, python-brace-format
@@ -844,16 +677,12 @@ msgstr "Bonjour {name}, certains de tes accès sur {app} ont été retirés :"
 #: portal/routes_admin.py:513
 #, python-brace-format
 msgid "Hello {name}, new services are now available to you on {app}:"
-msgstr ""
-"Bonjour {name}, de nouveaux services sont maintenant disponibles sur "
-"{app} :"
+msgstr "Bonjour {name}, de nouveaux services sont maintenant disponibles sur {app} :"
 
 #: portal/routes_admin.py:515
 #, python-brace-format
 msgid "Hello {name}, some of your service links on {app} were updated:"
-msgstr ""
-"Bonjour {name}, certains de tes liens de service sur {app} ont été mis à "
-"jour :"
+msgstr "Bonjour {name}, certains de tes liens de service sur {app} ont été mis à jour :"
 
 #: portal/routes_admin.py:517
 #, python-brace-format
@@ -862,12 +691,8 @@ msgstr "Bonjour {name}, certains services sur {app} ont été retirés :"
 
 #: portal/routes_admin.py:519
 #, python-brace-format
-msgid ""
-"Hello {name}, you asked to reset your {app} password. Click the button "
-"below:"
-msgstr ""
-"Bonjour {name}, tu as demandé à réinitialiser ton mot de passe {app}. "
-"Clique sur le bouton ci-dessous :"
+msgid "Hello {name}, you asked to reset your {app} password. Click the button below:"
+msgstr "Bonjour {name}, tu as demandé à réinitialiser ton mot de passe {app}. Clique sur le bouton ci-dessous :"
 
 #: portal/routes_admin.py:600 portal/routes_admin.py:664
 #: portal/routes_admin.py:702 portal/routes_admin.py:725
@@ -875,11 +700,11 @@ msgstr ""
 #: portal/routes_admin.py:1063 portal/routes_admin.py:1077
 #: portal/routes_admin.py:1091 portal/routes_admin.py:1106
 #: portal/routes_admin.py:1389 portal/routes_admin.py:1458
-#: portal/routes_admin.py:1565 portal/routes_admin.py:1607
-#: portal/routes_admin.py:1777 portal/routes_admin.py:1940
-#: portal/routes_admin.py:1975 portal/routes_admin.py:2015
-#: portal/routes_admin.py:2060 portal/routes_admin.py:2094
-#: portal/routes_admin.py:2117 portal/routes_public.py:154
+#: portal/routes_admin.py:1565 portal/routes_admin.py:1613
+#: portal/routes_admin.py:1784 portal/routes_admin.py:1947
+#: portal/routes_admin.py:1982 portal/routes_admin.py:2022
+#: portal/routes_admin.py:2067 portal/routes_admin.py:2101
+#: portal/routes_admin.py:2124 portal/routes_public.py:154
 #: portal/routes_public.py:205 portal/routes_public.py:261
 #: portal/routes_public.py:348 portal/routes_public.py:436
 #: portal/routes_public.py:481
@@ -887,12 +712,8 @@ msgid "Origin not allowed."
 msgstr "Origine non autorisée."
 
 #: portal/routes_admin.py:612 portal/validation.py:12 portal/validation.py:37
-msgid ""
-"Invalid username: 3 to 32 characters, lowercase letters, digits, dot, "
-"hyphen or underscore."
-msgstr ""
-"Nom d'utilisateur invalide : 3 à 32 caractères, lettres minuscules, "
-"chiffres, point, tiret ou tiret bas."
+msgid "Invalid username: 3 to 32 characters, lowercase letters, digits, dot, hyphen or underscore."
+msgstr "Nom d'utilisateur invalide : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou tiret bas."
 
 #: portal/routes_admin.py:615 portal/routes_admin.py:932
 #: portal/validation.py:50 portal/validation.py:63 templates/_forms.html:41
@@ -988,12 +809,8 @@ msgstr "Réseau de proxy invalide : %(part)s"
 
 #: portal/routes_admin.py:879
 #, python-format
-msgid ""
-"Changing %(field)s requires typing the related password(s) again: "
-"%(secrets)s."
-msgstr ""
-"Changer %(field)s exige de saisir à nouveau le ou les mots de passe "
-"associés : %(secrets)s."
+msgid "Changing %(field)s requires typing the related password(s) again: %(secrets)s."
+msgstr "Changer %(field)s exige de saisir à nouveau le ou les mots de passe associés : %(secrets)s."
 
 #: portal/routes_admin.py:886
 #, python-format
@@ -1043,22 +860,17 @@ msgid "This invitation can no longer be regenerated."
 msgstr "Cette invitation ne peut plus être régénérée."
 
 #: portal/routes_admin.py:1120 portal/routes_admin.py:1396
-#: portal/routes_admin.py:1513 portal/routes_admin.py:1588
-#: portal/routes_admin.py:1623 portal/routes_admin.py:1992
-#: portal/routes_admin.py:2030 portal/routes_admin.py:2071
-#: portal/routes_admin.py:2099
+#: portal/routes_admin.py:1513 portal/routes_admin.py:1592
+#: portal/routes_admin.py:1629 portal/routes_admin.py:1999
+#: portal/routes_admin.py:2037 portal/routes_admin.py:2078
+#: portal/routes_admin.py:2106
 msgid "LLDAP could not be reached. Try again in a few moments."
 msgstr "LLDAP est injoignable. Réessaie dans quelques instants."
 
 #: portal/routes_admin.py:1292
 #, python-format
-msgid ""
-"groups.json cannot be read, so labels and links are not shown. Fix or "
-"delete this file in the data folder. [detail: %(error)s]"
-msgstr ""
-"groups.json est illisible, les noms et les liens ne sont donc pas "
-"affichés. Corrige ou supprime ce fichier dans le dossier de données. "
-"[détail : %(error)s]"
+msgid "groups.json cannot be read, so labels and links are not shown. Fix or delete this file in the data folder. [detail: %(error)s]"
+msgstr "groups.json est illisible, les noms et les liens ne sont donc pas affichés. Corrige ou supprime ce fichier dans le dossier de données. [détail : %(error)s]"
 
 #: portal/routes_admin.py:1412
 msgid "Every service link needs a URL."
@@ -1085,80 +897,62 @@ msgstr "Les groupes réservés de LLDAP ne peuvent pas être modifiés ici."
 msgid "Unknown or reserved group selected."
 msgstr "Groupe inconnu ou réservé sélectionné."
 
-#: portal/routes_admin.py:1508 portal/routes_admin.py:1583
-#: portal/routes_admin.py:1618
+#: portal/routes_admin.py:1508 portal/routes_admin.py:1587
+#: portal/routes_admin.py:1624
 msgid "This account is protected and cannot be changed here."
 msgstr "Ce compte est protégé et ne peut pas être modifié ici."
 
 #: portal/routes_admin.py:1569
-msgid ""
-"This account was not created through an invitation, so there are no "
-"portal-granted groups to remove."
-msgstr ""
-"Ce compte n'a pas été créé via une invitation, il n'a donc aucun groupe "
-"accordé par le portail à retirer."
+msgid "This account was not created through an invitation, so there are no portal-granted groups to remove."
+msgstr "Ce compte n'a pas été créé via une invitation, il n'a donc aucun groupe accordé par le portail à retirer."
 
-#: portal/routes_admin.py:1610
+#: portal/routes_admin.py:1616
 msgid "Type the username to confirm the deletion."
 msgstr "Tape le nom d'utilisateur pour confirmer la suppression."
 
-#: portal/routes_admin.py:1803
+#: portal/routes_admin.py:1810
 #, python-format
-msgid ""
-"stub_groups.json cannot be read. Fix or delete this file in the data "
-"folder. [detail: %(error)s]"
-msgstr ""
-"Impossible de lire stub_groups.json. Corrige ou supprime ce fichier dans "
-"le dossier de données. [détail : %(error)s]"
+msgid "stub_groups.json cannot be read. Fix or delete this file in the data folder. [detail: %(error)s]"
+msgstr "Impossible de lire stub_groups.json. Corrige ou supprime ce fichier dans le dossier de données. [détail : %(error)s]"
 
-#: portal/routes_admin.py:1812 templates/admin.html:829
+#: portal/routes_admin.py:1819 templates/admin.html:829
 msgid "deleted in LLDAP"
 msgstr "supprimé dans LLDAP"
 
-#: portal/routes_admin.py:1925 portal/routes_admin.py:1964
+#: portal/routes_admin.py:1932 portal/routes_admin.py:1971
 msgid "Stub group created."
 msgstr "Groupe virtuel créé."
 
-#: portal/routes_admin.py:1926
+#: portal/routes_admin.py:1933
 msgid "Stub group deleted."
 msgstr "Groupe virtuel supprimé."
 
-#: portal/routes_admin.py:1927
+#: portal/routes_admin.py:1934
 msgid "Pending sync retried."
 msgstr "Synchronisation en attente relancée."
 
-#: portal/routes_admin.py:1928
+#: portal/routes_admin.py:1935
 msgid "Pending sync dismissed."
 msgstr "Synchronisation en attente ignorée."
 
-#: portal/routes_admin.py:1965
+#: portal/routes_admin.py:1972
 msgid "Stub group saved and synced to LLDAP."
 msgstr "Groupe virtuel enregistré et synchronisé avec LLDAP."
 
-#: portal/routes_admin.py:2047
+#: portal/routes_admin.py:2054
 #, python-format
 msgid "Saved, but %(n)s LLDAP update(s) failed and were queued for retry."
-msgstr ""
-"Enregistré, mais %(n)s mise(s) à jour LLDAP ont échoué et ont été mises "
-"en file d'attente."
+msgstr "Enregistré, mais %(n)s mise(s) à jour LLDAP ont échoué et ont été mises en file d'attente."
 
-#: portal/routes_admin.py:2081
+#: portal/routes_admin.py:2088
 #, python-format
-msgid ""
-"Deleted stub group, but %(n)s LLDAP removal(s) failed and were queued for"
-" retry."
-msgstr ""
-"Groupe virtuel supprimé, mais %(n)s retrait(s) LLDAP ont échoué et ont "
-"été mis en file d'attente."
+msgid "Deleted stub group, but %(n)s LLDAP removal(s) failed and were queued for retry."
+msgstr "Groupe virtuel supprimé, mais %(n)s retrait(s) LLDAP ont échoué et ont été mis en file d'attente."
 
-#: portal/routes_admin.py:2104
+#: portal/routes_admin.py:2111
 #, python-format
-msgid ""
-"Retried: %(applied)s applied, %(dropped)s resolved, %(failed)s still "
-"failing."
-msgstr ""
-"Relancé : %(applied)s appliqué(s), %(dropped)s résolu(s), %(failed)s "
-"toujours en échec."
+msgid "Retried: %(applied)s applied, %(dropped)s resolved, %(failed)s still failing."
+msgstr "Relancé : %(applied)s appliqué(s), %(dropped)s résolu(s), %(failed)s toujours en échec."
 
 #: portal/routes_public.py:132
 #, python-format
@@ -1187,9 +981,7 @@ msgstr "Courriel ou nom d'utilisateur invalide."
 
 #: portal/routes_public.py:240
 msgid "Could not update the password. Try again in a few moments."
-msgstr ""
-"Impossible de mettre à jour le mot de passe. Réessaie dans quelques "
-"instants."
+msgstr "Impossible de mettre à jour le mot de passe. Réessaie dans quelques instants."
 
 #: portal/routes_public.py:298
 msgid "Service temporarily unavailable. Try again in a few moments."
@@ -1247,16 +1039,8 @@ msgstr "Un nouveau code a été envoyé."
 
 #: portal/settings.py:42
 #, python-format
-msgid ""
-"Cannot write to the data folder (%(path)s). The container does not have "
-"write permission. On the host, run “sudo chown -R %(uid)s:%(gid)s "
-"./data”, then restart the container (or adjust APP_UID/APP_GID and the "
-"“user:” line in the compose file)."
-msgstr ""
-"Impossible d'enregistrer dans le dossier de données (%(path)s). Le "
-"conteneur n'a pas les droits d'écriture. Sur l'hôte, exécute « sudo chown"
-" -R %(uid)s:%(gid)s ./data » puis redémarre le conteneur (ou ajuste "
-"APP_UID/APP_GID et la ligne « user: » du compose)."
+msgid "Cannot write to the data folder (%(path)s). The container does not have write permission. On the host, run “sudo chown -R %(uid)s:%(gid)s ./data”, then restart the container (or adjust APP_UID/APP_GID and the “user:” line in the compose file)."
+msgstr "Impossible d'enregistrer dans le dossier de données (%(path)s). Le conteneur n'a pas les droits d'écriture. Sur l'hôte, exécute « sudo chown -R %(uid)s:%(gid)s ./data » puis redémarre le conteneur (ou ajuste APP_UID/APP_GID et la ligne « user: » du compose)."
 
 #: portal/settings.py:178
 msgid "STARTTLS (port 587)"
@@ -1272,8 +1056,8 @@ msgstr "Aucune (réseau local seulement)"
 
 #: portal/settings.py:462 portal/storage.py:45 portal/storage.py:51
 #: portal/storage.py:61 portal/storage.py:82 portal/storage.py:85
-#: portal/storage.py:93 portal/storage.py:381 portal/storage.py:385
-#: portal/storage.py:395 portal/stub_groups.py:61 portal/stub_groups.py:64
+#: portal/storage.py:93 portal/storage.py:383 portal/storage.py:387
+#: portal/storage.py:397 portal/stub_groups.py:61 portal/stub_groups.py:64
 #: portal/stub_groups.py:80
 #, python-format
 msgid "%(hint)s [detail: %(error)s]"
@@ -1299,19 +1083,19 @@ msgstr "API LLDAP (GraphQL)"
 msgid "Administrator password"
 msgstr "Mot de passe administrateur"
 
-#: portal/storage.py:245
+#: portal/storage.py:247
 msgid "Revoked"
 msgstr "révoquée"
 
-#: portal/storage.py:247
+#: portal/storage.py:249
 msgid "Expired"
 msgstr "expirée"
 
-#: portal/storage.py:249
+#: portal/storage.py:251
 msgid "Used up"
 msgstr "épuisée"
 
-#: portal/storage.py:251 templates/admin.html:323 templates/admin.html:352
+#: portal/storage.py:253 templates/admin.html:323 templates/admin.html:352
 #: templates/admin.html:493
 msgid "Active"
 msgstr "active"
@@ -1434,15 +1218,8 @@ msgid "Invitations"
 msgstr "Invitations"
 
 #: templates/admin.html:30
-msgid ""
-"No administrator password is set yet. Choose one now: it will be stored "
-"in the configuration file as a hash (never in clear text) and will not "
-"depend on any environment variable."
-msgstr ""
-"Aucun mot de passe administrateur n'est encore défini. Choisis-en un "
-"maintenant : il sera enregistré dans le fichier de configuration sous "
-"forme de condensat (jamais en clair) et ne dépendra d'aucune variable "
-"d'environnement."
+msgid "No administrator password is set yet. Choose one now: it will be stored in the configuration file as a hash (never in clear text) and will not depend on any environment variable."
+msgstr "Aucun mot de passe administrateur n'est encore défini. Choisis-en un maintenant : il sera enregistré dans le fichier de configuration sous forme de condensat (jamais en clair) et ne dépendra d'aucune variable d'environnement."
 
 #: templates/admin.html:34 templates/admin.html:57 templates/admin.html:301
 #: templates/admin.html:364 templates/admin.html:594 templates/admin.html:638
@@ -1451,12 +1228,8 @@ msgid "Username"
 msgstr "Nom d'utilisateur"
 
 #: templates/admin.html:43 templates/admin.html:1664
-msgid ""
-"Minimum 10 characters, with an uppercase letter, a digit and a special "
-"character."
-msgstr ""
-"10 caractères minimum, avec une majuscule, un chiffre et un caractère "
-"spécial."
+msgid "Minimum 10 characters, with an uppercase letter, a digit and a special character."
+msgstr "10 caractères minimum, avec une majuscule, un chiffre et un caractère spécial."
 
 #: templates/admin.html:50
 msgid "Create the administrator account"
@@ -1492,14 +1265,8 @@ msgstr "."
 
 #: templates/admin.html:118
 #, python-brace-format
-msgid ""
-"The configuration has never been saved: the file <code>{path}</code> does"
-" not exist yet. The values in use are the defaults (or those of the "
-"environment variables). Go to"
-msgstr ""
-"La configuration n'a encore jamais été enregistrée : le fichier "
-"<code>{path}</code> n'existe pas. Les valeurs utilisées sont celles par "
-"défaut (ou celles des variables d'environnement). Rends-toi dans"
+msgid "The configuration has never been saved: the file <code>{path}</code> does not exist yet. The values in use are the defaults (or those of the environment variables). Go to"
+msgstr "La configuration n'a encore jamais été enregistrée : le fichier <code>{path}</code> n'existe pas. Les valeurs utilisées sont celles par défaut (ou celles des variables d'environnement). Rends-toi dans"
 
 #: templates/admin.html:119
 msgid "and click “Save” to create the file."
@@ -1559,12 +1326,8 @@ msgid "Email language"
 msgstr "Langue des courriels"
 
 #: templates/admin.html:174
-msgid ""
-"Language used for emails sent for this invitation. Defaults to the "
-"configured email language."
-msgstr ""
-"Langue utilisée pour les courriels envoyés pour cette invitation. Utilise"
-" par défaut la langue des courriels configurée."
+msgid "Language used for emails sent for this invitation. Defaults to the configured email language."
+msgstr "Langue utilisée pour les courriels envoyés pour cette invitation. Utilise par défaut la langue des courriels configurée."
 
 #: templates/admin.html:178
 msgid "Number of uses"
@@ -1583,12 +1346,8 @@ msgid "Links"
 msgstr "Liens"
 
 #: templates/admin.html:195
-msgid ""
-"Revoke all active invitations? Every active link will stop working "
-"immediately."
-msgstr ""
-"Révoquer toutes les invitations actives ? Tous les liens actifs cesseront"
-" de fonctionner immédiatement."
+msgid "Revoke all active invitations? Every active link will stop working immediately."
+msgstr "Révoquer toutes les invitations actives ? Tous les liens actifs cesseront de fonctionner immédiatement."
 
 #: templates/admin.html:196
 msgid "Revoke all"
@@ -1643,9 +1402,7 @@ msgstr "Révoquer"
 
 #: templates/admin.html:252
 msgid "No invitation yet. Create one on the left: the link appears here once."
-msgstr ""
-"Aucune invitation pour l'instant. Crées-en une à gauche : le lien "
-"s'affichera ici une seule fois."
+msgstr "Aucune invitation pour l'instant. Crées-en une à gauche : le lien s'affichera ici une seule fois."
 
 #: templates/admin.html:261
 msgid "Total users"
@@ -1662,27 +1419,16 @@ msgid "Invited via portal"
 msgstr "Invité via le portail"
 
 #: templates/admin.html:268 templates/admin.html:462
-msgid ""
-"LLDAP URL is not configured. Set the GraphQL/Web URL under Configuration "
-"→ Directory."
-msgstr ""
-"L'URL LLDAP n'est pas configurée. Renseigne l'URL GraphQL/Web dans "
-"Configuration → Annuaire."
+msgid "LLDAP URL is not configured. Set the GraphQL/Web URL under Configuration → Directory."
+msgstr "L'URL LLDAP n'est pas configurée. Renseigne l'URL GraphQL/Web dans Configuration → Annuaire."
 
 #: templates/admin.html:270
 msgid "LLDAP could not be reached, showing only accounts known to the portal."
 msgstr "LLDAP est injoignable, seuls les comptes connus du portail sont affichés."
 
 #: templates/admin.html:273
-msgid ""
-"All users currently in LLDAP. Edit group memberships, strip portal-"
-"granted groups while keeping the account, or delete an account for good. "
-"Administrator and service accounts are always protected."
-msgstr ""
-"Tous les utilisateurs présents dans LLDAP. Modifie les groupes, retire "
-"les groupes accordés par le portail tout en gardant le compte, ou "
-"supprime un compte définitivement. Les comptes administrateurs et de "
-"service sont toujours protégés."
+msgid "All users currently in LLDAP. Edit group memberships, strip portal-granted groups while keeping the account, or delete an account for good. Administrator and service accounts are always protected."
+msgstr "Tous les utilisateurs présents dans LLDAP. Modifie les groupes, retire les groupes accordés par le portail tout en gardant le compte, ou supprime un compte définitivement. Les comptes administrateurs et de service sont toujours protégés."
 
 #: templates/admin.html:275
 msgid "Create users in"
@@ -1752,9 +1498,7 @@ msgstr "Retour aux comptes"
 
 #: templates/admin.html:358
 msgid "LLDAP could not be reached. Live group editing is unavailable right now."
-msgstr ""
-"LLDAP est injoignable. La modification des groupes est indisponible pour "
-"le moment."
+msgstr "LLDAP est injoignable. La modification des groupes est indisponible pour le moment."
 
 #: templates/admin.html:362
 msgid "Account details"
@@ -1773,22 +1517,12 @@ msgid "Protected account"
 msgstr "Compte protégé"
 
 #: templates/admin.html:376
-msgid ""
-"This account belongs to a built-in LLDAP administration group or is "
-"configured as a service account. It cannot be edited or deleted from the "
-"portal."
-msgstr ""
-"Ce compte appartient à un groupe d'administration intégré à LLDAP ou est "
-"configuré comme compte de service. Il ne peut pas être modifié ni "
-"supprimé depuis le portail."
+msgid "This account belongs to a built-in LLDAP administration group or is configured as a service account. It cannot be edited or deleted from the portal."
+msgstr "Ce compte appartient à un groupe d'administration intégré à LLDAP ou est configuré comme compte de service. Il ne peut pas être modifié ni supprimé depuis le portail."
 
 #: templates/admin.html:387
-msgid ""
-"Selecting a stub group automatically ticks and keeps its real LLDAP "
-"groups in sync. Unticking a stub group unticks its unique real groups."
-msgstr ""
-"Sélectionner un groupe virtuel coche et synchronise automatiquement ses "
-"vrais groupes LLDAP. Le décocher décoche ses vrais groupes uniques."
+msgid "Selecting a stub group automatically ticks and keeps its real LLDAP groups in sync. Unticking a stub group unticks its unique real groups."
+msgstr "Sélectionner un groupe virtuel coche et synchronise automatiquement ses vrais groupes LLDAP. Le décocher décoche ses vrais groupes uniques."
 
 #: templates/admin.html:396
 #, python-format
@@ -1801,12 +1535,8 @@ msgid "Real LLDAP groups"
 msgstr "Vrais groupes LLDAP"
 
 #: templates/admin.html:405
-msgid ""
-"Groups granted by a checked stub group are locked until the stub group is"
-" unchecked."
-msgstr ""
-"Les groupes accordés par un groupe virtuel coché sont verrouillés tant "
-"qu'il reste coché."
+msgid "Groups granted by a checked stub group are locked until the stub group is unchecked."
+msgstr "Les groupes accordés par un groupe virtuel coché sont verrouillés tant qu'il reste coché."
 
 #: templates/admin.html:414
 #, python-format
@@ -1824,18 +1554,12 @@ msgstr "Zone dangereuse"
 #: templates/admin.html:433
 #, python-format
 msgid "Remove %(user)s from these portal-granted groups: %(groups)s?"
-msgstr ""
-"Retirer %(user)s des groupes accordés par le portail suivants : "
-"%(groups)s ?"
+msgstr "Retirer %(user)s des groupes accordés par le portail suivants : %(groups)s ?"
 
 #: templates/admin.html:434
 #, python-format
-msgid ""
-"Removes this account from the portal-granted groups (%(groups)s) while "
-"keeping it in LLDAP and leaving any other groups untouched."
-msgstr ""
-"Retire ce compte des groupes accordés par le portail (%(groups)s) tout en"
-" le gardant dans LLDAP et sans toucher aux autres groupes."
+msgid "Removes this account from the portal-granted groups (%(groups)s) while keeping it in LLDAP and leaving any other groups untouched."
+msgstr "Retire ce compte des groupes accordés par le portail (%(groups)s) tout en le gardant dans LLDAP et sans toucher aux autres groupes."
 
 #: templates/admin.html:435
 msgid "Strip granted"
@@ -1863,19 +1587,11 @@ msgstr "Avec liens"
 
 #: templates/admin.html:464
 msgid "LLDAP could not be reached. Groups cannot be loaded right now."
-msgstr ""
-"LLDAP est injoignable. Les groupes ne peuvent pas être chargés pour le "
-"moment."
+msgstr "LLDAP est injoignable. Les groupes ne peuvent pas être chargés pour le moment."
 
 #: templates/admin.html:467
-msgid ""
-"Non-built-in groups from LLDAP. Give a group an optional friendly label "
-"and service links (shown to guests right after signup when they join this"
-" group)."
-msgstr ""
-"Groupes non intégrés de LLDAP. Donne à un groupe un libellé convivial "
-"optionnel et des liens de service (affichés aux invités juste après leur "
-"inscription s'ils rejoignent ce groupe)."
+msgid "Non-built-in groups from LLDAP. Give a group an optional friendly label and service links (shown to guests right after signup when they join this group)."
+msgstr "Groupes non intégrés de LLDAP. Donne à un groupe un libellé convivial optionnel et des liens de service (affichés aux invités juste après leur inscription s'ils rejoignent ce groupe)."
 
 #: templates/admin.html:469
 msgid "Create or rename groups in"
@@ -1929,24 +1645,16 @@ msgid "e.g. Media"
 msgstr "ex. Médias"
 
 #: templates/admin.html:544
-msgid ""
-"Only visible to administrators, next to the group name in Invitations. "
-"Guests never see it."
-msgstr ""
-"Visible uniquement par les administrateurs, à côté du nom du groupe dans "
-"Invitations. Les invités ne le voient jamais."
+msgid "Only visible to administrators, next to the group name in Invitations. Guests never see it."
+msgstr "Visible uniquement par les administrateurs, à côté du nom du groupe dans Invitations. Les invités ne le voient jamais."
 
 #: templates/admin.html:548
 msgid "Service links (optional)"
 msgstr "Liens de service (optionnel)"
 
 #: templates/admin.html:549
-msgid ""
-"Buttons shown to guests on the confirmation screen after they sign up "
-"with this group (e.g. Jellyfin, BookOrbit)."
-msgstr ""
-"Boutons affichés aux invités sur l'écran de confirmation après leur "
-"inscription avec ce groupe (ex. Jellyfin, BookOrbit)."
+msgid "Buttons shown to guests on the confirmation screen after they sign up with this group (e.g. Jellyfin, BookOrbit)."
+msgstr "Boutons affichés aux invités sur l'écran de confirmation après leur inscription avec ce groupe (ex. Jellyfin, BookOrbit)."
 
 #: templates/admin.html:551 templates/admin.html:554 templates/admin.html:567
 msgid "Button label"
@@ -1994,9 +1702,7 @@ msgstr "Synchronisation LLDAP en attente"
 
 #: templates/admin.html:633
 msgid "Some group updates failed earlier and are waiting to be retried."
-msgstr ""
-"Certaines mises à jour de groupe ont échoué précédemment et attendent "
-"d'être relancées."
+msgstr "Certaines mises à jour de groupe ont échoué précédemment et attendent d'être relancées."
 
 #: templates/admin.html:639
 msgid "Action"
@@ -2016,9 +1722,7 @@ msgstr "Relancer la synchronisation en attente"
 
 #: templates/admin.html:668
 msgid "Dismiss all pending sync items without retrying them?"
-msgstr ""
-"Ignorer tous les éléments de synchronisation en attente sans les relancer"
-" ?"
+msgstr "Ignorer tous les éléments de synchronisation en attente sans les relancer ?"
 
 #: templates/admin.html:670
 msgid "Dismiss all"
@@ -2029,14 +1733,8 @@ msgid "New stub group"
 msgstr "Nouveau groupe virtuel"
 
 #: templates/admin.html:677
-msgid ""
-"Bundle multiple real LLDAP groups together. Stub groups do not exist in "
-"LLDAP and have no links of their own — links always come from the real "
-"groups inside them."
-msgstr ""
-"Regroupe plusieurs vrais groupes LLDAP. Les groupes virtuels n'existent "
-"pas dans LLDAP et n'ont pas de liens propres : les liens proviennent "
-"toujours des vrais groupes qu'ils contiennent."
+msgid "Bundle multiple real LLDAP groups together. Stub groups do not exist in LLDAP and have no links of their own: links always come from the real groups inside them."
+msgstr "Regroupe plusieurs vrais groupes LLDAP. Les groupes virtuels n'existent pas dans LLDAP et n'ont pas de liens propres : les liens proviennent toujours des vrais groupes qu'ils contiennent."
 
 #: templates/admin.html:683
 msgid "e.g. Home Users"
@@ -2051,12 +1749,8 @@ msgid "e.g. Family access bundle"
 msgstr "ex. Accès famille"
 
 #: templates/admin.html:712
-msgid ""
-"LLDAP could not be reached. You can still create the stub group and "
-"assign groups later."
-msgstr ""
-"LLDAP est injoignable. Tu peux quand même créer le groupe virtuel et "
-"associer des groupes plus tard."
+msgid "LLDAP could not be reached. You can still create the stub group and assign groups later."
+msgstr "LLDAP est injoignable. Tu peux quand même créer le groupe virtuel et associer des groupes plus tard."
 
 #: templates/admin.html:715
 msgid "Create stub group"
@@ -2083,12 +1777,8 @@ msgid "Back to Stub groups"
 msgstr "Retour aux groupes virtuels"
 
 #: templates/admin.html:789
-msgid ""
-"Some real groups in this stub no longer exist in LLDAP and will be "
-"removed on the next save."
-msgstr ""
-"Certains vrais groupes de ce groupe virtuel n'existent plus dans LLDAP et"
-" seront retirés au prochain enregistrement."
+msgid "Some real groups in this stub no longer exist in LLDAP and will be removed on the next save."
+msgstr "Certains vrais groupes de ce groupe virtuel n'existent plus dans LLDAP et seront retirés au prochain enregistrement."
 
 #: templates/admin.html:795
 msgid "Some members in this stub no longer exist in LLDAP."
@@ -2105,12 +1795,8 @@ msgstr "Aperçu des modifications"
 
 #: templates/admin.html:803
 #, python-format
-msgid ""
-"Will add %(add)s group assignment(s) and remove %(rem)s group "
-"assignment(s) in LLDAP."
-msgstr ""
-"Va ajouter %(add)s attribution(s) de groupe et retirer %(rem)s "
-"attribution(s) de groupe dans LLDAP."
+msgid "Will add %(add)s group assignment(s) and remove %(rem)s group assignment(s) in LLDAP."
+msgstr "Va ajouter %(add)s attribution(s) de groupe et retirer %(rem)s attribution(s) de groupe dans LLDAP."
 
 #: templates/admin.html:807
 msgid "Will add:"
@@ -2219,9 +1905,7 @@ msgstr "Liens de services dérivés"
 
 #: templates/admin.html:973
 msgid "Automatically collected from the real LLDAP groups inside this stub group."
-msgstr ""
-"Collectés automatiquement à partir des vrais groupes LLDAP contenus dans "
-"ce groupe virtuel."
+msgstr "Collectés automatiquement à partir des vrais groupes LLDAP contenus dans ce groupe virtuel."
 
 #: templates/admin.html:984
 msgid "No service links derived yet."
@@ -2232,13 +1916,8 @@ msgid "Stub group settings"
 msgstr "Paramètres du groupe virtuel"
 
 #: templates/admin.html:1011
-msgid ""
-"Deleting this stub group strips its unique real LLDAP groups from its "
-"members (keeping any group still granted by another stub group)."
-msgstr ""
-"La suppression de ce groupe virtuel retire ses vrais groupes LLDAP "
-"exclusifs de ses membres (en conservant tout groupe encore accordé par un"
-" autre groupe virtuel)."
+msgid "Deleting this stub group strips its unique real LLDAP groups from its members (keeping any group still granted by another stub group)."
+msgstr "La suppression de ce groupe virtuel retire ses vrais groupes LLDAP exclusifs de ses membres (en conservant tout groupe encore accordé par un autre groupe virtuel)."
 
 #: templates/admin.html:1012
 msgid "Preview & delete stub group"
@@ -2322,9 +2001,7 @@ msgstr "Suivant"
 #: templates/admin.html:1121
 #, python-format
 msgid "The audit log is empty: no event has been recorded in %(path)s yet."
-msgstr ""
-"Le journal d'audit est vide : aucun événement n'a encore été enregistré "
-"dans %(path)s."
+msgstr "Le journal d'audit est vide : aucun événement n'a encore été enregistré dans %(path)s."
 
 #: templates/admin.html:1123
 msgid "No entry matches these filters."
@@ -2347,21 +2024,12 @@ msgid "to complete"
 msgstr "à compléter"
 
 #: templates/admin.html:1140
-msgid ""
-"SMTP settings used for this test (the ones actually applied, not "
-"necessarily the form below):"
-msgstr ""
-"Réglages SMTP utilisés pour ce test (ceux réellement appliqués, pas "
-"forcément ceux du formulaire ci-dessous) :"
+msgid "SMTP settings used for this test (the ones actually applied, not necessarily the form below):"
+msgstr "Réglages SMTP utilisés pour ce test (ceux réellement appliqués, pas forcément ceux du formulaire ci-dessous) :"
 
 #: templates/admin.html:1144
-msgid ""
-"The applied SMTP settings are shown above (host, port, security, user, "
-"sender); no password is written in the logs."
-msgstr ""
-"Les réglages SMTP appliqués sont affichés ci-dessus (hôte, port, "
-"sécurité, utilisateur, expéditeur) ; aucun mot de passe n'est écrit dans "
-"les journaux."
+msgid "The applied SMTP settings are shown above (host, port, security, user, sender); no password is written in the logs."
+msgstr "Les réglages SMTP appliqués sont affichés ci-dessus (hôte, port, sécurité, utilisateur, expéditeur) ; aucun mot de passe n'est écrit dans les journaux."
 
 #: templates/admin.html:1150 templates/admin.html:1733
 msgid "Save configuration"
@@ -2416,12 +2084,8 @@ msgid "Same as app language"
 msgstr "Identique à la langue de l'application"
 
 #: templates/admin.html:1191
-msgid ""
-"Default language of emails sent by the portal. Can be overridden per "
-"invitation."
-msgstr ""
-"Langue par défaut des courriels envoyés par le portail. Peut être "
-"modifiée par invitation."
+msgid "Default language of emails sent by the portal. Can be overridden per invitation."
+msgstr "Langue par défaut des courriels envoyés par le portail. Peut être modifiée par invitation."
 
 #: templates/admin.html:1194
 msgid "Logo URL"
@@ -2429,23 +2093,15 @@ msgstr "URL du logo"
 
 #: templates/admin.html:1197
 msgid "Optional. Image shown at the top of the pages. Leave empty for no logo."
-msgstr ""
-"Facultatif. Image affichée en haut des pages. Laisser vide pour ne pas "
-"afficher de logo."
+msgstr "Facultatif. Image affichée en haut des pages. Laisser vide pour ne pas afficher de logo."
 
 #: templates/admin.html:1200
 msgid "Default link after signup"
 msgstr "Lien par défaut après l'inscription"
 
 #: templates/admin.html:1203
-msgid ""
-"Button shown once the account is created, when none of the person's "
-"groups has its own link (Groups page). Empty: the sign-in page link is "
-"used, if set."
-msgstr ""
-"Bouton affiché une fois le compte créé, quand aucun des groupes de la "
-"personne n'a son propre lien (page Groupes). Vide : le lien de la page de"
-" connexion est utilisé, s'il est défini."
+msgid "Button shown once the account is created, when none of the person's groups has its own link (Groups page). Empty: the sign-in page link is used, if set."
+msgstr "Bouton affiché une fois le compte créé, quand aucun des groupes de la personne n'a son propre lien (page Groupes). Vide : le lien de la page de connexion est utilisé, s'il est défini."
 
 #: templates/admin.html:1206
 msgid "Button name"
@@ -2473,26 +2129,16 @@ msgid "Button outline colour"
 msgstr "Couleur du contour des boutons"
 
 #: templates/admin.html:1219
-msgid ""
-"Colour of buttons, links and focus outlines on all pages and in the "
-"administration."
-msgstr ""
-"Couleur des boutons, liens et contours de focus, sur toutes les pages et "
-"dans l'administration."
+msgid "Colour of buttons, links and focus outlines on all pages and in the administration."
+msgstr "Couleur des boutons, liens et contours de focus, sur toutes les pages et dans l'administration."
 
 #: templates/admin.html:1225
 msgid "Public access"
 msgstr "Accès public"
 
 #: templates/admin.html:1231
-msgid ""
-"Used to build invitation links. Optional: leave empty for local access "
-"(http://localhost:8080 or http://&lt;ip&gt;:8080); invitation links will "
-"then use the address the visitor used."
-msgstr ""
-"Sert à construire les liens d'invitation. Facultatif : laisser vide pour "
-"un accès local (http://localhost:8080 ou http://&lt;ip&gt;:8080) ; les "
-"liens d'invitation reprendront alors l'adresse utilisée par le visiteur."
+msgid "Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://&lt;ip&gt;:8080); invitation links will then use the address the visitor used."
+msgstr "Sert à construire les liens d'invitation. Facultatif : laisser vide pour un accès local (http://localhost:8080 ou http://&lt;ip&gt;:8080) ; les liens d'invitation reprendront alors l'adresse utilisée par le visiteur."
 
 #: templates/admin.html:1235
 msgid "Reverse proxy"
@@ -2507,24 +2153,16 @@ msgid "Trusted proxies"
 msgstr "Proxys de confiance"
 
 #: templates/admin.html:1241
-msgid ""
-"Networks allowed to report the visitor's real address and HTTPS scheme (X"
-"-Forwarded-Proto, Host) from Cloudflare or a reverse proxy."
-msgstr ""
-"Réseaux autorisés à transmettre la vraie adresse du visiteur et le schéma"
-" HTTPS (X-Forwarded-Proto, Host) depuis Cloudflare ou un proxy inverse."
+msgid "Networks allowed to report the visitor's real address and HTTPS scheme (X-Forwarded-Proto, Host) from Cloudflare or a reverse proxy."
+msgstr "Réseaux autorisés à transmettre la vraie adresse du visiteur et le schéma HTTPS (X-Forwarded-Proto, Host) depuis Cloudflare ou un proxy inverse."
 
 #: templates/admin.html:1248 templates/admin.html:1251
 msgid "SMTP server"
 msgstr "Serveur SMTP"
 
 #: templates/admin.html:1267
-msgid ""
-"Leave empty or change the security: the standard port of the chosen mode "
-"is used (587 STARTTLS, 465 SSL, 25 none)."
-msgstr ""
-"Laisser vide ou changer la sécurité : le port standard du mode choisi est"
-" pris (587 STARTTLS, 465 SSL, 25 aucune)."
+msgid "Leave empty or change the security: the standard port of the chosen mode is used (587 STARTTLS, 465 SSL, 25 none)."
+msgstr "Laisser vide ou changer la sécurité : le port standard du mode choisi est pris (587 STARTTLS, 465 SSL, 25 aucune)."
 
 #: templates/admin.html:1270
 msgid "SMTP user"
@@ -2598,18 +2236,12 @@ msgstr "Courriel de code : texte"
 
 #: templates/admin.html:1315
 #, python-brace-format
-msgid ""
-"Variables: {name} (user), {app} (service name), {code} (verification "
-"code)."
-msgstr ""
-"Variables : {name} (utilisateur), {app} (nom du service), {code} (code de"
-" vérification)."
+msgid "Variables: {name} (user), {app} (service name), {code} (verification code)."
+msgstr "Variables : {name} (utilisateur), {app} (nom du service), {code} (code de vérification)."
 
 #: templates/admin.html:1315
 msgid "The code is always shown in the email, the validity sentence is kept."
-msgstr ""
-"Le code est toujours affiché dans le courriel, la phrase de validité est "
-"conservée."
+msgstr "Le code est toujours affiché dans le courriel, la phrase de validité est conservée."
 
 #: templates/admin.html:1320
 msgid "Welcome email"
@@ -2620,12 +2252,8 @@ msgid "Send a welcome email after signup"
 msgstr "Envoyer un email de bienvenue après l'inscription"
 
 #: templates/admin.html:1326
-msgid ""
-"Contains the username and the links to the person's services, never the "
-"password."
-msgstr ""
-"Contient le nom d'utilisateur et les liens vers les services de la "
-"personne, jamais le mot de passe."
+msgid "Contains the username and the links to the person's services, never the password."
+msgstr "Contient le nom d'utilisateur et les liens vers les services de la personne, jamais le mot de passe."
 
 #: templates/admin.html:1331
 msgid "Welcome email: subject"
@@ -2645,9 +2273,7 @@ msgstr "Variables : {name} (utilisateur), {app} (nom du service)."
 
 #: templates/admin.html:1339
 msgid "The service buttons and username reminder are always added."
-msgstr ""
-"Les boutons de service et le rappel du nom d'utilisateur sont toujours "
-"ajoutés."
+msgstr "Les boutons de service et le rappel du nom d'utilisateur sont toujours ajoutés."
 
 #: templates/admin.html:1345
 msgid "Access & service change emails"
@@ -2655,30 +2281,19 @@ msgstr "Courriels de changement d'accès et de services"
 
 #: templates/admin.html:1350
 msgid "Notify users when their groups or service links change"
-msgstr ""
-"Avertir les utilisateurs lorsque leurs groupes ou liens de service "
-"changent"
+msgstr "Avertir les utilisateurs lorsque leurs groupes ou liens de service changent"
 
 #: templates/admin.html:1351
-msgid ""
-"Sends a summary of added, updated, or removed groups and services to all "
-"affected LLDAP users."
-msgstr ""
-"Envoie un récapitulatif des groupes et services ajoutés, modifiés ou "
-"retirés à tous les utilisateurs LLDAP concernés."
+msgid "Sends a summary of added, updated, or removed groups and services to all affected LLDAP users."
+msgstr "Envoie un récapitulatif des groupes et services ajoutés, modifiés ou retirés à tous les utilisateurs LLDAP concernés."
 
 #: templates/admin.html:1356
 msgid "Delay before sending (s)"
 msgstr "Délai avant l'envoi (s)"
 
 #: templates/admin.html:1359
-msgid ""
-"Changes made within this window are combined into a single email so edits"
-" don't spam users. Set to 0 to send right away."
-msgstr ""
-"Les modifications effectuées pendant cette période sont regroupées dans "
-"un seul courriel pour éviter d'envoyer trop de messages. Mets 0 pour "
-"envoyer immédiatement."
+msgid "Changes made within this window are combined into a single email so edits don't spam users. Set to 0 to send right away."
+msgstr "Les modifications effectuées pendant cette période sont regroupées dans un seul courriel pour éviter d'envoyer trop de messages. Mets 0 pour envoyer immédiatement."
 
 #: templates/admin.html:1363
 msgid "Combined email: subject"
@@ -2690,29 +2305,19 @@ msgstr "Courriel combiné : texte"
 
 #: templates/admin.html:1371
 msgid "Used when more than one change type is combined into one email."
-msgstr ""
-"Utilisé lorsque plusieurs types de modifications sont regroupés dans un "
-"seul courriel."
+msgstr "Utilisé lorsque plusieurs types de modifications sont regroupés dans un seul courriel."
 
 #: templates/admin.html:1371
-msgid ""
-"The list of changes, current service buttons, and username reminder are "
-"always added."
-msgstr ""
-"La liste des modifications, les boutons de service actuels et le rappel "
-"du nom d'utilisateur sont toujours ajoutés."
+msgid "The list of changes, current service buttons, and username reminder are always added."
+msgstr "La liste des modifications, les boutons de service actuels et le rappel du nom d'utilisateur sont toujours ajoutés."
 
 #: templates/admin.html:1375
 msgid "Per-change-type emails"
 msgstr "Courriels par type de modification"
 
 #: templates/admin.html:1376
-msgid ""
-"Used when only one type of change happens within the delay window. Turn a"
-" type off to skip notifying users about it."
-msgstr ""
-"Utilisé lorsqu'un seul type de modification a lieu pendant le délai. "
-"Désactive un type pour ne pas avertir les utilisateurs."
+msgid "Used when only one type of change happens within the delay window. Turn a type off to skip notifying users about it."
+msgstr "Utilisé lorsqu'un seul type de modification a lieu pendant le délai. Désactive un type pour ne pas avertir les utilisateurs."
 
 #: templates/admin.html:1378
 msgid "When a user is added to a group"
@@ -2811,32 +2416,16 @@ msgid "GraphQL URL"
 msgstr "URL GraphQL"
 
 #: templates/admin.html:1521
-msgid ""
-"LLDAP web interface (HTTP, port 17170 by default), <strong>not</strong> "
-"the LDAP URL. The LDAP API can only read the directory and change a "
-"password, so the application creates the account here, adds it to the "
-"groups defined under “Roles”, and deletes it if a step fails. Enter the "
-"address as the container sees it (e.g. http://lldap:17170 in Docker)."
-msgstr ""
-"Interface web de LLDAP (HTTP, port 17170 par défaut), "
-"<strong>pas</strong> l'URL LDAP. L'API LDAP ne sait que lire l'annuaire "
-"et changer un mot de passe : c'est donc par ici que l'application crée le"
-" compte, l'ajoute aux groupes définis dans « Rôles », et le supprime en "
-"cas d'échec. Renseigne l'adresse telle que le conteneur la voit (ex. "
-"http://lldap:17170 en Docker)."
+msgid "LLDAP web interface (HTTP, port 17170 by default), <strong>not</strong> the LDAP URL. The LDAP API can only read the directory and change a password, so the application creates the account here, adds it to the groups defined under “Roles”, and deletes it if a step fails. Enter the address as the container sees it (e.g. http://lldap:17170 in Docker)."
+msgstr "Interface web de LLDAP (HTTP, port 17170 par défaut), <strong>pas</strong> l'URL LDAP. L'API LDAP ne sait que lire l'annuaire et changer un mot de passe : c'est donc par ici que l'application crée le compte, l'ajoute aux groupes définis dans « Rôles », et le supprime en cas d'échec. Renseigne l'adresse telle que le conteneur la voit (ex. http://lldap:17170 en Docker)."
 
 #: templates/admin.html:1524
 msgid "LLDAP public URL (optional)"
 msgstr "URL publique de LLDAP (optionnel)"
 
 #: templates/admin.html:1527
-msgid ""
-"Address you open in your browser to reach LLDAP. Used for the LLDAP links"
-" on the Accounts and Groups pages. Empty: no link is shown."
-msgstr ""
-"Adresse que tu ouvres dans ton navigateur pour accéder à LLDAP. Utilisée "
-"pour les liens vers LLDAP des pages Comptes et Groupes. Vide : aucun lien"
-" n'est affiché."
+msgid "Address you open in your browser to reach LLDAP. Used for the LLDAP links on the Accounts and Groups pages. Empty: no link is shown."
+msgstr "Adresse que tu ouvres dans ton navigateur pour accéder à LLDAP. Utilisée pour les liens vers LLDAP des pages Comptes et Groupes. Vide : aucun lien n'est affiché."
 
 #: templates/admin.html:1530
 msgid "Technical account"
@@ -2855,47 +2444,24 @@ msgid "Directory sync interval (s)"
 msgstr "Intervalle de synchronisation de l'annuaire (s)"
 
 #: templates/admin.html:1546
-msgid ""
-"How often the portal checks LLDAP in the background for deleted users or "
-"groups. Minimum 1 second."
-msgstr ""
-"Fréquence à laquelle le portail vérifie en arrière-plan les utilisateurs "
-"ou groupes supprimés dans LLDAP. Minimum 1 seconde."
+msgid "How often the portal checks LLDAP in the background for deleted users or groups. Minimum 1 second."
+msgstr "Fréquence à laquelle le portail vérifie en arrière-plan les utilisateurs ou groupes supprimés dans LLDAP. Minimum 1 seconde."
 
 #: templates/admin.html:1549
-msgid ""
-"Changing the LDAP or GraphQL address asks you to type the related "
-"passwords again, so saved passwords are never sent to a new server."
-msgstr ""
-"Changer l'adresse LDAP ou GraphQL demande de retaper les mots de passe "
-"associés : les mots de passe enregistrés ne sont jamais envoyés à un "
-"nouveau serveur."
+msgid "Changing the LDAP or GraphQL address asks you to type the related passwords again, so saved passwords are never sent to a new server."
+msgstr "Changer l'adresse LDAP ou GraphQL demande de retaper les mots de passe associés : les mots de passe enregistrés ne sont jamais envoyés à un nouveau serveur."
 
 #: templates/admin.html:1556
-msgid ""
-"If your identity provider (for example Authelia, Authentik, or Keycloak) "
-"already handles password resets, you can leave this turned off."
-msgstr ""
-"Si ton fournisseur d'identité (par exemple Authelia, Authentik ou "
-"Keycloak) gère déjà la réinitialisation des mots de passe, tu peux "
-"laisser cette option désactivée."
+msgid "If your identity provider (for example Authelia, Authentik, or Keycloak) already handles password resets, you can leave this turned off."
+msgstr "Si ton fournisseur d'identité (par exemple Authelia, Authentik ou Keycloak) gère déjà la réinitialisation des mots de passe, tu peux laisser cette option désactivée."
 
 #: templates/admin.html:1561
 msgid "Enable built-in password reset"
 msgstr "Activer la réinitialisation intégrée du mot de passe"
 
 #: templates/admin.html:1565
-msgid ""
-"Lets a user request, by email, a link to change their password. Uses a "
-"<strong>dedicated service account</strong> in LLDAP, with only the "
-"<code>lldap_password_manager</code> role. Password reset requires a "
-"<strong>public URL</strong> (Network section)."
-msgstr ""
-"Permet à un inscrit de demander, par courriel, un lien pour changer son "
-"mot de passe. Utilise un <strong>compte de service dédié</strong> dans "
-"LLDAP, avec le seul rôle <code>lldap_password_manager</code>. La "
-"réinitialisation exige une <strong>URL publique</strong> (section "
-"Réseau)."
+msgid "Lets a user request, by email, a link to change their password. Uses a <strong>dedicated service account</strong> in LLDAP, with only the <code>lldap_password_manager</code> role. Password reset requires a <strong>public URL</strong> (Network section)."
+msgstr "Permet à un inscrit de demander, par courriel, un lien pour changer son mot de passe. Utilise un <strong>compte de service dédié</strong> dans LLDAP, avec le seul rôle <code>lldap_password_manager</code>. La réinitialisation exige une <strong>URL publique</strong> (section Réseau)."
 
 #: templates/admin.html:1568
 msgid "Service account"
@@ -2918,20 +2484,12 @@ msgid "e.g. users, family"
 msgstr "ex. utilisateurs, famille"
 
 #: templates/admin.html:1581
-msgid ""
-"LLDAP group names, separated by commas. Only members of at least one of "
-"these groups can reset. Empty = all accounts."
-msgstr ""
-"Noms de groupes LLDAP séparés par des virgules. Seuls les membres d'au "
-"moins un de ces groupes peuvent réinitialiser. Vide = tous les comptes."
+msgid "LLDAP group names, separated by commas. Only members of at least one of these groups can reset. Empty = all accounts."
+msgstr "Noms de groupes LLDAP séparés par des virgules. Seuls les membres d'au moins un de ces groupes peuvent réinitialiser. Vide = tous les comptes."
 
 #: templates/admin.html:1581
-msgid ""
-"Members of lldap_admin, lldap_password_manager and lldap_strict_readonly "
-"are always refused."
-msgstr ""
-"Les membres de lldap_admin, lldap_password_manager et "
-"lldap_strict_readonly sont toujours refusés."
+msgid "Members of lldap_admin, lldap_password_manager and lldap_strict_readonly are always refused."
+msgstr "Les membres de lldap_admin, lldap_password_manager et lldap_strict_readonly sont toujours refusés."
 
 #: templates/admin.html:1584
 msgid "Delay between two requests (s)"
@@ -2943,9 +2501,7 @@ msgstr "Page de connexion (lien de retour)"
 
 #: templates/admin.html:1591
 msgid "Optional: “Back to sign-in” link shown on the password reset pages."
-msgstr ""
-"Facultatif : lien « Retour à la connexion » affiché sur les pages de "
-"réinitialisation."
+msgstr "Facultatif : lien « Retour à la connexion » affiché sur les pages de réinitialisation."
 
 #: templates/admin.html:1598
 msgid "Email the user when their password is changed"
@@ -2953,9 +2509,7 @@ msgstr "Avertir l'utilisateur par courriel quand son mot de passe change"
 
 #: templates/admin.html:1599
 msgid "Includes the date and IP address, with a link to react if it was not them."
-msgstr ""
-"Inclut la date et l'adresse IP, avec un lien pour réagir si ce n'était "
-"pas lui."
+msgstr "Inclut la date et l'adresse IP, avec un lien pour réagir si ce n'était pas lui."
 
 #: templates/admin.html:1603
 msgid "Password reset email: subject"
@@ -2967,19 +2521,12 @@ msgstr "Courriel de réinitialisation : texte"
 
 #: templates/admin.html:1611
 #, python-brace-format
-msgid ""
-"Leave a text empty to use the standard wording. Variables: {name} (user),"
-" {app} (service name), {url} (reset link)."
-msgstr ""
-"Laisse un texte vide pour utiliser la formulation par défaut. Variables :"
-" {name} (utilisateur), {app} (nom du service), {url} (lien de "
-"réinitialisation)."
+msgid "Leave a text empty to use the standard wording. Variables: {name} (user), {app} (service name), {url} (reset link)."
+msgstr "Laisse un texte vide pour utiliser la formulation par défaut. Variables : {name} (utilisateur), {app} (nom du service), {url} (lien de réinitialisation)."
 
 #: templates/admin.html:1611
 msgid "The reset button and the link are always added to the email."
-msgstr ""
-"Le bouton de réinitialisation et le lien sont toujours ajoutés au "
-"courriel."
+msgstr "Le bouton de réinitialisation et le lien sont toujours ajoutés au courriel."
 
 #: templates/admin.html:1620
 msgid "Anti-bot (Cloudflare Turnstile)"
@@ -3010,26 +2557,12 @@ msgid "Stays on the server; used to validate the response with Cloudflare."
 msgstr "Reste sur le serveur ; sert à valider la réponse auprès de Cloudflare."
 
 #: templates/admin.html:1637
-msgid ""
-"The widget appears on the “Forgot password” page and on the invitation "
-"form, only when <strong>both keys</strong> are filled in. To disable "
-"Turnstile, empty the site key and save."
-msgstr ""
-"Le widget s'affiche sur la page « Mot de passe oublié » et sur le "
-"formulaire d'invitation, seulement quand <strong>les deux clés</strong> "
-"sont renseignées. Pour désactiver Turnstile, vide la clé de site et "
-"enregistre."
+msgid "The widget appears on the “Forgot password” page and on the invitation form, only when <strong>both keys</strong> are filled in. To disable Turnstile, empty the site key and save."
+msgstr "Le widget s'affiche sur la page « Mot de passe oublié » et sur le formulaire d'invitation, seulement quand <strong>les deux clés</strong> sont renseignées. Pour désactiver Turnstile, vide la clé de site et enregistre."
 
 #: templates/admin.html:1638
-msgid ""
-"The service's domain name must be added to the widget's “Hostnames” on "
-"the Cloudflare side. The administration login is not protected by "
-"Turnstile, so you can always fix the keys if something goes wrong."
-msgstr ""
-"Le nom de domaine du service doit être ajouté dans les « Hostnames » du "
-"widget côté Cloudflare. La connexion à l'administration n'est pas "
-"protégée par Turnstile, pour que tu puisses toujours corriger les clés en"
-" cas de problème."
+msgid "The service's domain name must be added to the widget's “Hostnames” on the Cloudflare side. The administration login is not protected by Turnstile, so you can always fix the keys if something goes wrong."
+msgstr "Le nom de domaine du service doit être ajouté dans les « Hostnames » du widget côté Cloudflare. La connexion à l'administration n'est pas protégée par Turnstile, pour que tu puisses toujours corriger les clés en cas de problème."
 
 #: templates/admin.html:1645
 msgid "Administrator access"
@@ -3064,15 +2597,8 @@ msgid "Allow /admin from any address"
 msgstr "Autoriser /admin depuis n'importe quelle adresse"
 
 #: templates/admin.html:1681
-msgid ""
-"Off: /admin only opens from the local network (http://ip:port/admin). On:"
-" it also opens from the public URL, for everyone. Only turn it on if a "
-"Cloudflare rule or your reverse proxy already restricts /admin."
-msgstr ""
-"Désactivé : /admin s'ouvre seulement depuis le réseau local "
-"(http://ip:port/admin). Activé : il s'ouvre aussi depuis l'URL publique, "
-"pour tout le monde. Active-le seulement si une règle Cloudflare ou ton "
-"reverse proxy limite déjà l'accès à /admin."
+msgid "Off: /admin only opens from the local network (http://ip:port/admin). On: it also opens from the public URL, for everyone. Only turn it on if a Cloudflare rule or your reverse proxy already restricts /admin."
+msgstr "Désactivé : /admin s'ouvre seulement depuis le réseau local (http://ip:port/admin). Activé : il s'ouvre aussi depuis l'URL publique, pour tout le monde. Active-le seulement si une règle Cloudflare ou ton reverse proxy limite déjà l'accès à /admin."
 
 #: templates/admin.html:1685
 msgid "Sessions"
@@ -3080,13 +2606,8 @@ msgstr "Sessions"
 
 #: templates/admin.html:1686
 #, python-format
-msgid ""
-"This session started on %(since)s from %(ip)s. Sessions last one hour at "
-"most; changing the administrator password also signs out every session."
-msgstr ""
-"Cette session a commencé le %(since)s depuis %(ip)s. Une session dure une"
-" heure au maximum ; changer le mot de passe admin déconnecte aussi toutes"
-" les sessions."
+msgid "This session started on %(since)s from %(ip)s. Sessions last one hour at most; changing the administrator password also signs out every session."
+msgstr "Cette session a commencé le %(since)s depuis %(ip)s. Une session dure une heure au maximum ; changer le mot de passe admin déconnecte aussi toutes les sessions."
 
 #: templates/admin.html:1688
 msgid "Sign out every other administrator session?"
@@ -3109,13 +2630,8 @@ msgid "Send a test email"
 msgstr "Envoyer un courriel de test"
 
 #: templates/admin.html:1702
-msgid ""
-"Save the configuration first, then send a test message. The button below "
-"uses the <strong>saved</strong> settings."
-msgstr ""
-"Enregistre d'abord la configuration, puis envoie un message de test. Le "
-"bouton ci-dessous envoie le message avec les réglages "
-"<strong>enregistrés</strong>."
+msgid "Save the configuration first, then send a test message. The button below uses the <strong>saved</strong> settings."
+msgstr "Enregistre d'abord la configuration, puis envoie un message de test. Le bouton ci-dessous envoie le message avec les réglages <strong>enregistrés</strong>."
 
 #: templates/admin.html:1705
 msgid "Audit log format"
@@ -3130,12 +2646,8 @@ msgid "Text (one line per event)"
 msgstr "Texte (une ligne par événement)"
 
 #: templates/admin.html:1712
-msgid ""
-"Both formats are read by the Audit log page and by the CrowdSec parser "
-"shipped in the crowdsec/ folder of the repository."
-msgstr ""
-"Les deux formats sont lus par la page Journal d'audit et par le parser "
-"CrowdSec fourni dans le dossier crowdsec/ du dépôt."
+msgid "Both formats are read by the Audit log page and by the CrowdSec parser shipped in the crowdsec/ folder of the repository."
+msgstr "Les deux formats sont lus par la page Journal d'audit et par le parser CrowdSec fourni dans le dossier crowdsec/ du dépôt."
 
 #: templates/admin.html:1716
 msgid "Data files"
@@ -3163,37 +2675,13 @@ msgstr "absent"
 
 #: templates/admin.html:1724
 #, python-format
-msgid ""
-"Configuration saved in <code>%(path)s</code>. The administrator password "
-"is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP "
-"password, LLDAP technical account password, reset service account "
-"password and Turnstile secret key are stored <strong>in clear "
-"text</strong>: the file is mode 0600 and must stay protected."
-msgstr ""
-"Configuration enregistrée dans <code>%(path)s</code>. Le mot de passe "
-"administrateur y est conservé sous forme de <strong>condensat "
-"scrypt</strong> (non réversible), mais le mot de passe SMTP, le mot de "
-"passe du compte technique LLDAP, le mot de passe du compte de service de "
-"réinitialisation et la clé secrète Turnstile y sont stockés <strong>en "
-"clair</strong> : le fichier est en droits 0600 et doit rester protégé."
+msgid "Configuration saved in <code>%(path)s</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected."
+msgstr "Configuration enregistrée dans <code>%(path)s</code>. Le mot de passe administrateur y est conservé sous forme de <strong>condensat scrypt</strong> (non réversible), mais le mot de passe SMTP, le mot de passe du compte technique LLDAP, le mot de passe du compte de service de réinitialisation et la clé secrète Turnstile y sont stockés <strong>en clair</strong> : le fichier est en droits 0600 et doit rester protégé."
 
 #: templates/admin.html:1726
 #, python-format
-msgid ""
-"The configuration file <code>%(path)s</code> does not exist yet. Once "
-"saved, the administrator password is kept as a <strong>scrypt "
-"hash</strong> (not reversible), but the SMTP password, LLDAP technical "
-"account password, reset service account password and Turnstile secret key"
-" are stored <strong>in clear text</strong>: the file is mode 0600 and "
-"must stay protected."
-msgstr ""
-"Le fichier de configuration <code>%(path)s</code> n'existe pas encore. "
-"Une fois enregistré, le mot de passe administrateur y sera conservé sous "
-"forme de <strong>condensat scrypt</strong> (non réversible), mais le mot "
-"de passe SMTP, le mot de passe du compte technique LLDAP, le mot de passe"
-" du compte de service de réinitialisation et la clé secrète Turnstile y "
-"seront stockés <strong>en clair</strong> : le fichier sera en droits 0600"
-" et devra rester protégé."
+msgid "The configuration file <code>%(path)s</code> does not exist yet. Once saved, the administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected."
+msgstr "Le fichier de configuration <code>%(path)s</code> n'existe pas encore. Une fois enregistré, le mot de passe administrateur y sera conservé sous forme de <strong>condensat scrypt</strong> (non réversible), mais le mot de passe SMTP, le mot de passe du compte technique LLDAP, le mot de passe du compte de service de réinitialisation et la clé secrète Turnstile y seront stockés <strong>en clair</strong> : le fichier sera en droits 0600 et devra rester protégé."
 
 #: templates/admin.html:1732
 msgid "Changes apply as soon as they are saved."
@@ -3210,9 +2698,7 @@ msgstr "Entre ton mot de passe administrateur actuel pour modifier : {fields}."
 
 #: templates/admin.html:1741
 msgid "Enter your current administrator password to save these changes."
-msgstr ""
-"Entre ton mot de passe administrateur actuel pour enregistrer ces "
-"modifications."
+msgstr "Entre ton mot de passe administrateur actuel pour enregistrer ces modifications."
 
 #: templates/admin.html:1749
 msgid "Confirm and save"
@@ -3224,12 +2710,8 @@ msgstr "Mot de passe oublié ?"
 
 #: templates/forgot.html:23
 #, python-format
-msgid ""
-"Enter your email address or username and we will send you a link to reset"
-" your %(app)s password."
-msgstr ""
-"Entre ton adresse courriel ou ton nom d'utilisateur et on t'enverra un "
-"lien pour réinitialiser ton mot de passe %(app)s."
+msgid "Enter your email address or username and we will send you a link to reset your %(app)s password."
+msgstr "Entre ton adresse courriel ou ton nom d'utilisateur et on t'enverra un lien pour réinitialiser ton mot de passe %(app)s."
 
 #: templates/forgot.html:36
 msgid "Email or username"
@@ -3266,15 +2748,11 @@ msgstr ", un lien de réinitialisation est en route."
 
 #: templates/forgot_sent.html:40
 msgid "The link is valid for <strong>24 hours</strong> and works only once."
-msgstr ""
-"Le lien est valide <strong>24 heures</strong> et ne fonctionne qu'une "
-"fois."
+msgstr "Le lien est valide <strong>24 heures</strong> et ne fonctionne qu'une fois."
 
 #: templates/forgot_sent.html:41
 msgid "Nothing after a few minutes? Check your <strong>spam</strong> folder."
-msgstr ""
-"Rien après quelques minutes ? Vérifie tes <strong>courriels "
-"indésirables</strong>."
+msgstr "Rien après quelques minutes ? Vérifie tes <strong>courriels indésirables</strong>."
 
 #: templates/forgot_sent.html:42
 msgid "Only the most recent link works if you ask more than once."
@@ -3315,12 +2793,8 @@ msgid "Invalid invitation"
 msgstr "Invitation invalide"
 
 #: templates/invite.html:48
-msgid ""
-"3 to 32 characters: lowercase letters, digits, dot, hyphen or underscore."
-" You will use it to sign in."
-msgstr ""
-"3 à 32 caractères : lettres minuscules, chiffres, point, tiret ou tiret "
-"bas. C'est avec lui que tu te connecteras."
+msgid "3 to 32 characters: lowercase letters, digits, dot, hyphen or underscore. You will use it to sign in."
+msgstr "3 à 32 caractères : lettres minuscules, chiffres, point, tiret ou tiret bas. C'est avec lui que tu te connecteras."
 
 #: templates/invite.html:52
 msgid "Email address"
@@ -3336,12 +2810,8 @@ msgstr "Créer mon compte"
 
 #: templates/invite.html:78
 #, python-format
-msgid ""
-"We sent a 6-digit code to <strong>%(email)s</strong>. It is valid for 10 "
-"minutes."
-msgstr ""
-"On a envoyé un code à 6 chiffres à <strong>%(email)s</strong>. Il est "
-"valide 10 minutes."
+msgid "We sent a 6-digit code to <strong>%(email)s</strong>. It is valid for 10 minutes."
+msgstr "On a envoyé un code à 6 chiffres à <strong>%(email)s</strong>. Il est valide 10 minutes."
 
 #: templates/invite.html:87
 msgid "Verify"
@@ -3369,36 +2839,24 @@ msgid "You're all set"
 msgstr "C'est fait"
 
 #: templates/invite.html:110
-msgid ""
-"Your account has been created. Sign in with this username and the "
-"password you chose:"
-msgstr ""
-"Ton compte est créé. Connecte-toi avec ce nom d'utilisateur et le mot de "
-"passe que tu as choisi :"
+msgid "Your account has been created. Sign in with this username and the password you chose:"
+msgstr "Ton compte est créé. Connecte-toi avec ce nom d'utilisateur et le mot de passe que tu as choisi :"
 
 #: templates/invite.html:114
 msgid "Continue"
 msgstr "Continuer"
 
 #: templates/invite.html:123
-msgid ""
-"Check that the folder <code>./data</code> exists and belongs to the right"
-" user:"
-msgstr ""
-"Vérifie que le dossier <code>./data</code> existe et appartient au bon "
-"utilisateur :"
+msgid "Check that the folder <code>./data</code> exists and belongs to the right user:"
+msgstr "Vérifie que le dossier <code>./data</code> existe et appartient au bon utilisateur :"
 
 #: templates/invite.html:130
 msgid "This invitation is no longer valid"
 msgstr "Cette invitation n'est plus valide"
 
 #: templates/invite.html:131
-msgid ""
-"It has expired, was revoked, has used all its uses, or the process has "
-"ended. Ask for a new invitation."
-msgstr ""
-"Elle a expiré, a été révoquée, a épuisé ses utilisations, ou la démarche "
-"a pris fin. Demande une nouvelle invitation."
+msgid "It has expired, was revoked, has used all its uses, or the process has ended. Ask for a new invitation."
+msgstr "Elle a expiré, a été révoquée, a épuisé ses utilisations, ou la démarche a pris fin. Demande une nouvelle invitation."
 
 #: templates/reset.html:7 templates/reset.html:23 templates/reset.html:43
 msgid "New password"
@@ -3422,98 +2880,37 @@ msgid "You can now sign in with your new password."
 msgstr "Tu peux maintenant te connecter avec ton nouveau mot de passe."
 
 #: templates/reset.html:56
-msgid ""
-"A confirmation email has been sent to you. If you did not make this "
-"change, contact the administrator right away."
-msgstr ""
-"Un courriel de confirmation t'a été envoyé. Si ce n'est pas toi qui as "
-"fait ce changement, contacte l'administrateur tout de suite."
+msgid "A confirmation email has been sent to you. If you did not make this change, contact the administrator right away."
+msgstr "Un courriel de confirmation t'a été envoyé. Si ce n'est pas toi qui as fait ce changement, contacte l'administrateur tout de suite."
 
 #: templates/reset.html:69
-msgid ""
-"It has expired (links last 24 hours), has already been used, or a newer "
-"link was sent. Request a new one: it only takes a minute."
-msgstr ""
-"Il a expiré (un lien dure 24 heures), a déjà été utilisé, ou un lien plus"
-" récent a été envoyé. Demandes-en un nouveau : ça prend une minute."
+msgid "It has expired (links last 24 hours), has already been used, or a newer link was sent. Request a new one: it only takes a minute."
+msgstr "Il a expiré (un lien dure 24 heures), a déjà été utilisé, ou un lien plus récent a été envoyé. Demandes-en un nouveau : ça prend une minute."
 
 #: templates/reset.html:70
 msgid "Request a new link"
 msgstr "Demander un nouveau lien"
 
-#~ msgid ""
-#~ "Temporary authentication failure on the "
-#~ "server side: try again, and check "
-#~ "that the account is not locked."
-#~ msgstr ""
-#~ "Échec d'authentification temporaire côté "
-#~ "serveur : réessaie, et vérifie que "
-#~ "le compte n'est pas verrouillé."
+#~ msgid "Temporary authentication failure on the server side: try again, and check that the account is not locked."
+#~ msgstr "Échec d'authentification temporaire côté serveur : réessaie, et vérifie que le compte n'est pas verrouillé."
 
-#~ msgid ""
-#~ "The server requires authentication before "
-#~ "sending: fill in the SMTP user and"
-#~ " password."
-#~ msgstr ""
-#~ "Le serveur exige une authentification "
-#~ "avant l'envoi : renseigne l'utilisateur "
-#~ "et le mot de passe SMTP."
+#~ msgid "The server requires authentication before sending: fill in the SMTP user and password."
+#~ msgstr "Le serveur exige une authentification avant l'envoi : renseigne l'utilisateur et le mot de passe SMTP."
 
-#~ msgid ""
-#~ "The server refuses the authentication "
-#~ "method offered: it requires an app "
-#~ "password (or a stronger mechanism)."
-#~ msgstr ""
-#~ "Le serveur refuse la méthode "
-#~ "d'authentification proposée : il exige "
-#~ "un mot de passe d'application (ou "
-#~ "un mécanisme plus fort)."
+#~ msgid "The server refuses the authentication method offered: it requires an app password (or a stronger mechanism)."
+#~ msgstr "Le serveur refuse la méthode d'authentification proposée : il exige un mot de passe d'application (ou un mécanisme plus fort)."
 
-#~ msgid ""
-#~ "Credentials refused: the SMTP user or"
-#~ " password is incorrect. Gmail, Outlook "
-#~ "and Yahoo usually require an app "
-#~ "password (16 characters, copied without "
-#~ "spaces), not the account password."
-#~ msgstr ""
-#~ "Identifiants refusés : l'utilisateur ou "
-#~ "le mot de passe SMTP est "
-#~ "incorrect. Gmail, Outlook et Yahoo "
-#~ "demandent en général un mot de "
-#~ "passe d'application (16 caractères, à "
-#~ "recopier sans espaces) et non le "
-#~ "mot de passe du compte."
+#~ msgid "Credentials refused: the SMTP user or password is incorrect. Gmail, Outlook and Yahoo usually require an app password (16 characters, copied without spaces), not the account password."
+#~ msgstr "Identifiants refusés : l'utilisateur ou le mot de passe SMTP est incorrect. Gmail, Outlook et Yahoo demandent en général un mot de passe d'application (16 caractères, à recopier sans espaces) et non le mot de passe du compte."
 
-#~ msgid ""
-#~ "The server refused the encrypted "
-#~ "credentials: enable STARTTLS (port 587) "
-#~ "or SSL (port 465)."
-#~ msgstr ""
-#~ "Le serveur a refusé les identifiants "
-#~ "chiffrés : active STARTTLS (port 587)"
-#~ " ou SSL (port 465)."
+#~ msgid "The server refused the encrypted credentials: enable STARTTLS (port 587) or SSL (port 465)."
+#~ msgstr "Le serveur a refusé les identifiants chiffrés : active STARTTLS (port 587) ou SSL (port 465)."
 
-#~ msgid ""
-#~ "The server refuses the sender address:"
-#~ " it must belong to the domain "
-#~ "of the SMTP account."
-#~ msgstr ""
-#~ "Le serveur refuse l'adresse d'expédition "
-#~ ": elle doit appartenir au domaine "
-#~ "du compte SMTP."
+#~ msgid "The server refuses the sender address: it must belong to the domain of the SMTP account."
+#~ msgstr "Le serveur refuse l'adresse d'expédition : elle doit appartenir au domaine du compte SMTP."
 
-#~ msgid ""
-#~ "Encrypted connection refused: check the "
-#~ "chosen security (STARTTLS on port 587,"
-#~ " SSL on 465). Choosing SSL on a"
-#~ " plain port causes exactly this "
-#~ "message."
-#~ msgstr ""
-#~ "Connexion chiffrée refusée : vérifie la"
-#~ " sécurité choisie (STARTTLS sur le "
-#~ "port 587, SSL sur 465). Choisir "
-#~ "SSL sur un port en clair provoque"
-#~ " exactement ce message."
+#~ msgid "Encrypted connection refused: check the chosen security (STARTTLS on port 587, SSL on 465). Choosing SSL on a plain port causes exactly this message."
+#~ msgstr "Connexion chiffrée refusée : vérifie la sécurité choisie (STARTTLS sur le port 587, SSL sur 465). Choisir SSL sur un port en clair provoque exactement ce message."
 
 #~ msgid "Group memberships for %(user)s"
 #~ msgstr "Groupes de %(user)s"

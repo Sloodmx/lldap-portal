@@ -189,6 +189,14 @@ def sync_groups(force: bool = False, groups: list = None, users: list = None):
                     })
 
         prev = read_groups_snapshot()
+        if prev and not curr_snapshot:
+            # An empty answer is far more likely a glitch than every group being deleted.
+            logging.getLogger("app").warning("groups sync skipped: LLDAP returned no group")
+            return None
+        # Save first: if this fails, notifying now would notify again on every poll.
+        if curr_snapshot != prev and not write_groups_snapshot(curr_snapshot):
+            return None
+        _groups_synced_at = now
         gone = []
         notified = 0
         gone_labels = []
@@ -218,13 +226,14 @@ def sync_groups(force: bool = False, groups: list = None, users: list = None):
                             continue
                         _access_notify.queue_user_groups_change(live["username"], email, [], [label])
                         notified += 1
-                remove_group_meta(gone)
-                _stub_groups.prune_deleted_groups(gone)
+                for prune in (remove_group_meta, _stub_groups.prune_deleted_groups):
+                    try:
+                        prune(gone)
+                    except DataDirError as e:
+                        logging.getLogger("app").warning("deleted groups not pruned: %s", e)
                 audit("group_sync", "removed", "-", count=len(gone),
                       groups=",".join(gone_labels)[:250], notified=notified)
 
-        write_groups_snapshot(curr_snapshot)
-        _groups_synced_at = now
         return len(gone)
 
 
@@ -279,6 +288,8 @@ def start_directory_poller() -> bool:
         t.start()
         _poller_thread = t
         return True
+
+
 REMOVE_FROM_GROUP = ("mutation($u: String!, $g: Int!) "
                      "{ removeUserFromGroup(userId: $u, groupId: $g) { __typename } }")
 

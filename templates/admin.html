@@ -211,7 +211,7 @@
               {% for inv in invites %}
               <tr>
                 <td>
-                  <strong>{{ inv.name or "—" }}</strong>
+                  <strong>{{ inv.name or "-" }}</strong>
                   {% if inv.accounts %}
                   <span class="sub">{{ _("Accounts:") }}
                     {% for u in inv.accounts %}<a class="mono" href="{{ url_for('admin_accounts') }}#acc-{{ u }}">{{ u }}</a>{{ ", " if not loop.last }}{% endfor %}
@@ -364,7 +364,7 @@
         <div><dt>{{ _("Username") }}</dt><dd class="mono">{{ acc.username }}</dd></div>
         {% if acc.uuid %}<div><dt>{{ _("UUID") }}</dt><dd class="mono">{{ acc.uuid }}</dd></div>{% endif %}
         {% if acc.display_name %}<div><dt>{{ _("Display name") }}</dt><dd>{{ acc.display_name }}</dd></div>{% endif %}
-        <div><dt>{{ _("Email") }}</dt><dd>{{ acc.email or "—" }}</dd></div>
+        <div><dt>{{ _("Email") }}</dt><dd>{{ acc.email or "-" }}</dd></div>
         <div><dt>{{ _("Groups") }}</dt><dd>{{ acc.apps }}</dd></div>
         <div><dt>{{ _("Created") }}</dt><dd>{{ acc.created }}</dd></div>
       </dl>
@@ -393,7 +393,7 @@
                    {{ 'checked' if s.member }}>
             <span>
               <strong>{{ s.name }}</strong>
-              {% if s.group_names %}<span class="hint"> — {{ _("includes: %(groups)s", groups=s.group_names|join(', ')) }}</span>{% endif %}
+              {% if s.group_names %}<span class="hint">{{ _("includes: %(groups)s", groups=s.group_names|join(', ')) }}</span>{% endif %}
             </span>
           </label>
           {% endfor %}
@@ -483,7 +483,7 @@
             {% for g in groups %}
             <tr id="grp-{{ g.uuid }}">
               <td class="mono">{{ g.name }}</td>
-              <td>{{ g.label or "—" }}</td>
+              <td>{{ g.label or "-" }}</td>
               <td>{{ g.members }}</td>
               <td>{{ g.links_count }}</td>
               <td>
@@ -602,7 +602,7 @@
                 <span class="sub">{{ m.display_name }}</span>
                 {% endif %}
               </td>
-              <td>{{ m.email or "—" }}</td>
+              <td>{{ m.email or "-" }}</td>
               <td class="actions">
                 {% if m.uuid %}
                 <a class="btn btn--ghost btn--small" href="{{ url_for('admin_account_detail', user_uuid=m.uuid) }}">{{ _("Manage") }}</a>
@@ -674,7 +674,7 @@
     {% endif %}
     <section class="panel stub-section-gap">
       <h2 class="panel-title">{{ _("New stub group") }}</h2>
-      <p class="hint">{{ _("Bundle multiple real LLDAP groups together. Stub groups do not exist in LLDAP and have no links of their own — links always come from the real groups inside them.") }}</p>
+      <p class="hint">{{ _("Bundle multiple real LLDAP groups together. Stub groups do not exist in LLDAP and have no links of their own: links always come from the real groups inside them.") }}</p>
       <form method="POST" action="{{ url_for('admin_stub_group_create') }}" class="stack">
         <div class="stub-create-grid">
           <div class="field">
@@ -753,7 +753,7 @@
                   <span class="tag tag--more">+{{ s.group_names|length - 3 }}</span>
                   {% endif %}
                 </div>
-                {% else %}—{% endif %}
+                {% else %}-{% endif %}
               </td>
               <td><span class="tag">{{ s.members|length }}</span></td>
               <td><span class="tag">{{ s.derived_links|length }}</span></td>
@@ -826,7 +826,7 @@
         <li>
           <code class="mono">{{ sk.username }}</code>
           {% if sk.group_name %}<code class="mono">{{ sk.group_name }}</code>{% endif %}
-          — {% if sk.reason == 'kept_by_other' %}{{ _("kept by another stub group: %(names)s", names=sk.other_stubs|join(', ')) }}{% elif sk.reason == 'protected' %}{{ _("protected account") }}{% elif sk.reason == 'group_deleted' %}{{ _("deleted in LLDAP") }}{% else %}{{ _("user deleted in LLDAP") }}{% endif %}
+          : {% if sk.reason == 'kept_by_other' %}{{ _("kept by another stub group: %(names)s", names=sk.other_stubs|join(', ')) }}{% elif sk.reason == 'protected' %}{{ _("protected account") }}{% elif sk.reason == 'group_deleted' %}{{ _("deleted in LLDAP") }}{% else %}{{ _("user deleted in LLDAP") }}{% endif %}
         </li>
         {% endfor %}
       </ul>
@@ -899,7 +899,7 @@
                 <tr data-item-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if not m.assigned %} hidden{% endif %}>
                   <td><input type="checkbox" data-row-select></td>
                   <td class="mono">{{ m.username }}</td>
-                  <td>{{ m.email or "—" }}</td>
+                  <td>{{ m.email or "-" }}</td>
                   <td><span class="tag">{{ _("Invited") if m.source == "invited" else _("LLDAP") }}</span></td>
                   <td class="actions">
                     {% if m.assigned %}<input type="hidden" name="members" value="{{ m.uuid }}" data-assigned-input>{% endif %}
@@ -959,7 +959,7 @@
                   <td class="mono">{{ g.name }}</td>
                   <td>{{ g.label }}</td>
                   <td><span class="tag">{{ g.member_count }}</span></td>
-                  <td class="hint">{{ g.links|join(', ') or "—" }}</td>
+                  <td class="hint">{{ g.links|join(', ') or "-" }}</td>
                   <td class="actions">
                     {% if g.assigned %}<input type="hidden" name="groups" value="{{ g.uuid }}" data-assigned-input>{% endif %}
                     <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>

@@ -1,4 +1,4 @@
-/* Administration — console layout. Accent colours come from /theme.css. */
+/* Administration: console layout. Accent colours come from /theme.css. */
 
 :root {
   --bg: #1c1c1f;
@@ -994,3 +994,6 @@ h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font
   border-top: 1px solid var(--line-soft);
 }
 .stub-section-gap { margin-bottom: 1rem; }
+
+/* .btn, .tag and .choice set their own display, which would win over the hidden attribute. */
+[hidden] { display: none !important; }

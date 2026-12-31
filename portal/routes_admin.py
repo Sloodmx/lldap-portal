@@ -294,7 +294,7 @@ def _format_invite_apps(raw_apps: str, groups_by_uuid: dict, label_map: dict,
             out.append(f"{label} ({name})" if label else name)
         else:
             out.append(p)
-    return ", ".join(out) or "—"
+    return ", ".join(out) or "-"
 
 
 def _admin_dashboard(error=None, new_link=None, status=200, info=None):
@@ -324,7 +324,7 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
         if groups_loaded or stubs_by_id:
             formatted = _format_invite_apps(inv["apps"], groups_by_uuid, label_map, stubs_by_id)
             inv["apps"] = formatted
-            inv["apps_list"] = [p.strip() for p in formatted.split(",") if p.strip() and p.strip() != "—"]
+            inv["apps_list"] = [p.strip() for p in formatted.split(",") if p.strip() and p.strip() != "-"]
     apps = [(stub_ref(s["id"]), f"{s['name']} ({_('bundle')})") for s in stub_list]
     if groups_loaded:
         for g in available_groups:
@@ -390,9 +390,9 @@ def _admin_accounts_page(error=None, info=None, status=200):
                 state = "active"
             else:
                 state = "access_removed"
-            apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+            apps_label = ", ".join(name or str(gid) for gid, name in groups) or "-"
             raw_created = u.get("created") or ""
-            created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "—")
+            created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "-")
             accounts.append({
                 "username": username,
                 "uuid": u.get("uuid") or "",
@@ -1151,9 +1151,9 @@ def _build_account_row(u: dict, portal_by_user: dict) -> dict:
         state = "active"
     else:
         state = "access_removed"
-    apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+    apps_label = ", ".join(name or str(gid) for gid, name in groups) or "-"
     raw_created = u.get("created") or ""
-    created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "—")
+    created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "-")
     return {
         "username": username,
         "uuid": u.get("uuid") or "",
@@ -1571,7 +1571,11 @@ def admin_account_remove_access(user_uuid):
     try:
         current_groups = _guard_managed_user(username)
         # Raises when LLDAP is down, so a failed lookup is never reported as a success.
-        granted_ids = _granted_group_ids(acc, lldap_list_groups())
+        groups_now = lldap_list_groups()
+        granted_ids = set(_granted_group_ids(acc, groups_now))
+        member_key = user_uuid.strip().lower()
+        stub_uuids = {gu for s in list_stub_groups() if member_key in s["members"] for gu in s["groups"]}
+        granted_ids |= {g["id"] for g in groups_now if g.get("uuid") in stub_uuids}
         removed = []
         for gid, name in current_groups:
             if gid in granted_ids and not _is_reserved_group(gid, name):
@@ -1587,6 +1591,8 @@ def admin_account_remove_access(user_uuid):
               admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=_("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
+    # Otherwise the next save of the account page would give the access back.
+    set_member_stubs(user_uuid, [])
     if acc is not None:
         set_account_state(username, "access_removed")
     audit("account_access", "removed", ip, username=username, groups=",".join(removed) or "none",
@@ -1624,6 +1630,7 @@ def admin_account_delete(user_uuid):
                                    status=502)
     forget_resets(username)
     remove_accounts([username])
+    set_member_stubs(user_uuid, [])
     audit("account_delete", "deleted", ip, username=username, admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_accounts", done="deleted"))
 

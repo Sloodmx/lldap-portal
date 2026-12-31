@@ -12,3 +12,5 @@ data/
 venv/
 translations/**/LC_MESSAGES/*.mo
 /pending_notifications.json
+/stub_groups.json
+/groups_snapshot.json
