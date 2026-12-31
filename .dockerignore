@@ -8,6 +8,7 @@ settings.json
 .secret_key
 invites.json
 accounts.json
+pending_notifications.json
 data/
 *.log
 *.tmp

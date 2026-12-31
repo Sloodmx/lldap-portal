@@ -867,13 +867,6 @@
               <input class="input" type="number" id="smtp_timeout" name="smtp_timeout" min="1" max="120" value="{{ values.smtp_timeout }}">
             </div>
           </div>
-          <input type="hidden" name="welcome_email_present" value="1">
-          <label class="toggle">
-            <input type="checkbox" name="welcome_email" value="1" {{ 'checked' if values.welcome_email }}>
-            <span class="toggle-track" aria-hidden="true"></span>
-            <span>{{ _("Send a welcome email after signup") }}
-              <span class="hint">{{ _("Contains the username and the links to the person's services, never the password.") }}</span></span>
-          </label>
         </section>
         <section class="group">
           <h2>{{ _("Email colours") }}</h2>
@@ -886,34 +879,204 @@
         </section>
         <section class="group">
           <h2>{{ _("Email content") }}</h2>
-          <p class="hint">{{ _("Leave a text empty to use the standard wording. Variables: {name} (user), {app} (service name), {code} (verification code), {url} (reset link).") }}</p>
-          <div class="grid">
-            <div class="field field--wide">
-              <label for="mail_code_subject">{{ _("Verification code email: subject") }}</label>
-              <input class="input" type="text" id="mail_code_subject" name="mail_code_subject" maxlength="150"
-                     placeholder="[{app}] Verification code" value="{{ values.mail_code_subject }}">
+          <p class="hint">{{ _("Leave a text empty to use the standard wording.") }}</p>
+          <details class="collapsible">
+            <summary>{{ _("Verification code email") }}</summary>
+            <div class="grid">
+              <div class="field field--wide">
+                <label for="mail_code_subject">{{ _("Verification code email: subject") }}</label>
+                <input class="input" type="text" id="mail_code_subject" name="mail_code_subject" maxlength="150"
+                       placeholder="[{app}] Verification code" value="{{ values.mail_code_subject }}">
+              </div>
+              <div class="field field--wide">
+                <label for="mail_code_body">{{ _("Verification code email: text") }}</label>
+                <textarea class="input" id="mail_code_body" name="mail_code_body" rows="4" maxlength="2000"
+                          placeholder="{{ _('Hello {name}, here is your verification code for {app}:') }}">{{ values.mail_code_body }}</textarea>
+                <span class="hint">{{ _("Variables: {name} (user), {app} (service name), {code} (verification code).") }} {{ _("The code is always shown in the email, the validity sentence is kept.") }}</span>
+              </div>
             </div>
-            <div class="field field--wide">
-              <label for="mail_code_body">{{ _("Verification code email: text") }}</label>
-              <textarea class="input" id="mail_code_body" name="mail_code_body" rows="4" maxlength="2000"
-                        placeholder="{{ _('Hello {name}, here is your verification code for {app}:') }}">{{ values.mail_code_body }}</textarea>
-              <span class="hint">{{ _("The code is always shown in the email, the validity sentence is kept.") }}</span>
-            </div>
-            <fieldset class="dependent-fields field--wide" data-depends-on="password_reset_enabled"
-                      data-disabled-title="{{ _('Enable built-in password reset in the Password reset tab to edit these.') }}"{% if not values.password_reset_enabled %} disabled title="{{ _('Enable built-in password reset in the Password reset tab to edit these.') }}"{% endif %}>
-            <div class="field field--wide">
-              <label for="mail_reset_subject">{{ _("Password reset email: subject") }}</label>
-              <input class="input" type="text" id="mail_reset_subject" name="mail_reset_subject" maxlength="150"
-                     placeholder="[{app}] Reset your password" value="{{ values.mail_reset_subject }}">
-            </div>
-            <div class="field field--wide">
-              <label for="mail_reset_body">{{ _("Password reset email: text") }}</label>
-              <textarea class="input" id="mail_reset_body" name="mail_reset_body" rows="4" maxlength="2000"
-                        placeholder="{{ _('Hello {name}, you asked to reset your {app} password. Click the button below:') }}">{{ values.mail_reset_body }}</textarea>
-              <span class="hint">{{ _("The reset button and the link are always added to the email.") }}</span>
-            </div>
+          </details>
+          <details class="collapsible">
+            <summary>{{ _("Welcome email") }}</summary>
+            <input type="hidden" name="welcome_email_present" value="1">
+            <label class="toggle">
+              <input type="checkbox" id="welcome_email" name="welcome_email" value="1" {{ 'checked' if values.welcome_email }}>
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span>{{ _("Send a welcome email after signup") }}
+                <span class="hint">{{ _("Contains the username and the links to the person's services, never the password.") }}</span></span>
+            </label>
+            <fieldset class="dependent-fields" data-depends-on="welcome_email"{{ " disabled" if not values.welcome_email }}>
+              <div class="grid">
+                <div class="field field--wide">
+                  <label for="mail_welcome_subject">{{ _("Welcome email: subject") }}</label>
+                  <input class="input" type="text" id="mail_welcome_subject" name="mail_welcome_subject" maxlength="150"
+                         placeholder="[{app}] Your account is ready" value="{{ values.mail_welcome_subject }}">
+                </div>
+                <div class="field field--wide">
+                  <label for="mail_welcome_body">{{ _("Welcome email: text") }}</label>
+                  <textarea class="input" id="mail_welcome_body" name="mail_welcome_body" rows="4" maxlength="2000"
+                            placeholder="{{ _('Hello {name}, your {app} account is ready. Keep this email handy to access the services available to you:') }}">{{ values.mail_welcome_body }}</textarea>
+                  <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }} {{ _("The service buttons and username reminder are always added.") }}</span>
+                </div>
+              </div>
             </fieldset>
-          </div>
+          </details>
+          <details class="collapsible">
+            <summary>{{ _("Access & service change emails") }}</summary>
+            <input type="hidden" name="notify_access_change_present" value="1">
+            <label class="toggle">
+              <input type="checkbox" id="notify_access_change" name="notify_access_change" value="1" {{ 'checked' if values.notify_access_change }}>
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span>{{ _("Notify users when their groups or service links change") }}
+                <span class="hint">{{ _("Sends a summary of added, updated, or removed groups and services to all affected LLDAP users.") }}</span></span>
+            </label>
+            <fieldset class="dependent-fields" data-depends-on="notify_access_change"{{ " disabled" if not values.notify_access_change }}>
+              <div class="grid">
+                <div class="field field--wide">
+                  <label for="access_change_delay">{{ _("Delay before sending (s)") }}</label>
+                  <div class="inline-field">
+                    <input class="input input--short" type="number" id="access_change_delay" name="access_change_delay" min="0" max="86400" value="{{ values.access_change_delay }}">
+                    <span class="hint">{{ _("Changes made within this window are combined into a single email so edits don't spam users. Set to 0 to send right away.") }}</span>
+                  </div>
+                </div>
+                <div class="field field--wide">
+                  <label for="mail_access_change_subject">{{ _("Combined email: subject") }}</label>
+                  <input class="input" type="text" id="mail_access_change_subject" name="mail_access_change_subject" maxlength="150"
+                         placeholder="[{app}] Your access has changed" value="{{ values.mail_access_change_subject }}">
+                </div>
+                <div class="field field--wide">
+                  <label for="mail_access_change_body">{{ _("Combined email: text") }}</label>
+                  <textarea class="input" id="mail_access_change_body" name="mail_access_change_body" rows="4" maxlength="2000"
+                            placeholder="{{ _('Hello {name}, your access or service links on {app} have changed:') }}">{{ values.mail_access_change_body }}</textarea>
+                  <span class="hint">{{ _("Used when more than one change type is combined into one email.") }} {{ _("Variables: {name} (user), {app} (service name).") }} {{ _("The list of changes, current service buttons, and username reminder are always added.") }}</span>
+                </div>
+              </div>
+              <div class="collapsible-sub">
+                <h3>{{ _("Per-change-type emails") }}</h3>
+                <p class="hint">{{ _("Used when only one type of change happens within the delay window. Turn a type off to skip notifying users about it.") }}</p>
+              <details class="collapsible">
+                <summary>{{ _("New access granted") }} <span class="summary-desc">{{ _("When a user is added to a group") }}</span></summary>
+                <input type="hidden" name="notify_groups_added_present" value="1">
+                <label class="toggle">
+                  <input type="checkbox" id="notify_groups_added" name="notify_groups_added" value="1" {{ 'checked' if values.notify_groups_added }}>
+                  <span class="toggle-track" aria-hidden="true"></span>
+                  <span>{{ _("Notify when added to a group") }}</span>
+                </label>
+                <fieldset class="dependent-fields" data-depends-on="notify_groups_added"{{ " disabled" if not values.notify_groups_added }}>
+                  <div class="grid">
+                    <div class="field field--wide">
+                      <label for="mail_groups_added_subject">{{ _("New access granted: subject") }}</label>
+                      <input class="input" type="text" id="mail_groups_added_subject" name="mail_groups_added_subject" maxlength="150"
+                             placeholder="[{app}] You were granted new access" value="{{ values.mail_groups_added_subject }}">
+                    </div>
+                    <div class="field field--wide">
+                      <label for="mail_groups_added_body">{{ _("New access granted: text") }}</label>
+                      <textarea class="input" id="mail_groups_added_body" name="mail_groups_added_body" rows="3" maxlength="2000"
+                                placeholder="{{ _('Hello {name}, you were granted new access on {app}:') }}">{{ values.mail_groups_added_body }}</textarea>
+                      <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
+                    </div>
+                  </div>
+                </fieldset>
+              </details>
+              <details class="collapsible">
+                <summary>{{ _("Access removed") }} <span class="summary-desc">{{ _("When a user is removed from a group") }}</span></summary>
+                <input type="hidden" name="notify_groups_removed_present" value="1">
+                <label class="toggle">
+                  <input type="checkbox" id="notify_groups_removed" name="notify_groups_removed" value="1" {{ 'checked' if values.notify_groups_removed }}>
+                  <span class="toggle-track" aria-hidden="true"></span>
+                  <span>{{ _("Notify when removed from a group") }}</span>
+                </label>
+                <fieldset class="dependent-fields" data-depends-on="notify_groups_removed"{{ " disabled" if not values.notify_groups_removed }}>
+                  <div class="grid">
+                    <div class="field field--wide">
+                      <label for="mail_groups_removed_subject">{{ _("Access removed: subject") }}</label>
+                      <input class="input" type="text" id="mail_groups_removed_subject" name="mail_groups_removed_subject" maxlength="150"
+                             placeholder="[{app}] Some of your access was removed" value="{{ values.mail_groups_removed_subject }}">
+                    </div>
+                    <div class="field field--wide">
+                      <label for="mail_groups_removed_body">{{ _("Access removed: text") }}</label>
+                      <textarea class="input" id="mail_groups_removed_body" name="mail_groups_removed_body" rows="3" maxlength="2000"
+                                placeholder="{{ _('Hello {name}, some of your access on {app} was removed:') }}">{{ values.mail_groups_removed_body }}</textarea>
+                      <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
+                    </div>
+                  </div>
+                </fieldset>
+              </details>
+              <details class="collapsible">
+                <summary>{{ _("Services added") }} <span class="summary-desc">{{ _("When a new link is added to a user's group") }}</span></summary>
+                <input type="hidden" name="notify_links_added_present" value="1">
+                <label class="toggle">
+                  <input type="checkbox" id="notify_links_added" name="notify_links_added" value="1" {{ 'checked' if values.notify_links_added }}>
+                  <span class="toggle-track" aria-hidden="true"></span>
+                  <span>{{ _("Notify when a service link is added") }}</span>
+                </label>
+                <fieldset class="dependent-fields" data-depends-on="notify_links_added"{{ " disabled" if not values.notify_links_added }}>
+                  <div class="grid">
+                    <div class="field field--wide">
+                      <label for="mail_links_added_subject">{{ _("Services added: subject") }}</label>
+                      <input class="input" type="text" id="mail_links_added_subject" name="mail_links_added_subject" maxlength="150"
+                             placeholder="[{app}] New services are available" value="{{ values.mail_links_added_subject }}">
+                    </div>
+                    <div class="field field--wide">
+                      <label for="mail_links_added_body">{{ _("Services added: text") }}</label>
+                      <textarea class="input" id="mail_links_added_body" name="mail_links_added_body" rows="3" maxlength="2000"
+                                placeholder="{{ _('Hello {name}, new services are now available to you on {app}:') }}">{{ values.mail_links_added_body }}</textarea>
+                      <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
+                    </div>
+                  </div>
+                </fieldset>
+              </details>
+              <details class="collapsible">
+                <summary>{{ _("Services updated") }} <span class="summary-desc">{{ _("When a service link is renamed or changes URL") }}</span></summary>
+                <input type="hidden" name="notify_links_updated_present" value="1">
+                <label class="toggle">
+                  <input type="checkbox" id="notify_links_updated" name="notify_links_updated" value="1" {{ 'checked' if values.notify_links_updated }}>
+                  <span class="toggle-track" aria-hidden="true"></span>
+                  <span>{{ _("Notify when a service link is renamed or changes URL") }}</span>
+                </label>
+                <fieldset class="dependent-fields" data-depends-on="notify_links_updated"{{ " disabled" if not values.notify_links_updated }}>
+                  <div class="grid">
+                    <div class="field field--wide">
+                      <label for="mail_links_updated_subject">{{ _("Services updated: subject") }}</label>
+                      <input class="input" type="text" id="mail_links_updated_subject" name="mail_links_updated_subject" maxlength="150"
+                             placeholder="[{app}] Your service links were updated" value="{{ values.mail_links_updated_subject }}">
+                    </div>
+                    <div class="field field--wide">
+                      <label for="mail_links_updated_body">{{ _("Services updated: text") }}</label>
+                      <textarea class="input" id="mail_links_updated_body" name="mail_links_updated_body" rows="3" maxlength="2000"
+                                placeholder="{{ _('Hello {name}, some of your service links on {app} were updated:') }}">{{ values.mail_links_updated_body }}</textarea>
+                      <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
+                    </div>
+                  </div>
+                </fieldset>
+              </details>
+              <details class="collapsible">
+                <summary>{{ _("Services removed") }} <span class="summary-desc">{{ _("When a link is removed from a user's group") }}</span></summary>
+                <input type="hidden" name="notify_links_removed_present" value="1">
+                <label class="toggle">
+                  <input type="checkbox" id="notify_links_removed" name="notify_links_removed" value="1" {{ 'checked' if values.notify_links_removed }}>
+                  <span class="toggle-track" aria-hidden="true"></span>
+                  <span>{{ _("Notify when a service link is removed") }}</span>
+                </label>
+                <fieldset class="dependent-fields" data-depends-on="notify_links_removed"{{ " disabled" if not values.notify_links_removed }}>
+                  <div class="grid">
+                    <div class="field field--wide">
+                      <label for="mail_links_removed_subject">{{ _("Services removed: subject") }}</label>
+                      <input class="input" type="text" id="mail_links_removed_subject" name="mail_links_removed_subject" maxlength="150"
+                             placeholder="[{app}] Some services were removed" value="{{ values.mail_links_removed_subject }}">
+                    </div>
+                    <div class="field field--wide">
+                      <label for="mail_links_removed_body">{{ _("Services removed: text") }}</label>
+                      <textarea class="input" id="mail_links_removed_body" name="mail_links_removed_body" rows="3" maxlength="2000"
+                                placeholder="{{ _('Hello {name}, some services on {app} were removed:') }}">{{ values.mail_links_removed_body }}</textarea>
+                      <span class="hint">{{ _("Variables: {name} (user), {app} (service name).") }}</span>
+                    </div>
+                  </div>
+                </fieldset>
+              </details>
+              </div>
+            </fieldset>
+          </details>
         </section>
       </div>
 
@@ -1010,6 +1173,19 @@
             <span>{{ _("Email the user when their password is changed") }}
               <span class="hint">{{ _("Includes the date and IP address, with a link to react if it was not them.") }}</span></span>
           </label>
+          <div class="grid">
+            <div class="field field--wide">
+              <label for="mail_reset_subject">{{ _("Password reset email: subject") }}</label>
+              <input class="input" type="text" id="mail_reset_subject" name="mail_reset_subject" maxlength="150"
+                     placeholder="[{app}] Reset your password" value="{{ values.mail_reset_subject }}">
+            </div>
+            <div class="field field--wide">
+              <label for="mail_reset_body">{{ _("Password reset email: text") }}</label>
+              <textarea class="input" id="mail_reset_body" name="mail_reset_body" rows="4" maxlength="2000"
+                        placeholder="{{ _('Hello {name}, you asked to reset your {app} password. Click the button below:') }}">{{ values.mail_reset_body }}</textarea>
+              <span class="hint">{{ _("Leave a text empty to use the standard wording. Variables: {name} (user), {app} (service name), {url} (reset link).") }} {{ _("The reset button and the link are always added to the email.") }}</span>
+            </div>
+          </div>
           </fieldset>
         </section>
       </div>

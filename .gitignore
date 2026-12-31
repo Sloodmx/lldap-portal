@@ -11,3 +11,4 @@ data/
 .venv/
 venv/
 translations/**/LC_MESSAGES/*.mo
+/pending_notifications.json

@@ -205,7 +205,7 @@ All optional. Most settings only pre-fill the configuration until it is first sa
 | `APP_UID`, `APP_GID` | User the container drops to (default 1000) |
 | `SETTINGS_PATH`, `INVITES_PATH`, `ACCOUNTS_PATH`, `AUDIT_LOG_PATH` | Override individual file locations |
 | `SECRET_KEY` | Session signing key (otherwise generated in `.secret_key`) |
-| `APP_NAME`, `APP_URL`, `APP_LOGO_URL`, `DEFAULT_LANG`, `APP_ACCENT_COLOR`, `APP_BUTTON_BORDER_COLOR` | General settings |
+| `APP_NAME`, `APP_URL`, `APP_LOGO_URL`, `DEFAULT_LANG`, `MAIL_LANG`, `APP_ACCENT_COLOR`, `APP_BUTTON_BORDER_COLOR` | General settings |
 | `SERVICE_URL`, `SERVICE_LABEL` | Button on the signup confirmation page when none of the granted groups has its own service link (“Open <label>”, or “Continue” without a label) |
 | `TRUSTED_PROXIES` | Comma-separated CIDRs allowed to set `X-Forwarded-*` |
 | `ADMIN_ALLOWED_NETS` | Comma-separated CIDRs allowed to open `/admin` (default: localhost and private networks) |
@@ -242,6 +242,7 @@ All optional. Most settings only pre-fill the configuration until it is first sa
 | `invites.json` | Invitations (code fingerprints, uses, expiry) |
 | `groups.json` | Friendly labels and service links of the groups |
 | `accounts.json` | Accounts created through invitations (username, email, invite, state) |
+| `pending_notifications.json` | Access change emails waiting for their delay, restored after a restart |
 | `audit.log` | Audit log, rotated at 5 MB (no secrets) |
 | `.secret_key` | Session signing key (hidden file, use `ls -A`) |
 

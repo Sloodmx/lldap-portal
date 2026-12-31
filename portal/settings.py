@@ -106,6 +106,20 @@ ENV_DEFAULTS = {
     "mail_code_body": "",
     "mail_reset_subject": "",
     "mail_reset_body": "",
+    "mail_welcome_subject": "",
+    "mail_welcome_body": "",
+    "mail_access_change_subject": "",
+    "mail_access_change_body": "",
+    "mail_groups_added_subject": "",
+    "mail_groups_added_body": "",
+    "mail_groups_removed_subject": "",
+    "mail_groups_removed_body": "",
+    "mail_links_added_subject": "",
+    "mail_links_added_body": "",
+    "mail_links_updated_subject": "",
+    "mail_links_updated_body": "",
+    "mail_links_removed_subject": "",
+    "mail_links_removed_body": "",
     "app_url": _env("APP_URL"),
     "invites_path": _env("INVITES_PATH", os.path.join(DATA_DIR, "invites.json")),
     "audit_log_path": _env("AUDIT_LOG_PATH", os.path.join(DATA_DIR, "audit.log")),
@@ -142,6 +156,14 @@ ENV_DEFAULTS = {
     "password_reset_enabled": bool(_env("RESET_BIND_USER")),
     "notify_password_change": True,
     "welcome_email": True,
+    # Off by default: upgrading must not start emailing existing users.
+    "notify_access_change": False,
+    "notify_groups_added": True,
+    "notify_groups_removed": True,
+    "notify_links_added": True,
+    "notify_links_updated": True,
+    "notify_links_removed": True,
+    "access_change_delay": _env_int("ACCESS_CHANGE_DELAY_SECONDS", 3600),
     "admin_public": False,
     "session_epoch": 0,
 }
@@ -206,6 +228,13 @@ AUDIT_LOG_FORMAT = "text"
 PASSWORD_RESET_ENABLED = False
 NOTIFY_PASSWORD_CHANGE = True
 WELCOME_EMAIL = True
+NOTIFY_ACCESS_CHANGE = False
+NOTIFY_GROUPS_ADDED = True
+NOTIFY_GROUPS_REMOVED = True
+NOTIFY_LINKS_ADDED = True
+NOTIFY_LINKS_UPDATED = True
+NOTIFY_LINKS_REMOVED = True
+ACCESS_CHANGE_DELAY = 3600
 ADMIN_PUBLIC = False
 SESSION_EPOCH = 0
 ACCOUNTS_PATH = os.environ.get("ACCOUNTS_PATH") or os.path.join(DATA_DIR, "accounts.json")
@@ -476,6 +505,9 @@ def _apply_settings(cfg: dict):
     global RESET_ALLOWED_GROUPS, RESET_COOLDOWN, LOGIN_URL, SERVICE_URL, SERVICE_LABEL
     global TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
     global AUDIT_LOG_FORMAT, PASSWORD_RESET_ENABLED, NOTIFY_PASSWORD_CHANGE, WELCOME_EMAIL, SESSION_EPOCH
+    global NOTIFY_ACCESS_CHANGE, ACCESS_CHANGE_DELAY
+    global NOTIFY_GROUPS_ADDED, NOTIFY_GROUPS_REMOVED
+    global NOTIFY_LINKS_ADDED, NOTIFY_LINKS_UPDATED, NOTIFY_LINKS_REMOVED
     global ADMIN_PUBLIC
 
     APP_NAME = cfg["app_name"] or "LLDAP Portal"
@@ -500,6 +532,20 @@ def _apply_settings(cfg: dict):
         "code_body": cfg["mail_code_body"] or "",
         "reset_subject": cfg["mail_reset_subject"] or "",
         "reset_body": cfg["mail_reset_body"] or "",
+        "welcome_subject": cfg["mail_welcome_subject"] or "",
+        "welcome_body": cfg["mail_welcome_body"] or "",
+        "access_change_subject": cfg["mail_access_change_subject"] or "",
+        "access_change_body": cfg["mail_access_change_body"] or "",
+        "groups_added_subject": cfg["mail_groups_added_subject"] or "",
+        "groups_added_body": cfg["mail_groups_added_body"] or "",
+        "groups_removed_subject": cfg["mail_groups_removed_subject"] or "",
+        "groups_removed_body": cfg["mail_groups_removed_body"] or "",
+        "links_added_subject": cfg["mail_links_added_subject"] or "",
+        "links_added_body": cfg["mail_links_added_body"] or "",
+        "links_updated_subject": cfg["mail_links_updated_subject"] or "",
+        "links_updated_body": cfg["mail_links_updated_body"] or "",
+        "links_removed_subject": cfg["mail_links_removed_subject"] or "",
+        "links_removed_body": cfg["mail_links_removed_body"] or "",
     }
     set_default_language(cfg["default_lang"])
     set_mail_language(cfg.get("mail_lang", ""))
@@ -572,6 +618,16 @@ def _apply_settings(cfg: dict):
     PASSWORD_RESET_ENABLED = bool(cfg.get("password_reset_enabled", False))
     NOTIFY_PASSWORD_CHANGE = bool(cfg["notify_password_change"])
     WELCOME_EMAIL = bool(cfg["welcome_email"])
+    NOTIFY_ACCESS_CHANGE = bool(cfg.get("notify_access_change", False))
+    NOTIFY_GROUPS_ADDED = bool(cfg.get("notify_groups_added", True))
+    NOTIFY_GROUPS_REMOVED = bool(cfg.get("notify_groups_removed", True))
+    NOTIFY_LINKS_ADDED = bool(cfg.get("notify_links_added", True))
+    NOTIFY_LINKS_UPDATED = bool(cfg.get("notify_links_updated", True))
+    NOTIFY_LINKS_REMOVED = bool(cfg.get("notify_links_removed", True))
+    try:
+        ACCESS_CHANGE_DELAY = max(0, min(86400, int(cfg.get("access_change_delay", 3600))))
+    except (TypeError, ValueError):
+        ACCESS_CHANGE_DELAY = 3600
     ADMIN_PUBLIC = bool(cfg["admin_public"])
     try:
         SESSION_EPOCH = int(cfg["session_epoch"] or 0)
