@@ -11,7 +11,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>{% if state in ("accounts", "account_detail") %}{{ _("Accounts") }}{% elif state in ("groups", "group_detail") %}{{ _("Groups") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% elif state == "login" %}{{ _("Administration") }}{% elif state == "setup" %}{{ _("Initial setup") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
+  <title>{% if state in ("accounts", "account_detail") %}{{ _("Accounts") }}{% elif state in ("groups", "group_detail") %}{{ _("Groups") }}{% elif state in ("stub_groups", "stub_group_detail") %}{{ _("Stub groups") }}{% elif state == "audit" %}{{ _("Audit log") }}{% elif state == "settings" %}{{ _("Configuration") }}{% elif state == "login" %}{{ _("Administration") }}{% elif state == "setup" %}{{ _("Initial setup") }}{% else %}{{ _("Invitations") }}{% endif %} · {{ app_name }}</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="stylesheet" href="/static/css/admin.css">
   <link rel="stylesheet" href="/theme.css">
@@ -83,6 +83,8 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>{{ _("Accounts") }}</a>
       <a href="{{ url_for('admin_groups') }}" {% if state in ('groups', 'group_detail') %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 20c1-3.5 3-5.5 6-5.5s5 2 6 5.5 M15 15c2.5 0 4.5 1.5 5.5 5"/></svg>{{ _("Groups") }}</a>
+      <a href="{{ url_for('admin_stub_groups') }}" {% if state in ('stub_groups', 'stub_group_detail') %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/></svg>{{ _("Stub groups") }}</a>
       <a href="{{ url_for('admin_audit') }}" {% if state == 'audit' %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z M9 11h7 M9 15h7 M9 7h3"/></svg>{{ _("Audit log") }}</a>
       <a href="{{ url_for('admin_settings') }}" {% if state == 'settings' %}aria-current="page"{% endif %}>
@@ -209,7 +211,7 @@
               {% for inv in invites %}
               <tr>
                 <td>
-                  <strong>{{ inv.name or "—" }}</strong>
+                  <strong>{{ inv.name or "-" }}</strong>
                   {% if inv.accounts %}
                   <span class="sub">{{ _("Accounts:") }}
                     {% for u in inv.accounts %}<a class="mono" href="{{ url_for('admin_accounts') }}#acc-{{ u }}">{{ u }}</a>{{ ", " if not loop.last }}{% endfor %}
@@ -362,7 +364,7 @@
         <div><dt>{{ _("Username") }}</dt><dd class="mono">{{ acc.username }}</dd></div>
         {% if acc.uuid %}<div><dt>{{ _("UUID") }}</dt><dd class="mono">{{ acc.uuid }}</dd></div>{% endif %}
         {% if acc.display_name %}<div><dt>{{ _("Display name") }}</dt><dd>{{ acc.display_name }}</dd></div>{% endif %}
-        <div><dt>{{ _("Email") }}</dt><dd>{{ acc.email or "—" }}</dd></div>
+        <div><dt>{{ _("Email") }}</dt><dd>{{ acc.email or "-" }}</dd></div>
         <div><dt>{{ _("Groups") }}</dt><dd>{{ acc.apps }}</dd></div>
         <div><dt>{{ _("Created") }}</dt><dd>{{ acc.created }}</dd></div>
       </dl>
@@ -376,17 +378,44 @@
     {% elif acc.state != "deleted" %}
     <section class="panel">
       <h2 class="panel-title">{{ _("Groups") }}</h2>
-      {% if lldap_loaded and available_groups %}
-      <form method="POST" action="{{ url_for('admin_account_update_groups', user_uuid=acc.uuid) }}" class="stack">
+      {% if lldap_loaded and (available_groups or stub_choices) %}
+      <form method="POST" action="{{ url_for('admin_account_update_groups', user_uuid=acc.uuid) }}" class="stack" data-stub-group-sync>
+        {% if stub_choices %}
+        <input type="hidden" name="stub_ids_present" value="1">
         <fieldset class="choices">
-          <legend>{{ _("Group memberships for %(user)s", user=acc.username) }}</legend>
-          {% for g in available_groups %}
+          <legend>{{ _("Stub groups") }}</legend>
+          <p class="hint">{{ _("Selecting a stub group automatically ticks and keeps its real LLDAP groups in sync. Unticking a stub group unticks its unique real groups.") }}</p>
+          {% for s in stub_choices %}
           <label class="choice">
-            <input type="checkbox" name="group_ids" value="{{ g.id }}" {{ 'checked' if g.id in acc.group_ids }}>
-            <span>{{ g.name }}</span>
+            <input type="checkbox" name="stub_ids" value="{{ s.id }}"
+                   data-stub-name="{{ s.name }}"
+                   data-stub-groups="{{ s.group_ids|join(',') }}"
+                   {{ 'checked' if s.member }}>
+            <span>
+              <strong>{{ s.name }}</strong>
+              {% if s.group_names %}<span class="hint">{{ _("includes: %(groups)s", groups=s.group_names|join(', ')) }}</span>{% endif %}
+            </span>
           </label>
           {% endfor %}
         </fieldset>
+        {% endif %}
+        {% if available_groups %}
+        <fieldset class="choices">
+          <legend>{{ _("Real LLDAP groups") }}</legend>
+          <p class="hint">{{ _("Groups granted by a checked stub group are locked until the stub group is unchecked.") }}</p>
+          {% for g in available_groups %}
+          {% set via_stubs = stub_grant_map.get(g.id, []) %}
+          <label class="choice">
+            <input type="checkbox" name="group_ids" value="{{ g.id }}"
+                   data-real-group-id="{{ g.id }}"
+                   {{ 'checked' if (g.id in acc.group_ids or via_stubs) }}
+                   {{ 'disabled' if via_stubs }}>
+            <span class="mono">{{ g.name }}</span>
+            <span class="tag" data-stub-via{% if not via_stubs %} hidden{% endif %}>{{ _("via %(names)s", names=via_stubs|join(', ')) }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% endif %}
         <div>
           <button type="submit" class="btn btn--primary">{{ _("Save groups") }}</button>
         </div>
@@ -454,7 +483,7 @@
             {% for g in groups %}
             <tr id="grp-{{ g.uuid }}">
               <td class="mono">{{ g.name }}</td>
-              <td>{{ g.label or "—" }}</td>
+              <td>{{ g.label or "-" }}</td>
               <td>{{ g.members }}</td>
               <td>{{ g.links_count }}</td>
               <td>
@@ -573,7 +602,7 @@
                 <span class="sub">{{ m.display_name }}</span>
                 {% endif %}
               </td>
-              <td>{{ m.email or "—" }}</td>
+              <td>{{ m.email or "-" }}</td>
               <td class="actions">
                 {% if m.uuid %}
                 <a class="btn btn--ghost btn--small" href="{{ url_for('admin_account_detail', user_uuid=m.uuid) }}">{{ _("Manage") }}</a>
@@ -588,6 +617,406 @@
       <p class="empty">{{ _("No users in this group.") }}</p>
       {% endif %}
     </section>
+
+  {% elif state == "stub_groups" %}
+    <header class="page-head">
+      <h1>{{ _("Stub groups") }}</h1>
+      <dl class="counters">
+        <div><dt>{{ _("Stub groups") }}</dt><dd>{{ stubs|length }}</dd></div>
+        <div><dt>{{ _("Pending sync") }}</dt><dd>{{ pending_sync|length }}</dd></div>
+      </dl>
+    </header>
+    {{ alerts() }}
+    {% if pending_sync %}
+    <section class="panel" style="margin-bottom:1rem">
+      <h2 class="panel-title">{{ _("Pending LLDAP sync") }} ({{ pending_sync|length }})</h2>
+      <p class="hint">{{ _("Some group updates failed earlier and are waiting to be retried.") }}</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>{{ _("Username") }}</th>
+              <th>{{ _("Action") }}</th>
+              <th>{{ _("Group") }}</th>
+              <th>{{ _("Error") }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in pending_sync %}
+            <tr>
+              <td class="mono">{{ item.username }}</td>
+              <td>{{ item.action }}</td>
+              <td class="mono">{{ item.group_name }}</td>
+              <td class="hint">{{ item.last_error }} ({{ item.attempts }})</td>
+              <td class="actions">
+                <form method="POST" action="{{ url_for('admin_stub_groups_dismiss_sync') }}">
+                  <input type="hidden" name="index" value="{{ loop.index0 }}">
+                  <button type="submit" class="btn btn--ghost btn--small">{{ _("Dismiss") }}</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="ticket-link" style="margin-top:.75rem">
+        <form method="POST" action="{{ url_for('admin_stub_groups_retry_sync') }}">
+          <button type="submit" class="btn btn--primary">{{ _("Retry pending sync") }}</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin_stub_groups_dismiss_sync') }}"
+              data-confirm="{{ _('Dismiss all pending sync items without retrying them?') }}">
+          <input type="hidden" name="index" value="all">
+          <button type="submit" class="btn btn--ghost">{{ _("Dismiss all") }}</button>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+    <section class="panel stub-section-gap">
+      <h2 class="panel-title">{{ _("New stub group") }}</h2>
+      <p class="hint">{{ _("Bundle multiple real LLDAP groups together. Stub groups do not exist in LLDAP and have no links of their own: links always come from the real groups inside them.") }}</p>
+      <form method="POST" action="{{ url_for('admin_stub_group_create') }}" class="stack">
+        <div class="stub-create-grid">
+          <div class="field">
+            <label for="stub-name">{{ _("Name") }}</label>
+            <input class="input" type="text" id="stub-name" name="name" maxlength="60" required
+                   placeholder="{{ _('e.g. Home Users') }}">
+          </div>
+          <div class="field">
+            <label for="stub-desc">{{ _("Description (optional)") }}</label>
+            <input class="input" type="text" id="stub-desc" name="description" maxlength="200"
+                   placeholder="{{ _('e.g. Family access bundle') }}">
+          </div>
+        </div>
+        {% if lldap_loaded and lldap_groups %}
+        <fieldset class="choices group-picker" data-group-picker data-remove-label="{{ _('Remove {name}') }}">
+          <legend>{{ _("Real LLDAP groups") }}</legend>
+          <div class="picker-chips" data-picker-chips></div>
+          <div class="picker-search-wrap">
+            <input type="search" class="input input--small picker-search" data-picker-search
+                   placeholder="{{ _('Search groups…') }}" autocomplete="off" spellcheck="false">
+            <div class="picker-list" data-picker-list>
+              {% for g in lldap_groups %}
+              {% if g.uuid %}
+              {% set glabel = (group_meta.get(g.uuid|lower) or {}).get('label') or g.name %}
+              <label class="choice picker-item" data-picker-item data-label="{{ glabel }}">
+                <input type="checkbox" name="groups" value="{{ g.uuid|lower }}">
+                <span>{{ glabel }}</span>
+              </label>
+              {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+        </fieldset>
+        {% elif not lldap_loaded %}
+        <p class="hint">{{ _("LLDAP could not be reached. You can still create the stub group and assign groups later.") }}</p>
+        {% endif %}
+        <div>
+          <button type="submit" class="btn btn--primary">{{ _("Create stub group") }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" data-stub-landing>
+      <h2 class="panel-title">{{ _("Existing stub groups") }}</h2>
+      {% if stubs %}
+      <div class="stub-toolbar">
+        <input type="search" class="input" data-stub-landing-filter
+               placeholder="{{ _('Filter stub groups by name, description, or included group…') }}"
+               autocomplete="off" spellcheck="false">
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>{{ _("Stub group") }}</th>
+              <th>{{ _("Real LLDAP groups") }}</th>
+              <th>{{ _("Members") }}</th>
+              <th>{{ _("Service links") }}</th>
+              <th><span class="sr-only">{{ _("Actions") }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in stubs %}
+            <tr data-stub-row data-search="{{ (s.name ~ ' ' ~ s.description ~ ' ' ~ s.group_names|join(' '))|lower }}">
+              <td>
+                <strong>{{ s.name }}</strong>
+                {% if s.description %}<div class="hint">{{ s.description }}</div>{% endif %}
+              </td>
+              <td>
+                {% if s.group_names %}
+                <div class="stub-pills">
+                  {% for gname in s.group_names[:3] %}
+                  <span class="tag mono">{{ gname }}</span>
+                  {% endfor %}
+                  {% if s.group_names|length > 3 %}
+                  <span class="tag tag--more">+{{ s.group_names|length - 3 }}</span>
+                  {% endif %}
+                </div>
+                {% else %}-{% endif %}
+              </td>
+              <td><span class="tag">{{ s.members|length }}</span></td>
+              <td><span class="tag">{{ s.derived_links|length }}</span></td>
+              <td class="actions">
+                <a class="btn btn--ghost btn--small" href="{{ url_for('admin_stub_group_detail', stub_id=s.id) }}">{{ _("Manage") }} →</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty">{{ _("No stub groups yet. Create one above.") }}</p>
+      {% endif %}
+    </section>
+
+  {% elif state == "stub_group_detail" %}
+    <header class="page-head">
+      <div>
+        <p class="sub back-link"><a href="{{ url_for('admin_stub_groups') }}">← {{ _("Back to Stub groups") }}</a></p>
+        <h1>{{ stub.name }}</h1>
+        {% if stub.description %}<p class="page-meta">{{ stub.description }}</p>{% endif %}
+      </div>
+      <dl class="counters">
+        <div><dt>{{ _("Groups") }}</dt><dd>{{ stub.groups|length }}</dd></div>
+        <div><dt>{{ _("Members") }}</dt><dd>{{ stub.members|length }}</dd></div>
+        <div><dt>{{ _("Service links") }}</dt><dd>{{ derived_links|length }}</dd></div>
+      </dl>
+    </header>
+    {{ alerts() }}
+    {% if missing_groups %}
+    <div class="alert alert--error" role="alert">
+      {{ _("Some real groups in this stub no longer exist in LLDAP and will be removed on the next save.") }}
+      <span class="mono">{{ missing_groups|join(', ') }}</span>
+    </div>
+    {% endif %}
+    {% if missing_members %}
+    <div class="alert alert--error" role="alert">
+      {{ _("Some members in this stub no longer exist in LLDAP.") }}
+      <span class="mono">{{ missing_members|join(', ') }}</span>
+    </div>
+    {% endif %}
+    {% if preview %}
+    <section class="panel" style="margin-bottom:1rem">
+      <h2 class="panel-title">{% if preview.intent == 'delete' %}{{ _("Confirm delete stub group") }}{% else %}{{ _("Preview changes") }}{% endif %}</h2>
+      <p class="hint">
+        {{ _("Will add %(add)s group assignment(s) and remove %(rem)s group assignment(s) in LLDAP.",
+             add=preview.plan.to_add|length, rem=preview.plan.to_remove|length) }}
+      </p>
+      {% if preview.plan.to_add %}
+      <p><strong>{{ _("Will add:") }}</strong></p>
+      <ul>
+        {% for op in preview.plan.to_add %}
+        <li><code class="mono">{{ op.username }}</code> → <code class="mono">{{ op.group_name }}</code></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if preview.plan.to_remove %}
+      <p><strong>{{ _("Will remove:") }}</strong></p>
+      <ul>
+        {% for op in preview.plan.to_remove %}
+        <li><code class="mono">{{ op.username }}</code> ✕ <code class="mono">{{ op.group_name }}</code></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if preview.plan.skipped %}
+      <p><strong>{{ _("Skipped / kept:") }}</strong></p>
+      <ul>
+        {% for sk in preview.plan.skipped %}
+        <li>
+          <code class="mono">{{ sk.username }}</code>
+          {% if sk.group_name %}<code class="mono">{{ sk.group_name }}</code>{% endif %}
+          : {% if sk.reason == 'kept_by_other' %}{{ _("kept by another stub group: %(names)s", names=sk.other_stubs|join(', ')) }}{% elif sk.reason == 'protected' %}{{ _("protected account") }}{% elif sk.reason == 'group_deleted' %}{{ _("deleted in LLDAP") }}{% else %}{{ _("user deleted in LLDAP") }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <div class="ticket-link" style="margin-top:1rem">
+        {% if preview.intent == 'delete' %}
+        <form method="POST" action="{{ url_for('admin_stub_group_delete', stub_id=stub_id) }}">
+          <button type="submit" class="btn btn--danger">{{ _("Confirm delete & strip access") }}</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('admin_stub_group_save', stub_id=stub_id) }}">
+          <input type="hidden" name="name" value="{{ stub.name }}">
+          <input type="hidden" name="description" value="{{ stub.description }}">
+          {% for gu in stub.groups %}<input type="hidden" name="groups" value="{{ gu }}">{% endfor %}
+          {% for mu in stub.members %}<input type="hidden" name="members" value="{{ mu }}">{% endfor %}
+          <button type="submit" class="btn btn--primary">{{ _("Confirm & apply") }}</button>
+        </form>
+        {% endif %}
+        <a class="btn btn--ghost" href="{{ url_for('admin_stub_group_detail', stub_id=stub_id) }}">{{ _("Cancel") }}</a>
+      </div>
+    </section>
+    {% endif %}
+    <form method="POST" action="{{ url_for('admin_stub_group_preview', stub_id=stub_id) }}" class="settings" id="stub-detail-form" data-stub-detail>
+      <input type="hidden" name="intent" value="save">
+      <input type="radio" class="tab-radio" id="tab-stub-members" name="stub_detail_tab" value="members" checked>
+      <input type="radio" class="tab-radio" id="tab-stub-groups" name="stub_detail_tab" value="groups">
+      <input type="radio" class="tab-radio" id="tab-stub-settings" name="stub_detail_tab" value="settings">
+      <nav class="tabs" aria-label="{{ _('Stub group sections') }}">
+        <label for="tab-stub-members">{{ _("Members") }} <span class="tab-count" data-count="members">{{ stub.members|length }}</span></label>
+        <label for="tab-stub-groups">{{ _("Real LLDAP groups") }} <span class="tab-count" data-count="groups">{{ stub.groups|length }}</span></label>
+        <label for="tab-stub-settings">{{ _("Settings & Danger zone") }}</label>
+      </nav>
+
+      <div class="tab-panel" id="panel-stub-members">
+        <section class="panel" data-stub-table="members" data-input-name="members">
+          <div class="stub-toolbar">
+            <input type="search" class="input" data-table-filter placeholder="{{ _('Filter assigned members by username or email…') }}" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn--danger btn--small" data-remove-selected hidden>{{ _("Remove selected") }}</button>
+            <button type="button" class="btn btn--primary btn--small" data-toggle-picker>+ {{ _("Add users") }}</button>
+          </div>
+          <div class="stub-picker-box" data-picker-box hidden>
+            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Search unassigned users…') }}" autocomplete="off" spellcheck="false">
+            <div class="stub-picker-scroll">
+              {% for m in member_rows %}
+              <label class="choice" data-picker-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if m.assigned %} hidden{% endif %}>
+                <input type="checkbox" data-picker-check value="{{ m.uuid }}">
+                <span class="mono">{{ m.username }}</span>
+                {% if m.email %}<span class="hint">({{ m.email }})</span>{% endif %}
+              </label>
+              {% endfor %}
+            </div>
+            <div class="ticket-link">
+              <button type="button" class="btn btn--primary btn--small" data-add-selected>{{ _("Add selected") }}</button>
+              <button type="button" class="btn btn--ghost btn--small" data-toggle-picker>{{ _("Close") }}</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" data-select-all aria-label="{{ _('Select all') }}"></th>
+                  <th>{{ _("Username") }}</th>
+                  <th>{{ _("Email") }}</th>
+                  <th>{{ _("Source") }}</th>
+                  <th><span class="sr-only">{{ _("Actions") }}</span></th>
+                </tr>
+              </thead>
+              <tbody data-table-body>
+                {% for m in member_rows %}
+                <tr data-item-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if not m.assigned %} hidden{% endif %}>
+                  <td><input type="checkbox" data-row-select></td>
+                  <td class="mono">{{ m.username }}</td>
+                  <td>{{ m.email or "-" }}</td>
+                  <td><span class="tag">{{ _("Invited") if m.source == "invited" else _("LLDAP") }}</span></td>
+                  <td class="actions">
+                    {% if m.assigned %}<input type="hidden" name="members" value="{{ m.uuid }}" data-assigned-input>{% endif %}
+                    <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="stub-save-bar">
+            <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
+            <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="tab-panel" id="panel-stub-groups">
+        <section class="panel" data-stub-table="groups" data-input-name="groups">
+          <div class="stub-toolbar">
+            <input type="search" class="input" data-table-filter placeholder="{{ _('Filter bundled groups by name or label…') }}" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn--danger btn--small" data-remove-selected hidden>{{ _("Remove selected") }}</button>
+            <button type="button" class="btn btn--primary btn--small" data-toggle-picker>+ {{ _("Add groups") }}</button>
+          </div>
+          <div class="stub-picker-box" data-picker-box hidden>
+            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Search unassigned LLDAP groups…') }}" autocomplete="off" spellcheck="false">
+            <div class="stub-picker-scroll">
+              {% for g in group_rows %}
+              <label class="choice" data-picker-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if g.assigned %} hidden{% endif %}>
+                <input type="checkbox" data-picker-check value="{{ g.uuid }}">
+                <span class="mono">{{ g.name }}</span>
+                {% if g.label and g.label != g.name %}<span class="hint">({{ g.label }})</span>{% endif %}
+              </label>
+              {% endfor %}
+            </div>
+            <div class="ticket-link">
+              <button type="button" class="btn btn--primary btn--small" data-add-selected>{{ _("Add selected") }}</button>
+              <button type="button" class="btn btn--ghost btn--small" data-toggle-picker>{{ _("Close") }}</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="margin-bottom:1.25rem">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" data-select-all aria-label="{{ _('Select all') }}"></th>
+                  <th>{{ _("LLDAP group") }}</th>
+                  <th>{{ _("Label") }}</th>
+                  <th>{{ _("Members") }}</th>
+                  <th>{{ _("Service links") }}</th>
+                  <th><span class="sr-only">{{ _("Actions") }}</span></th>
+                </tr>
+              </thead>
+              <tbody data-table-body>
+                {% for g in group_rows %}
+                <tr data-item-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if not g.assigned %} hidden{% endif %}>
+                  <td><input type="checkbox" data-row-select></td>
+                  <td class="mono">{{ g.name }}</td>
+                  <td>{{ g.label }}</td>
+                  <td><span class="tag">{{ g.member_count }}</span></td>
+                  <td class="hint">{{ g.links|join(', ') or "-" }}</td>
+                  <td class="actions">
+                    {% if g.assigned %}<input type="hidden" name="groups" value="{{ g.uuid }}" data-assigned-input>{% endif %}
+                    <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <h3 class="panel-title">{{ _("Derived service links") }}</h3>
+          <p class="hint">{{ _("Automatically collected from the real LLDAP groups inside this stub group.") }}</p>
+          {% if derived_links %}
+          <div>
+            {% for link in derived_links %}
+            <div class="stub-link-row">
+              <strong>{{ link.label or link.url }}</strong>
+              <span class="mono hint">{{ link.url }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="empty">{{ _("No service links derived yet.") }}</p>
+          {% endif %}
+          <div class="stub-save-bar">
+            <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
+            <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="tab-panel" id="panel-stub-settings">
+        <div class="stub-grid-2">
+          <section class="panel stack">
+            <h2 class="panel-title">{{ _("Stub group settings") }}</h2>
+            <div class="field">
+              <label for="stub-name">{{ _("Name") }}</label>
+              <input class="input" type="text" id="stub-name" name="name" maxlength="60" required value="{{ stub.name }}">
+            </div>
+            <div class="field">
+              <label for="stub-desc">{{ _("Description (optional)") }}</label>
+              <input class="input" type="text" id="stub-desc" name="description" maxlength="200" value="{{ stub.description }}">
+            </div>
+            <div>
+              <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
+            </div>
+          </section>
+          <section class="panel">
+            <h2 class="panel-title">{{ _("Danger zone") }}</h2>
+            <p class="hint danger-hint">{{ _("Deleting this stub group strips its unique real LLDAP groups from its members (keeping any group still granted by another stub group).") }}</p>
+            <button type="submit" class="btn btn--danger" form="stub-delete-form">{{ _("Preview & delete stub group") }}</button>
+          </section>
+        </div>
+      </div>
+    </form>
+    <form method="POST" id="stub-delete-form" action="{{ url_for('admin_stub_group_preview', stub_id=stub_id) }}" hidden>
+      <input type="hidden" name="intent" value="delete">
+    </form>
 
   {% elif state == "audit" %}
     <header class="page-head">
@@ -1110,6 +1539,11 @@
             <div class="field">
               <label for="ldap_timeout">{{ _("LDAP timeout (s)") }}</label>
               <input class="input" type="number" id="ldap_timeout" name="ldap_timeout" min="1" max="120" value="{{ values.ldap_timeout }}">
+            </div>
+            <div class="field">
+              <label for="lldap_poll_interval">{{ _("Directory sync interval (s)") }}</label>
+              <input class="input" type="number" id="lldap_poll_interval" name="lldap_poll_interval" min="1" max="86400" step="1" value="{{ values.lldap_poll_interval }}">
+              <span class="hint">{{ _("How often the portal checks LLDAP in the background for deleted users or groups. Minimum 1 second.") }}</span>
             </div>
           </div>
           <p class="hint">{{ _("Changing the LDAP or GraphQL address asks you to type the related passwords again, so saved passwords are never sent to a new server.") }}</p>

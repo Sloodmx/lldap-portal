@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import ssl
 import threading
 import time
@@ -14,12 +15,17 @@ from ldap3.utils.conv import escape_filter_chars
 
 from portal.settings import _GROUP_CACHE, _GROUP_CACHE_LOCK, _GROUP_CACHE_TTL
 from portal.auditlog import audit
-from portal.storage import _accounts_lock, _read_accounts, remove_accounts
+from portal.storage import (
+    _accounts_lock, _read_accounts, all_group_meta, read_groups_snapshot,
+    remove_accounts, remove_group_meta, write_groups_snapshot)
+from portal.settings import DataDirError
 from portal._lazy import LazyModule
 
 _conf = LazyModule("portal.settings")
 _reset = LazyModule("portal.reset")
 _routes_admin = LazyModule("portal.routes_admin")
+_access_notify = LazyModule("portal.access_notify")
+_stub_groups = LazyModule("portal.stub_groups")
 
 def _ldap_connect(bind_dn: str = None, bind_password: str = None) -> Connection:
     dn = _conf.LDAP_BIND_DN if bind_dn is None else bind_dn
@@ -113,6 +119,177 @@ def sync_accounts(force: bool = False):
         if removed:
             audit("account_sync", "removed", "-", count=removed, usernames=",".join(gone)[:250])
         return removed
+
+
+GROUPS_SYNC_INTERVAL = 60
+_groups_synced_at = 0.0
+_groups_sync_lock = threading.Lock()
+
+
+def sync_groups(force: bool = False, groups: list = None, users: list = None):
+    """Detect groups deleted directly in LLDAP, prune stale state, and notify members.
+
+    Compares the live LLDAP group list against a persisted snapshot
+    (``groups_snapshot.json``) so deletions that happened while the portal was
+    offline are still caught on the next sync. Returns the number of deleted
+    groups processed, or None when LLDAP could not be queried (in which case
+    nothing is modified). Runs at most once a minute unless forced.
+    """
+    global _groups_synced_at
+    with _groups_sync_lock:
+        now = time.monotonic()
+        if not force and now - _groups_synced_at < GROUPS_SYNC_INTERVAL:
+            return 0
+        try:
+            curr_groups = lldap_list_groups(include_reserved=False) if groups is None else [
+                g for g in groups if not g.get("protected")
+            ]
+            curr_users = lldap_list_users() if users is None else users
+        except Exception as e:
+            logging.getLogger("app").warning("groups sync skipped: %s", type(e).__name__)
+            return None
+
+        try:
+            meta = all_group_meta()
+        except DataDirError:
+            meta = {}
+
+        uuid_by_gid = {}
+        curr_snapshot = {}
+        for g in curr_groups:
+            guuid = str(g.get("uuid") or "").strip().lower()
+            name = str(g.get("name") or "").strip()
+            if not guuid:
+                continue
+            try:
+                gid = int(g["id"])
+                uuid_by_gid[gid] = guuid
+            except (KeyError, TypeError, ValueError):
+                pass
+            label = str((meta.get(guuid) or {}).get("label") or "").strip()
+            curr_snapshot[guuid] = {
+                "name": name,
+                "label": label,
+                "members": [],
+            }
+
+        live_users = {}
+        for u in curr_users:
+            username = str(u.get("username") or "").strip()
+            email = str(u.get("email") or "").strip()
+            if not username:
+                continue
+            live_users[username.lower()] = {"username": username, "email": email}
+            for gid, _gname in u.get("groups") or []:
+                guuid = uuid_by_gid.get(gid)
+                if guuid and guuid in curr_snapshot:
+                    curr_snapshot[guuid]["members"].append({
+                        "username": username,
+                        "email": email,
+                    })
+
+        prev = read_groups_snapshot()
+        if prev and not curr_snapshot:
+            # An empty answer is far more likely a glitch than every group being deleted.
+            logging.getLogger("app").warning("groups sync skipped: LLDAP returned no group")
+            return None
+        # Save first: if this fails, notifying now would notify again on every poll.
+        if curr_snapshot != prev and not write_groups_snapshot(curr_snapshot):
+            return None
+        _groups_synced_at = now
+        gone = []
+        notified = 0
+        gone_labels = []
+        if prev is not None:
+            gone = sorted(str(u).strip().lower() for u in prev if str(u).strip().lower() not in curr_snapshot)
+            if gone:
+                for guuid in gone:
+                    info = prev.get(guuid) or prev.get(guuid.upper()) or {}
+                    if not isinstance(info, dict):
+                        info = {}
+                    label = (
+                        str(info.get("label") or "").strip()
+                        or str((meta.get(guuid) or {}).get("label") or "").strip()
+                        or str(info.get("name") or "").strip()
+                        or guuid
+                    )
+                    gone_labels.append(label)
+                    for m in info.get("members") or []:
+                        if not isinstance(m, dict):
+                            continue
+                        uname_key = str(m.get("username") or "").strip().lower()
+                        if not uname_key or uname_key not in live_users:
+                            continue
+                        live = live_users[uname_key]
+                        email = live["email"] or str(m.get("email") or "").strip()
+                        if not email:
+                            continue
+                        _access_notify.queue_user_groups_change(live["username"], email, [], [label])
+                        notified += 1
+                for prune in (remove_group_meta, _stub_groups.prune_deleted_groups):
+                    try:
+                        prune(gone)
+                    except DataDirError as e:
+                        logging.getLogger("app").warning("deleted groups not pruned: %s", e)
+                audit("group_sync", "removed", "-", count=len(gone),
+                      groups=",".join(gone_labels)[:250], notified=notified)
+
+        return len(gone)
+
+
+_poller_lock = threading.Lock()
+_poller_wake = threading.Event()
+_poller_thread = None
+
+
+def notify_poll_interval_changed():
+    """Wake the background directory poller so a new interval applies immediately."""
+    _poller_wake.set()
+
+
+def _poll_once():
+    if not getattr(_conf, "LLDAP_HTTP_URL", ""):
+        return
+    try:
+        sync_accounts(force=True)
+    except Exception as e:
+        logging.getLogger("app").warning("directory poll accounts failed: %s", type(e).__name__)
+    try:
+        sync_groups(force=True)
+    except Exception as e:
+        logging.getLogger("app").warning("directory poll groups failed: %s", type(e).__name__)
+
+
+def _poll_loop():
+    _poll_once()
+    while True:
+        try:
+            interval = max(1, int(getattr(_conf, "LLDAP_POLL_INTERVAL", 60) or 60))
+        except (TypeError, ValueError):
+            interval = 60
+        _poller_wake.wait(timeout=interval)
+        _poller_wake.clear()
+        _poll_once()
+
+
+def start_directory_poller() -> bool:
+    """Start the background LLDAP sync thread once per process.
+
+    Returns True when a new thread was started, False if already running or
+    disabled under pytest.
+    """
+    global _poller_thread
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    with _poller_lock:
+        if _poller_thread is not None and _poller_thread.is_alive():
+            return False
+        t = threading.Thread(target=_poll_loop, name="lldap-poller", daemon=True)
+        t.start()
+        _poller_thread = t
+        return True
+
+
 REMOVE_FROM_GROUP = ("mutation($u: String!, $g: Int!) "
                      "{ removeUserFromGroup(userId: $u, groupId: $g) { __typename } }")
 

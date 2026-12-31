@@ -139,6 +139,56 @@ def set_group_meta(group_uuid: str, label: str, links: list):
         _write_group_meta(data)
 
 
+def remove_group_meta(group_uuids) -> int:
+    """Remove metadata entries for deleted group UUIDs. Returns count removed."""
+    targets = {(u or "").strip().lower() for u in (group_uuids or []) if (u or "").strip()}
+    if not targets:
+        return 0
+    with _group_meta_lock:
+        data = _read_group_meta()
+        removed = 0
+        for key in list(data.keys()):
+            if str(key).strip().lower() in targets:
+                data.pop(key, None)
+                removed += 1
+        if removed:
+            _write_group_meta(data)
+        return removed
+
+
+_groups_snapshot_lock = threading.Lock()
+
+
+def _groups_snapshot_path() -> str:
+    return os.path.join(_conf.DATA_DIR, "groups_snapshot.json")
+
+
+def read_groups_snapshot():
+    """Return last known LLDAP groups snapshot dict, or None if not created yet."""
+    path = _groups_snapshot_path()
+    with _groups_snapshot_lock:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as e:
+            logging.getLogger("app").warning("groups snapshot unreadable (%s): %s", path, e)
+            return None
+    return data if isinstance(data, dict) else None
+
+
+def write_groups_snapshot(data: dict) -> bool:
+    """Persist the latest LLDAP groups snapshot atomically. Returns False on failure."""
+    with _groups_snapshot_lock:
+        try:
+            atomic_write_text(_groups_snapshot_path(), json.dumps(data, ensure_ascii=False, indent=2))
+        except OSError as e:
+            logging.getLogger("app").warning("groups snapshot write failed: %s", e)
+            return False
+    return True
+
+
 def _invite_usable(inv: dict) -> bool:
     return (not inv["revoked"]
             and inv["uses_left"] > 0
@@ -591,13 +641,18 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
     created = False
     attempted = False
     group_ids = []
+    stub_ids = []
     try:
+        from portal.stub_groups import add_member_to_stubs, expand_group_refs
+        real_refs, stub_ids = expand_group_refs(s["apps"])
+        if not real_refs:
+            raise LookupError("no valid groups left for this invitation")
         attempted = True
         _directory._graphql(_directory.CREATE_USER, {"user": {"id": username, "email": s["email"],
                                         "displayName": display_name}})
         created = True
         _directory.set_ldap_password(f"uid={username},{_conf.LDAP_BASE_DN}", s["password"])
-        for app_key in s["apps"]:
+        for app_key in real_refs:
             role = _conf.APP_GROUPS.get(app_key)
             group_ref = role["group"] if role is not None else app_key
             try:
@@ -610,6 +665,8 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
                 raise LookupError("group reserved for LLDAP administration")
             _directory._graphql(_directory.ADD_TO_GROUP, {"u": username, "g": gid})
             group_ids.append(gid)
+        if stub_ids and not group_ids:
+            raise LookupError("no valid groups left for this invitation")
     except Exception as e:
         detail = str(e).lower()
         is_conflict = (not created) and (
@@ -645,6 +702,14 @@ def create_account_from_signup(s: dict, ip: str = "-") -> str:
               error=type(e).__name__, detail=str(e))
         return "failed"
     s["group_ids"] = group_ids
+    if stub_ids:
+        try:
+            for u in _directory.lldap_list_users():
+                if (u.get("username") or "").lower() == username.lower() and u.get("uuid"):
+                    add_member_to_stubs(stub_ids, u["uuid"])
+                    break
+        except Exception as e:
+            logging.getLogger("app").warning("stub membership not recorded for %s: %s", username, e)
     return "ok"
 
 

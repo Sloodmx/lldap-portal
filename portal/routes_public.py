@@ -63,6 +63,8 @@ def _group_uuids(apps: list) -> list:
 def _service_links(apps: list) -> list:
     """Links of the granted groups, or the general service link when they have none."""
     from portal.storage import all_group_meta
+    from portal.stub_groups import expand_group_refs
+    real_apps, _stub_ids = expand_group_refs(apps)
     try:
         meta = all_group_meta()
     except DataDirError as e:
@@ -70,7 +72,7 @@ def _service_links(apps: list) -> list:
         meta = {}
     seen = set()
     out = []
-    for key in _group_uuids(apps) if meta else []:
+    for key in _group_uuids(real_apps) if meta else []:
         for link in (meta.get(key) or {}).get("links") or []:
             url = link["url"]
             if url in seen or not url.startswith("https://"):

@@ -37,8 +37,14 @@ from portal.storage import (
 from portal.directory import (
     ADD_TO_GROUP, DELETE_USER, REMOVE_FROM_GROUP, _graphql,
     _guard_managed_user, _is_reserved_group, lldap_list_groups,
-    lldap_list_users, sync_accounts)
+    lldap_list_users, notify_poll_interval_changed, sync_accounts, sync_groups)
 from portal.access_notify import queue_group_links_change, queue_user_groups_change
+from portal.stub_groups import (
+    apply_stub_diff, compute_stub_diff, delete_stub_group_record,
+    derived_links_for_stub, dismiss_pending_sync, get_stub_group, is_stub_ref,
+    list_pending_sync, list_stub_groups, load_stub_store, retry_pending_sync,
+    save_stub_group, set_member_stubs, stub_id_from_ref, stub_ref,
+)
 from portal.mail import _smtp_error_detail, send_test_email
 from portal.reset import forget_resets
 from portal.validation import password_policy_problem
@@ -76,6 +82,7 @@ SETTINGS_TEXT_FIELDS = (
 )
 SETTINGS_INT_FIELDS = {
     "smtp_port": (1, 65535), "smtp_timeout": (1, 120), "ldap_timeout": (1, 120),
+    "lldap_poll_interval": (1, 86400),
     "reset_cooldown": (30, 86400), "access_change_delay": (0, 86400),
 }
 
@@ -266,11 +273,20 @@ def _group_label_map() -> dict:
     return out
 
 
-def _format_invite_apps(raw_apps: str, groups_by_uuid: dict, label_map: dict) -> str:
-    """Format stored comma-separated invite apps (UUIDs or legacy keys) for admin."""
+def _format_invite_apps(raw_apps: str, groups_by_uuid: dict, label_map: dict,
+                        stubs_by_id: dict = None) -> str:
+    """Format stored comma-separated invite apps (UUIDs, stub refs or legacy keys) for admin."""
     parts = [p.strip() for p in (raw_apps or "").split(",") if p.strip()]
     out = []
     for p in parts:
+        if is_stub_ref(p):
+            sid = stub_id_from_ref(p)
+            stub = (stubs_by_id or {}).get(sid)
+            if stub:
+                out.append(f"{stub['name']} ({_('bundle')})")
+            else:
+                out.append(p)
+            continue
         key = p.lower()
         if key in groups_by_uuid:
             name = groups_by_uuid[key]
@@ -278,7 +294,7 @@ def _format_invite_apps(raw_apps: str, groups_by_uuid: dict, label_map: dict) ->
             out.append(f"{label} ({name})" if label else name)
         else:
             out.append(p)
-    return ", ".join(out) or "—"
+    return ", ".join(out) or "-"
 
 
 def _admin_dashboard(error=None, new_link=None, status=200, info=None):
@@ -292,19 +308,25 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
     try:
         available_groups = lldap_list_groups()
         groups_loaded = True
+        sync_groups(groups=available_groups)
         for g in available_groups:
             if g.get("uuid"):
                 groups_by_uuid[g["uuid"].lower()] = g["name"]
     except Exception:
         groups_loaded = False
+    try:
+        stub_list = list_stub_groups()
+    except DataDirError:
+        stub_list = []
+    stubs_by_id = {s["id"]: s for s in stub_list}
     for inv in invites:
         inv["accounts"] = by_invite.get(inv["id"], [])
-        if groups_loaded:
-            formatted = _format_invite_apps(inv["apps"], groups_by_uuid, label_map)
+        if groups_loaded or stubs_by_id:
+            formatted = _format_invite_apps(inv["apps"], groups_by_uuid, label_map, stubs_by_id)
             inv["apps"] = formatted
-            inv["apps_list"] = [p.strip() for p in formatted.split(",") if p.strip() and p.strip() != "—"]
+            inv["apps_list"] = [p.strip() for p in formatted.split(",") if p.strip() and p.strip() != "-"]
+    apps = [(stub_ref(s["id"]), f"{s['name']} ({_('bundle')})") for s in stub_list]
     if groups_loaded:
-        apps = []
         for g in available_groups:
             if not g.get("uuid"):
                 continue
@@ -312,7 +334,7 @@ def _admin_dashboard(error=None, new_link=None, status=200, info=None):
             display = f"{label} ({g['name']})" if label else g["name"]
             apps.append((g["uuid"], display))
     else:
-        apps = [(k, v["label"]) for k, v in _conf.APP_GROUPS.items()]
+        apps.extend((k, v["label"]) for k, v in _conf.APP_GROUPS.items())
     accounts = list_accounts()
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="dashboard",
@@ -368,9 +390,9 @@ def _admin_accounts_page(error=None, info=None, status=200):
                 state = "active"
             else:
                 state = "access_removed"
-            apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+            apps_label = ", ".join(name or str(gid) for gid, name in groups) or "-"
             raw_created = u.get("created") or ""
-            created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "—")
+            created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "-")
             accounts.append({
                 "username": username,
                 "uuid": u.get("uuid") or "",
@@ -728,8 +750,12 @@ def admin_save_settings():
         try:
             value = int(raw)
         except ValueError:
+            if key == "lldap_poll_interval":
+                return fail(_("Invalid numeric value: %(field)s, must be >= 1 and int.", field=key))
             return fail(_("Invalid numeric value: %(field)s.", field=key))
         if not lo <= value <= hi:
+            if key == "lldap_poll_interval":
+                return fail(_("Invalid numeric value: %(field)s, must be >= 1 and int.", field=key))
             return fail(_("Value out of range: %(field)s.", field=key))
         cfg[key] = value
 
@@ -919,6 +945,7 @@ def admin_save_settings():
 
     cfg.update(submitted_secrets)
     update_settings(cfg)
+    notify_poll_interval_changed()
     if _is_admin():
         session["admin_user"] = cfg["admin_username"]
     audit("settings", "saved", ip, admin=cfg["admin_username"])
@@ -989,10 +1016,17 @@ def admin_create_invite():
         valid_uuids = {g["uuid"].lower() for g in lldap_list_groups() if g.get("uuid")}
     except Exception:
         valid_uuids = set()
+    try:
+        valid_stub_ids = {s["id"] for s in list_stub_groups()}
+    except DataDirError:
+        valid_stub_ids = set()
     apps = sorted({
-        a.lower() if a.lower() in valid_uuids else a
+        (stub_ref(stub_id_from_ref(a)) if is_stub_ref(a)
+         else (a.lower() if a.lower() in valid_uuids else a))
         for a in selected
-        if a.lower() in valid_uuids or a in _conf.APP_GROUPS
+        if (is_stub_ref(a) and stub_id_from_ref(a) in valid_stub_ids)
+        or a.lower() in valid_uuids
+        or a in _conf.APP_GROUPS
     })
     if not apps:
         return _admin_dashboard(error=_("Choose at least one group."), status=400)
@@ -1117,9 +1151,9 @@ def _build_account_row(u: dict, portal_by_user: dict) -> dict:
         state = "active"
     else:
         state = "access_removed"
-    apps_label = ", ".join(name or str(gid) for gid, name in groups) or "—"
+    apps_label = ", ".join(name or str(gid) for gid, name in groups) or "-"
     raw_created = u.get("created") or ""
-    created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "—")
+    created = raw_created[:16].replace("T", " ") if len(raw_created) >= 16 else (p["created"] if p else "-")
     return {
         "username": username,
         "uuid": u.get("uuid") or "",
@@ -1202,9 +1236,33 @@ def _admin_account_detail_page(user_uuid: str, error=None, info=None, status=200
         return _lldap_down_page()
     if acc is None:
         abort(404)
+    try:
+        stubs = list_stub_groups()
+    except DataDirError:
+        stubs = []
+    gid_by_uuid = {(g.get("uuid") or "").lower(): g["id"] for g in available_groups if g.get("uuid")}
+    gname_by_uuid = {(g.get("uuid") or "").lower(): g["name"] for g in available_groups if g.get("uuid")}
+    stub_choices = []
+    stub_grant_map = {}
+    for s in stubs:
+        gids = [gid_by_uuid[gu] for gu in s["groups"] if gu in gid_by_uuid]
+        gnames = [gname_by_uuid[gu] for gu in s["groups"] if gu in gname_by_uuid]
+        is_member = raw in s["members"]
+        stub_choices.append({
+            "id": s["id"],
+            "name": s["name"],
+            "description": s["description"],
+            "member": is_member,
+            "group_ids": gids,
+            "group_names": gnames,
+        })
+        if is_member:
+            for gid in gids:
+                stub_grant_map.setdefault(gid, []).append(s["name"])
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="account_detail",
         acc=acc, available_groups=available_groups, lldap_loaded=lldap_loaded,
+        stub_choices=stub_choices, stub_grant_map=stub_grant_map,
         error=error, info=info,
     ), status)
 
@@ -1222,6 +1280,7 @@ def _admin_groups_page(error=None, info=None, status=200):
         raw_groups = lldap_list_groups(include_reserved=True)
         users = lldap_list_users()
         lldap_loaded = True
+        sync_groups(groups=raw_groups, users=users)
     except Exception:
         raw_groups = []
         users = []
@@ -1411,7 +1470,25 @@ def admin_account_update_groups(user_uuid):
                 error=_("Reserved LLDAP groups cannot be changed here."), status=403)
         wanted_ids.add(gid)
     try:
-        available = {g["id"]: g["name"] for g in lldap_list_groups()}
+        all_groups_list = lldap_list_groups()
+        available = {g["id"]: g["name"] for g in all_groups_list}
+        gid_by_uuid = {(g.get("uuid") or "").lower(): g["id"] for g in all_groups_list if g.get("uuid")}
+        update_stubs = "stub_ids_present" in request.form
+        wanted_stub_ids = []
+        if update_stubs:
+            try:
+                stubs_now = list_stub_groups()
+            except DataDirError:
+                stubs_now = []
+            stubs_by_id = {s["id"]: s for s in stubs_now}
+            for raw_sid in request.form.getlist("stub_ids"):
+                sid = (raw_sid or "").strip().lower()
+                if sid in stubs_by_id and sid not in wanted_stub_ids:
+                    wanted_stub_ids.append(sid)
+            for sid in wanted_stub_ids:
+                for gu in stubs_by_id[sid]["groups"]:
+                    if gu in gid_by_uuid:
+                        wanted_ids.add(gid_by_uuid[gu])
         unknown = sorted(wanted_ids - set(available))
         if unknown:
             return _admin_accounts_page(error=_("Unknown or reserved group selected."), status=400)
@@ -1435,11 +1512,18 @@ def admin_account_update_groups(user_uuid):
               admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=_("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
+    stubs_added, stubs_removed = ([], [])
+    if update_stubs:
+        stubs_added, stubs_removed = set_member_stubs(user_uuid, wanted_stub_ids)
     if acc is not None:
         set_account_state(username, "active" if wanted_ids else "access_removed")
+    audit_extra = {}
+    if stubs_added or stubs_removed:
+        audit_extra["stubs_added"] = ",".join(stubs_added) or "none"
+        audit_extra["stubs_removed"] = ",".join(stubs_removed) or "none"
     audit("account_groups", "updated", ip, username=username,
           added=",".join(added) or "none", removed=",".join(removed) or "none",
-          admin=_conf.ADMIN_USERNAME)
+          admin=_conf.ADMIN_USERNAME, **audit_extra)
     if added or removed:
         try:
             users_now = lldap_list_users()
@@ -1487,7 +1571,11 @@ def admin_account_remove_access(user_uuid):
     try:
         current_groups = _guard_managed_user(username)
         # Raises when LLDAP is down, so a failed lookup is never reported as a success.
-        granted_ids = _granted_group_ids(acc, lldap_list_groups())
+        groups_now = lldap_list_groups()
+        granted_ids = set(_granted_group_ids(acc, groups_now))
+        member_key = user_uuid.strip().lower()
+        stub_uuids = {gu for s in list_stub_groups() if member_key in s["members"] for gu in s["groups"]}
+        granted_ids |= {g["id"] for g in groups_now if g.get("uuid") in stub_uuids}
         removed = []
         for gid, name in current_groups:
             if gid in granted_ids and not _is_reserved_group(gid, name):
@@ -1503,6 +1591,8 @@ def admin_account_remove_access(user_uuid):
               admin=_conf.ADMIN_USERNAME)
         return _admin_accounts_page(error=_("LLDAP could not be reached. Try again in a few moments."),
                                    status=502)
+    # Otherwise the next save of the account page would give the access back.
+    set_member_stubs(user_uuid, [])
     if acc is not None:
         set_account_state(username, "access_removed")
     audit("account_access", "removed", ip, username=username, groups=",".join(removed) or "none",
@@ -1540,6 +1630,7 @@ def admin_account_delete(user_uuid):
                                    status=502)
     forget_resets(username)
     remove_accounts([username])
+    set_member_stubs(user_uuid, [])
     audit("account_delete", "deleted", ip, username=username, admin=_conf.ADMIN_USERNAME)
     return redirect(url_for("admin_accounts", done="deleted"))
 
@@ -1696,3 +1787,341 @@ def admin_revoke_sessions():
     _open_admin_session(user)
     audit("admin_sessions", "revoked", ip, admin=user, epoch=_conf.SESSION_EPOCH)
     return redirect(url_for("admin_settings", tab="admin", info="Other sessions signed out."))
+
+
+def _admin_stub_groups_page(error=None, info=None, status=200):
+    stubs = []
+    pending_sync = []
+    file_error = None
+    try:
+        lldap_groups = lldap_list_groups()
+        groups_by_uuid = {(g.get("uuid") or "").lower(): g.get("name") or "" for g in lldap_groups if g.get("uuid")}
+        lldap_loaded = True
+        sync_groups(groups=lldap_groups)
+    except Exception:
+        lldap_groups = []
+        groups_by_uuid = {}
+        lldap_loaded = False
+    try:
+        store = load_stub_store()
+        pending_sync = list(store.get("pending_sync") or [])
+        stubs = list_stub_groups()
+    except DataDirError as e:
+        file_error = _("stub_groups.json cannot be read. Fix or delete this file in the data folder. [detail: %(error)s]", error=e)
+        error = error or file_error
+    try:
+        meta = all_group_meta()
+    except DataDirError:
+        meta = {}
+    valid_uuids = set(groups_by_uuid) if lldap_loaded else None
+    for s in stubs:
+        s["group_names"] = [
+            (meta.get(gu) or {}).get("label") or groups_by_uuid.get(gu) or f"{gu} ({_('deleted in LLDAP')})"
+            for gu in s["groups"]
+        ]
+        s["derived_links"] = derived_links_for_stub(s, meta, valid_uuids=valid_uuids)
+    return make_response(render_template(
+        "admin.html", app_name=_conf.APP_NAME, state="stub_groups",
+        stubs=stubs,
+        pending_sync=pending_sync,
+        lldap_groups=lldap_groups,
+        lldap_loaded=lldap_loaded,
+        group_meta=meta,
+        error=error, info=info,
+    ), status)
+
+
+def _admin_stub_group_detail_page(stub_id: str, error=None, info=None, preview=None,
+                                  draft=None, status=200):
+    stub = get_stub_group(stub_id)
+    if stub is None:
+        abort(404)
+    try:
+        lldap_groups = lldap_list_groups()
+        lldap_users = lldap_list_users()
+        lldap_loaded = True
+        sync_groups(groups=lldap_groups, users=lldap_users)
+    except Exception:
+        lldap_groups = []
+        lldap_users = []
+        lldap_loaded = False
+    if lldap_loaded:
+        stub = get_stub_group(stub_id)
+        if stub is None:
+            abort(404)
+    try:
+        meta = all_group_meta()
+    except DataDirError:
+        meta = {}
+    groups_by_uuid = {(g.get("uuid") or "").lower(): g for g in lldap_groups if g.get("uuid")}
+    users_by_uuid = {(u.get("uuid") or "").lower(): u for u in lldap_users if u.get("uuid")}
+    current_view = dict(stub)
+    if draft is not None:
+        current_view["name"] = draft["name"]
+        current_view["description"] = draft["description"]
+        current_view["groups"] = draft["groups"]
+        current_view["members"] = draft["members"]
+    missing_groups = [gu for gu in current_view["groups"] if lldap_loaded and gu not in groups_by_uuid]
+    missing_members = [mu for mu in current_view["members"] if lldap_loaded and mu not in users_by_uuid]
+    derived_links = derived_links_for_stub(current_view, meta, valid_uuids=set(groups_by_uuid) if lldap_loaded else None)
+    group_choices = [
+        (g["uuid"].lower(), ((meta.get(g["uuid"].lower()) or {}).get("label") or g["name"]))
+        for g in lldap_groups if g.get("uuid")
+    ]
+    member_choices = [
+        (u["uuid"].lower(), f"{u['username']} ({u['email']})" if u.get("email") else u["username"])
+        for u in lldap_users if u.get("uuid") and not u.get("protected")
+    ]
+    group_member_counts = {}
+    for u in lldap_users:
+        for gid, _gname in (u.get("groups") or []):
+            group_member_counts[gid] = group_member_counts.get(gid, 0) + 1
+    portal_usernames = {a["username"].lower() for a in list_accounts()}
+    current_group_set = set(current_view["groups"])
+    current_member_set = set(current_view["members"])
+    group_rows = []
+    for g in lldap_groups:
+        gu = (g.get("uuid") or "").lower()
+        if not gu:
+            continue
+        gm = meta.get(gu) or {}
+        group_rows.append({
+            "uuid": gu,
+            "name": g["name"],
+            "label": gm.get("label") or g["name"],
+            "member_count": group_member_counts.get(g["id"], 0),
+            "links": [lnk.get("url") for lnk in (gm.get("links") or []) if lnk.get("url")],
+            "assigned": gu in current_group_set,
+        })
+    member_rows = []
+    for u in lldap_users:
+        uu = (u.get("uuid") or "").lower()
+        if not uu or u.get("protected"):
+            continue
+        member_rows.append({
+            "uuid": uu,
+            "username": u["username"],
+            "email": u.get("email") or "",
+            "source": "invited" if u["username"].lower() in portal_usernames else "lldap",
+            "assigned": uu in current_member_set,
+        })
+    return make_response(render_template(
+        "admin.html", app_name=_conf.APP_NAME, state="stub_group_detail",
+        stub=current_view,
+        stub_id=stub["id"],
+        group_choices=group_choices,
+        member_choices=member_choices,
+        group_rows=group_rows,
+        member_rows=member_rows,
+        missing_groups=missing_groups,
+        missing_members=missing_members,
+        derived_links=derived_links,
+        lldap_loaded=lldap_loaded,
+        pending_sync=list_pending_sync(),
+        preview=preview,
+        error=error, info=info,
+    ), status)
+
+
+@app.route("/admin/stub-groups", methods=["GET"])
+def admin_stub_groups():
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    done = request.args.get("done")
+    msgs = {
+        "created": _("Stub group created."),
+        "deleted": _("Stub group deleted."),
+        "retried": _("Pending sync retried."),
+        "dismissed": _("Pending sync dismissed."),
+    }
+    return _admin_stub_groups_page(info=msgs.get(done))
+
+
+@app.route("/admin/stub-groups", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_stub_group_create():
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return _("Origin not allowed."), 403
+    name = (request.form.get("name") or "").strip()
+    description = (request.form.get("description") or "").strip()
+    group_uuids = [g.strip().lower() for g in request.form.getlist("groups") if g.strip()]
+    try:
+        available = {g["uuid"].lower() for g in lldap_list_groups() if g.get("uuid")}
+        group_uuids = [g for g in group_uuids if g in available]
+    except Exception:
+        group_uuids = []
+    try:
+        sid = save_stub_group(None, name, description, group_uuids, [])
+    except ValueError as e:
+        return _admin_stub_groups_page(error=str(e), status=400)
+    audit("stub_group", "created", ip, stub=name, uuid=sid,
+          groups=len(group_uuids), admin=_conf.ADMIN_USERNAME)
+    return redirect(url_for("admin_stub_group_detail", stub_id=sid, done="created"))
+
+
+@app.route("/admin/stub-groups/<stub_id>", methods=["GET"])
+def admin_stub_group_detail(stub_id):
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    done = request.args.get("done")
+    msgs = {
+        "created": _("Stub group created."),
+        "saved": _("Stub group saved and synced to LLDAP."),
+    }
+    return _admin_stub_group_detail_page(stub_id, info=msgs.get(done))
+
+
+@app.route("/admin/stub-groups/<stub_id>/preview", methods=["POST"])
+def admin_stub_group_preview(stub_id):
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return _("Origin not allowed."), 403
+    stub = get_stub_group(stub_id)
+    if stub is None:
+        abort(404)
+    intent = (request.form.get("intent") or "save").strip().lower()
+    deleting = intent == "delete"
+    name = stub["name"] if deleting else (request.form.get("name") or "").strip()
+    description = stub["description"] if deleting else (request.form.get("description") or "").strip()
+    new_groups = [] if deleting else [g.strip().lower() for g in request.form.getlist("groups") if g.strip()]
+    new_members = [] if deleting else [m.strip().lower() for m in request.form.getlist("members") if m.strip()]
+    try:
+        all_stubs = load_stub_store()["stubs"]
+        lldap_groups = lldap_list_groups()
+        lldap_users = lldap_list_users()
+    except Exception:
+        return _admin_stub_group_detail_page(
+            stub_id,
+            error=_("LLDAP could not be reached. Try again in a few moments."),
+            status=502,
+        )
+    valid_group_uuids = {(g.get("uuid") or "").lower() for g in lldap_groups if g.get("uuid")}
+    if not deleting:
+        new_groups = [g for g in new_groups if g in valid_group_uuids]
+    plan = compute_stub_diff(stub_id, new_groups, new_members, all_stubs,
+                             lldap_users, lldap_groups, deleting=deleting)
+    draft = {"name": name, "description": description, "groups": new_groups, "members": new_members}
+    return _admin_stub_group_detail_page(
+        stub_id,
+        preview={"intent": "delete" if deleting else "save", "plan": plan},
+        draft=draft,
+    )
+
+
+@app.route("/admin/stub-groups/<stub_id>", methods=["POST"])
+@limiter.limit("60 per hour")
+def admin_stub_group_save(stub_id):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return _("Origin not allowed."), 403
+    stub = get_stub_group(stub_id)
+    if stub is None:
+        abort(404)
+    name = (request.form.get("name") or "").strip()
+    description = (request.form.get("description") or "").strip()
+    new_groups = [g.strip().lower() for g in request.form.getlist("groups") if g.strip()]
+    new_members = [m.strip().lower() for m in request.form.getlist("members") if m.strip()]
+    try:
+        all_stubs = load_stub_store()["stubs"]
+        lldap_groups = lldap_list_groups()
+        lldap_users = lldap_list_users()
+    except Exception:
+        return _admin_stub_group_detail_page(
+            stub_id,
+            error=_("LLDAP could not be reached. Try again in a few moments."),
+            status=502,
+        )
+    valid_group_uuids = {(g.get("uuid") or "").lower() for g in lldap_groups if g.get("uuid")}
+    new_groups = [g for g in new_groups if g in valid_group_uuids]
+    plan = compute_stub_diff(stub_id, new_groups, new_members, all_stubs,
+                             lldap_users, lldap_groups, deleting=False)
+    try:
+        save_stub_group(stub_id, name, description, new_groups, new_members)
+    except ValueError as e:
+        return _admin_stub_group_detail_page(stub_id, error=str(e), status=400)
+    res = apply_stub_diff(plan, reason=f"stub_edit:{name}", ip=ip, admin_user=_conf.ADMIN_USERNAME)
+    audit("stub_group", "saved", ip, stub=name, uuid=stub_id,
+          applied=res["applied"], failed=len(res["failed"]), admin=_conf.ADMIN_USERNAME)
+    if res["failed"]:
+        return _admin_stub_group_detail_page(
+            stub_id,
+            error=_("Saved, but %(n)s LLDAP update(s) failed and were queued for retry.", n=len(res["failed"])),
+            status=502,
+        )
+    return redirect(url_for("admin_stub_group_detail", stub_id=stub_id, done="saved"))
+
+
+@app.route("/admin/stub-groups/<stub_id>/delete", methods=["POST"])
+@limiter.limit("30 per hour")
+def admin_stub_group_delete(stub_id):
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return _("Origin not allowed."), 403
+    stub = get_stub_group(stub_id)
+    if stub is None:
+        abort(404)
+    try:
+        all_stubs = load_stub_store()["stubs"]
+        lldap_groups = lldap_list_groups()
+        lldap_users = lldap_list_users()
+    except Exception:
+        return _admin_stub_group_detail_page(
+            stub_id,
+            error=_("LLDAP could not be reached. Try again in a few moments."),
+            status=502,
+        )
+    plan = compute_stub_diff(stub_id, [], [], all_stubs, lldap_users, lldap_groups, deleting=True)
+    res = apply_stub_diff(plan, reason=f"stub_deleted:{stub['name']}", ip=ip, admin_user=_conf.ADMIN_USERNAME)
+    delete_stub_group_record(stub_id)
+    audit("stub_group", "deleted", ip, stub=stub["name"], uuid=stub_id,
+          applied=res["applied"], failed=len(res["failed"]), admin=_conf.ADMIN_USERNAME)
+    if res["failed"]:
+        return _admin_stub_groups_page(
+            error=_("Deleted stub group, but %(n)s LLDAP removal(s) failed and were queued for retry.", n=len(res["failed"])),
+            status=502,
+        )
+    return redirect(url_for("admin_stub_groups", done="deleted"))
+
+
+@app.route("/admin/stub-groups/retry-sync", methods=["POST"])
+@limiter.limit("30 per hour")
+def admin_stub_groups_retry_sync():
+    ip = get_client_ip()
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return _("Origin not allowed."), 403
+    try:
+        res = retry_pending_sync(ip=ip, admin_user=_conf.ADMIN_USERNAME)
+    except Exception:
+        return _admin_stub_groups_page(
+            error=_("LLDAP could not be reached. Try again in a few moments."),
+            status=502,
+        )
+    if res["failed"]:
+        return _admin_stub_groups_page(
+            error=_("Retried: %(applied)s applied, %(dropped)s resolved, %(failed)s still failing.",
+                    applied=res["applied"], dropped=res["dropped"], failed=res["failed"]),
+            status=502,
+        )
+    return redirect(url_for("admin_stub_groups", done="retried"))
+
+
+@app.route("/admin/stub-groups/dismiss-sync", methods=["POST"])
+@limiter.limit("30 per hour")
+def admin_stub_groups_dismiss_sync():
+    if not _is_admin():
+        return redirect(url_for("admin_home"))
+    if not _origin_ok():
+        return _("Origin not allowed."), 403
+    idx = request.form.get("index")
+    dismiss_pending_sync(None if idx in (None, "", "all") else idx)
+    return redirect(url_for("admin_stub_groups", done="dismissed"))
