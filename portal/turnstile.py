@@ -10,6 +10,8 @@ from urllib.parse import urlparse, urlencode
 
 from flask import g, request
 
+from i18n import N_
+
 from portal.auditlog import audit
 from portal.security import _hash
 from portal._lazy import LazyModule
@@ -19,7 +21,7 @@ _conf = LazyModule("portal.settings")
 TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 TURNSTILE_SITE_KEY_RE = re.compile(r"[0-9A-Za-z_-]{8,100}")
 TURNSTILE_TOKEN_MAX = 2048
-TURNSTILE_ERROR = "Anti-bot check failed. Reload the page and try again."
+TURNSTILE_ERROR = N_("Anti-bot check failed. Reload the page and try again.")
 
 
 def turnstile_enabled() -> bool:

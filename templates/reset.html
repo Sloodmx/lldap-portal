@@ -33,7 +33,7 @@
           {% endif %}
 
           {% if account %}
-          <p class="body-text">{{ _("Choose a new password for the account <strong>{user}</strong>.", user=account|e)|safe }}</p>
+          <p class="body-text">{{ _("Choose a new password for the account <strong>%(user)s</strong>.", user=account|e)|safe }}</p>
           {% endif %}
 
           <form method="POST" action="{{ url_for('reset_password', token=token) }}" class="form-stack">

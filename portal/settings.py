@@ -11,7 +11,8 @@ import threading
 import unicodedata
 from urllib.parse import urlparse
 
-from i18n import set_default_language, t
+from flask_babel import gettext as _
+from i18n import N_, set_default_language, set_mail_language
 
 from portal.webapp import app
 from portal.fsutil import atomic_write_text
@@ -37,9 +38,9 @@ SETTINGS_PATH = os.environ.get("SETTINGS_PATH") or os.path.join(DATA_DIR, "setti
 def _data_dir_hint() -> str:
     uid = os.environ.get("APP_UID", "1000")
     gid = os.environ.get("APP_GID", "1000")
-    return t(
-        "Cannot write to the data folder ({path}). The container does not have "
-        "write permission. On the host, run “sudo chown -R {uid}:{gid} ./data”, "
+    return _(
+        "Cannot write to the data folder (%(path)s). The container does not have "
+        "write permission. On the host, run “sudo chown -R %(uid)s:%(gid)s ./data”, "
         "then restart the container (or adjust APP_UID/APP_GID and the “user:” "
         "line in the compose file).",
         path=DATA_DIR, uid=uid, gid=gid)
@@ -93,6 +94,7 @@ def _env_int(name: str, default: int) -> int:
 ENV_DEFAULTS = {
     "app_name": _env("APP_NAME", "LLDAP Portal"),
     "default_lang": _env("DEFAULT_LANG", "en").lower(),
+    "mail_lang": _env("MAIL_LANG", "").lower(),
     "logo_url": _env("APP_LOGO_URL"),
     "accent_color": _env("APP_ACCENT_COLOR", "#b10008"),
     "button_border_color": _env("APP_BUTTON_BORDER_COLOR", "#2e2e2e"),
@@ -150,9 +152,9 @@ SECRET_KEYS = frozenset({"smtp_pass", "lldap_admin_password", "reset_bind_passwo
 SMTP_DEFAULT_PORTS = {"starttls": 587, "ssl": 465, "none": 25}
 
 SMTP_SECURITY_CHOICES = (
-    ("starttls", "STARTTLS (port 587)"),
-    ("ssl", "SSL/TLS direct (port 465)"),
-    ("none", "None (local network only)"),
+    ("starttls", N_("STARTTLS (port 587)")),
+    ("ssl", N_("SSL/TLS direct (port 465)")),
+    ("none", N_("None (local network only)")),
 )
 
 LANG_CHOICES = (("en", "English"), ("fr", "Français"))
@@ -427,7 +429,7 @@ def save_settings(cfg: dict):
         text = json.dumps(cfg, ensure_ascii=False, indent=2)
         atomic_write_text(SETTINGS_PATH, text)
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 def get_settings() -> dict:
@@ -500,6 +502,7 @@ def _apply_settings(cfg: dict):
         "reset_body": cfg["mail_reset_body"] or "",
     }
     set_default_language(cfg["default_lang"])
+    set_mail_language(cfg.get("mail_lang", ""))
     _APP_SCHEME, _APP_NETLOC, APP_URL = "", "", ""
     raw_app_url = (cfg["app_url"] or "").strip()
     if raw_app_url:
@@ -589,13 +592,13 @@ def config_status(cfg: dict = None) -> list:
     ldap_ok = bool(cfg["lldap_url"] and cfg["lldap_base_dn"]
                    and cfg["lldap_admin_username"] and cfg["lldap_admin_password"])
     items = [
-        ("Public URL", bool(cfg["app_url"])),
-        ("Email sending (SMTP)", smtp_ok),
-        ("LDAP directory", ldap_ok),
-        ("LLDAP API (GraphQL)",
+        (N_("Public URL"), bool(cfg["app_url"])),
+        (N_("Email sending (SMTP)"), smtp_ok),
+        (N_("LDAP directory"), ldap_ok),
+        (N_("LLDAP API (GraphQL)"),
          bool(cfg["lldap_http_url"] and cfg["lldap_admin_username"]
               and cfg["lldap_admin_password"])),
-        ("Administrator password", bool(cfg["admin_password_hash"])),
+        (N_("Administrator password"), bool(cfg["admin_password_hash"])),
     ]
     if cfg.get("password_reset_enabled"):
         items.append((

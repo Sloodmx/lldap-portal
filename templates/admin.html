@@ -162,6 +162,24 @@
                    placeholder="{{ _('e.g. John, family friend') }}">
             <span class="hint">{{ _("Only visible to you, in the list and the audit log.") }}</span>
           </div>
+          <fieldset class="choices group-picker" data-group-picker data-single-select
+                    data-remove-label="{{ _('Remove {name}') }}">
+            <legend>{{ _("Email language") }}</legend>
+            <div class="picker-chips" data-picker-chips></div>
+            <div class="picker-search-wrap">
+              <input type="search" class="input input--small picker-search" data-picker-search
+                     placeholder="{{ _('Search language…') }}" autocomplete="off" spellcheck="false">
+              <div class="picker-list" data-picker-list>
+                {% for code, label in lang_choices %}
+                <label class="choice picker-item" data-picker-item data-label="{{ label }}">
+                  <input type="checkbox" name="lang" value="{{ code }}" {{ "checked" if code == default_mail_lang }}>
+                  <span>{{ label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+            <span class="hint">{{ _("Defaults to the configured email language. Clear to use the default.") }}</span>
+          </fieldset>
           <div class="field-row">
             <div class="field">
               <label for="uses">{{ _("Number of uses") }}</label>
@@ -370,7 +388,7 @@
       {% if lldap_loaded and available_groups %}
       <form method="POST" action="{{ url_for('admin_account_update_groups', user_uuid=acc.uuid) }}" class="stack">
         <fieldset class="choices">
-          <legend>{{ _("Group memberships for {user}", user=acc.username) }}</legend>
+          <legend>{{ _("Group memberships for %(user)s", user=acc.username) }}</legend>
           {% for g in available_groups %}
           <label class="choice">
             <input type="checkbox" name="group_ids" value="{{ g.id }}" {{ 'checked' if g.id in acc.group_ids }}>
@@ -392,8 +410,8 @@
       <div class="stack">
         {% if acc.source == 'invited' and acc.granted_groups %}
         <form method="POST" action="{{ url_for('admin_account_remove_access', user_uuid=acc.uuid) }}"
-              data-confirm="{{ _('Remove {user} from these portal-granted groups: {groups}?', user=acc.username, groups=acc.granted_groups|join(', ')) }}">
-          <p class="hint danger-hint">{{ _("Removes this account from the portal-granted groups ({groups}) while keeping it in LLDAP and leaving any other groups untouched.", groups=acc.granted_groups|join(', ')) }}</p>
+              data-confirm="{{ _('Remove %(user)s from these portal-granted groups: %(groups)s?', user=acc.username, groups=acc.granted_groups|join(', ')) }}">
+          <p class="hint danger-hint">{{ _("Removes this account from the portal-granted groups (%(groups)s) while keeping it in LLDAP and leaving any other groups untouched.", groups=acc.granted_groups|join(', ')) }}</p>
           <button type="submit" class="btn btn--danger">{{ _("Strip granted") }}</button>
         </form>
         {% endif %}
@@ -583,7 +601,7 @@
   {% elif state == "audit" %}
     <header class="page-head">
       <h1>{{ _("Audit log") }}</h1>
-      <p class="page-meta">{{ _("{n} matching entries", n=matched) }}</p>
+      <p class="page-meta">{{ _("%(n)s matching entries", n=matched) }}</p>
     </header>
 
     <form method="GET" action="{{ url_for('admin_audit') }}" class="filters">
@@ -658,7 +676,7 @@
           {% else %}
           <span></span>
           {% endif %}
-          {% if page is defined and pages is defined %}<span class="pagination-info">{{ _("Page {page} of {pages}", page=page, pages=pages) }}</span>{% else %}<span></span>{% endif %}
+          {% if page is defined and pages is defined %}<span class="pagination-info">{{ _("Page %(page)s of %(pages)s", page=page, pages=pages) }}</span>{% else %}<span></span>{% endif %}
           {% if next_offset is defined and next_offset is not none %}
           <a class="btn btn--ghost btn--small" href="{{ url_for('admin_audit', **dict(audit_base_query, offset=next_offset)) }}">{{ _("Next") }}</a>
           {% else %}
@@ -670,7 +688,7 @@
           {% else %}
           <span></span>
           {% endif %}
-          <span class="pagination-info">{{ _("Page {page} of {pages}", page=page, pages=pages) }}</span>
+          <span class="pagination-info">{{ _("Page %(page)s of %(pages)s", page=page, pages=pages) }}</span>
           {% if page < pages %}
           <a class="btn btn--ghost btn--small" href="{{ url_for('admin_audit', **dict(audit_base_query, page=page + 1)) }}">{{ _("Next") }}</a>
           {% else %}
@@ -680,7 +698,7 @@
       </nav>
       {% endif %}
       {% elif not audit_exists %}
-      <p class="empty">{{ _("The audit log is empty: no event has been recorded in {path} yet.", path=audit_path) }}</p>
+      <p class="empty">{{ _("The audit log is empty: no event has been recorded in %(path)s yet.", path=audit_path) }}</p>
       {% else %}
       <p class="empty">{{ _("No entry matches these filters.") }} <a href="{{ url_for('admin_audit') }}">{{ _("Show everything") }}</a></p>
       {% endif %}
@@ -729,17 +747,28 @@
         <section class="group">
           <h2>{{ _("Identity") }}</h2>
           <div class="grid">
-            <div class="field">
+            <div class="field field--wide">
               <label for="app_name">{{ _("Service name") }}</label>
               <input class="input" type="text" id="app_name" name="app_name" maxlength="40" value="{{ values.app_name }}">
             </div>
             <div class="field">
-              <label for="default_lang">{{ _("Language") }}</label>
+              <label for="default_lang">{{ _("App language") }}</label>
               <select class="input" id="default_lang" name="default_lang">
-                <option value="en" {{ "selected" if values.default_lang == 'en' }}>English</option>
-                <option value="fr" {{ "selected" if values.default_lang == 'fr' }}>Français</option>
+                {% for code, label in lang_choices %}
+                <option value="{{ code }}" {{ "selected" if values.default_lang == code }}>{{ label }}</option>
+                {% endfor %}
               </select>
-              <span class="hint">{{ _("Language of all pages and emails. Set by the administrator for everyone.") }}</span>
+              <span class="hint">{{ _("Language of all portal pages.") }}</span>
+            </div>
+            <div class="field">
+              <label for="mail_lang">{{ _("Email language") }}</label>
+              <select class="input" id="mail_lang" name="mail_lang">
+                <option value="" {{ "selected" if not values.mail_lang }}>{{ _("Same as app language") }}</option>
+                {% for code, label in lang_choices %}
+                <option value="{{ code }}" {{ "selected" if values.mail_lang == code }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <span class="hint">{{ _("Default language of emails sent by the portal. Can be overridden per invitation.") }}</span>
             </div>
             <div class="field field--wide">
               <label for="logo_url">{{ _("Logo URL") }}</label>
@@ -757,7 +786,7 @@
               <label for="service_label">{{ _("Button name") }}</label>
               <input class="input" type="text" id="service_label" name="service_label" maxlength="40"
                      placeholder="{{ _('e.g. Media library') }}" value="{{ values.service_label }}">
-              <span class="hint">{{ _("Shown as “Open {name}”. Empty: “Continue”.", name=_("e.g. Media library")) }}</span>
+              <span class="hint">{{ _("Shown as “Open %(name)s”. Empty: “Continue”.", name=_("e.g. Media library")) }}</span>
             </div>
           </div>
         </section>
@@ -779,7 +808,7 @@
             <input class="input" type="url" id="app_url" name="app_url" maxlength="200"
                    placeholder="https://invite.example.com" value="{{ values.app_url }}"
                    data-step-up="{{ _('Public URL') }}" data-initial="{{ saved.app_url }}">
-            <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used.") }}</span>
+            <span class="hint">{{ _("Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://&lt;ip&gt;:8080); invitation links will then use the address the visitor used.") }}</span>
           </div>
         </section>
         <section class="group">
@@ -825,7 +854,7 @@
             </div>
             <div class="field">
               <label for="smtp_pass">{{ _("SMTP password") }} {% if has_secret.smtp_pass %}<span class="tag">{{ _("saved") }}</span>{% endif %}</label>
-              <input class="input{{ ' input--flash' if 'smtp_pass' in highlight_fields }}" type="password" id="smtp_pass" name="smtp_pass" maxlength="256"{{ ' aria-invalid="true"' if 'smtp_pass' in highlight_fields }}
+              <input class="input{{ ' input--flash' if 'smtp_pass' in highlight_fields }}" type="password" id="smtp_pass" name="smtp_pass" maxlength="256"{% if 'smtp_pass' in highlight_fields %} aria-invalid="true"{% endif %}
                      autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current value') if has_secret.smtp_pass else _('None') }}">
             </div>
             <div class="field">
@@ -921,7 +950,7 @@
             </div>
             <div class="field">
               <label for="lldap_admin_password">{{ _("Technical account password") }} {% if has_secret.lldap_admin_password %}<span class="tag">{{ _("saved") }}</span>{% endif %}</label>
-              <input class="input{{ ' input--flash' if 'lldap_admin_password' in highlight_fields }}" type="password" id="lldap_admin_password" name="lldap_admin_password" maxlength="256"{{ ' aria-invalid="true"' if 'lldap_admin_password' in highlight_fields }}
+              <input class="input{{ ' input--flash' if 'lldap_admin_password' in highlight_fields }}" type="password" id="lldap_admin_password" name="lldap_admin_password" maxlength="256"{% if 'lldap_admin_password' in highlight_fields %} aria-invalid="true"{% endif %}
                      autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current value') if has_secret.lldap_admin_password else _('None') }}">
             </div>
             <div class="field">
@@ -954,7 +983,7 @@
             </div>
             <div class="field">
               <label for="reset_bind_password">{{ _("Service account password") }} {% if has_secret.reset_bind_password %}<span class="tag">{{ _("saved") }}</span>{% endif %}</label>
-              <input class="input{{ ' input--flash' if 'reset_bind_password' in highlight_fields }}" type="password" id="reset_bind_password" name="reset_bind_password" maxlength="256"{{ ' aria-invalid="true"' if 'reset_bind_password' in highlight_fields }}
+              <input class="input{{ ' input--flash' if 'reset_bind_password' in highlight_fields }}" type="password" id="reset_bind_password" name="reset_bind_password" maxlength="256"{% if 'reset_bind_password' in highlight_fields %} aria-invalid="true"{% endif %}
                      autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current value') if has_secret.reset_bind_password else _('None') }}">
             </div>
             <div class="field field--wide">
@@ -1053,7 +1082,7 @@
         </section>
         <section class="group">
           <h2>{{ _("Sessions") }}</h2>
-          <p class="hint">{{ _("This session started on {since} from {ip}. Sessions last one hour at most; changing the administrator password also signs out every session.", since=session_since, ip=session_ip or "?") }}</p>
+          <p class="hint">{{ _("This session started on %(since)s from %(ip)s. Sessions last one hour at most; changing the administrator password also signs out every session.", since=session_since, ip=session_ip or "?") }}</p>
           <button type="submit" class="btn btn--ghost" formnovalidate formaction="{{ url_for('admin_revoke_sessions') }}"
                   data-confirm="{{ _('Sign out every other administrator session?') }}">{{ _("Sign out all other sessions") }}</button>
         </section>
@@ -1091,9 +1120,9 @@
             {% endfor %}
           </ul>
           {% if settings_saved is defined and settings_saved %}
-          <p class="hint">{{ _("Configuration saved in <code>{path}</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
+          <p class="hint">{{ _("Configuration saved in <code>%(path)s</code>. The administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
           {% else %}
-          <p class="hint">{{ _("The configuration file <code>{path}</code> does not exist yet. Once saved, the administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
+          <p class="hint">{{ _("The configuration file <code>%(path)s</code> does not exist yet. Once saved, the administrator password is kept as a <strong>scrypt hash</strong> (not reversible), but the SMTP password, LLDAP technical account password, reset service account password and Turnstile secret key are stored <strong>in clear text</strong>: the file is mode 0600 and must stay protected.", path=settings_path|e)|safe }}</p>
           {% endif %}
         </section>
       </div>

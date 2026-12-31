@@ -46,7 +46,7 @@
            data-countdown="{{ cooldown_seconds }}"
            data-wait="{{ _('New request possible in {t}') }}"
            data-ready="{{ _('Make another request') }}">{{ _("Make another request") }}</a>
-        <p class="field-hint centered">{{ _("You can request a new link once every {minutes} minutes.", minutes=cooldown_minutes) }}</p>
+        <p class="field-hint centered">{{ _("You can request a new link once every %(minutes)s minutes.", minutes=cooldown_minutes) }}</p>
         {% if login_url %}<p class="back-link"><a href="{{ login_url }}">{{ _("← Back to sign-in") }}</a></p>{% endif %}
       </div>
     </div>

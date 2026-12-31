@@ -32,11 +32,14 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Compile translations
+        run: pybabel compile -d translations
+
       - name: Tests
         run: python -m pytest -q
 
       - name: Bandit (static security analysis)
-        run: bandit -q -ll -r app.py portal entrypoint.py i18n.py i18n_fr.py
+        run: bandit -q -ll -r app.py portal entrypoint.py i18n.py
 
       - name: pip-audit (known vulnerabilities in dependencies)
         run: pip-audit -r requirements.txt --strict

@@ -213,6 +213,7 @@
     var search = picker.querySelector("[data-picker-search]");
     var list = picker.querySelector("[data-picker-list]");
     var items = Array.prototype.slice.call(picker.querySelectorAll("[data-picker-item]"));
+    var singleSelect = picker.hasAttribute("data-single-select");
     if (!chips || !search || !list || !items.length) return;
 
     function renderChips() {
@@ -259,7 +260,13 @@
     list.hidden = true;
     search.addEventListener("focus", applyFilter);
     search.addEventListener("input", applyFilter);
-    picker.addEventListener("change", function () {
+    picker.addEventListener("change", function (event) {
+      if (singleSelect && event.target && event.target.type === "checkbox" && event.target.checked) {
+        items.forEach(function (item) {
+          var box = item.querySelector("input[type=checkbox]");
+          if (box && box !== event.target) box.checked = false;
+        });
+      }
       search.value = "";
       renderChips();
       applyFilter();

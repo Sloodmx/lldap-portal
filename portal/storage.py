@@ -9,7 +9,8 @@ import secrets
 import threading
 import time
 
-from i18n import t
+from flask_babel import gettext as _
+from i18n import N_
 
 from portal.settings import ACCOUNTS_PATH, DataDirError, _data_dir_hint
 from portal.fsutil import atomic_write_text
@@ -41,13 +42,13 @@ def _read_invites() -> list:
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("invites file unreadable (%s): %s",
                                        _conf.INVITES_PATH, e)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error=e)) from e
     if not isinstance(data, list) or any(
             not isinstance(inv, dict) or any(k not in inv for k in _INVITE_KEYS)
             for inv in data):
         logging.getLogger("app").error("invites file invalid (%s)", _conf.INVITES_PATH)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error="invites.json invalid"))
     return data
 
@@ -57,7 +58,7 @@ def _write_invites(items: list):
         atomic_write_text(_conf.INVITES_PATH,
                           json.dumps(items, ensure_ascii=False, indent=2))
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 # --- per-group metadata (friendly label + service links, keyed by group UUID) ---
@@ -78,10 +79,10 @@ def _read_group_meta() -> dict:
         return {}
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("groups file unreadable (%s): %s", path, e)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
     if not isinstance(data, dict):
         logging.getLogger("app").error("groups file invalid (%s)", path)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error="groups.json invalid"))
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error="groups.json invalid"))
     return data
 
 
@@ -89,7 +90,7 @@ def _write_group_meta(data: dict):
     try:
         atomic_write_text(_group_meta_path(), json.dumps(data, ensure_ascii=False, indent=2))
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 def all_group_meta() -> dict:
@@ -161,7 +162,7 @@ def clean_invite_name(raw) -> str:
     return " ".join(text.split())[:INVITE_NAME_MAX]
 
 
-def create_invite(apps: list, uses: int, days: int, name: str = ""):
+def create_invite(apps: list, uses: int, days: int, name: str = "", lang: str = ""):
     code = "".join(secrets.choice(INVITE_CODE_ALPHABET) for _ in range(INVITE_CODE_LEN))
     inv = {
         "id": secrets.token_hex(6),
@@ -173,6 +174,7 @@ def create_invite(apps: list, uses: int, days: int, name: str = ""):
         "expires_at": time.time() + days * 86400,
         "created_at": time.time(),
         "revoked": False,
+        "lang": (lang or "").strip().lower(),
     }
     with _invites_lock:
         items = _read_invites()
@@ -192,13 +194,13 @@ def list_invites() -> list:
     out = []
     for inv in sorted(items, key=lambda i: i["created_at"], reverse=True):
         if inv["revoked"]:
-            status = "Revoked"
+            status = N_("Revoked")
         elif inv["expires_at"] <= now:
-            status = "Expired"
+            status = N_("Expired")
         elif inv["uses_left"] <= 0 or inv.get("codes_sent", 0) >= _code_send_limit(inv):
-            status = "Used up"
+            status = N_("Used up")
         else:
-            status = "Active"
+            status = N_("Active")
         apps_list = [_conf.APP_GROUPS.get(a, {}).get("label", a) for a in inv["apps"]]
         out.append({
             "id": inv["id"],
@@ -328,11 +330,11 @@ def _read_accounts() -> list:
         return []
     except (OSError, ValueError) as e:
         logging.getLogger("app").error("accounts file unreadable (%s): %s", ACCOUNTS_PATH, e)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error=e)) from e
     if not isinstance(data, list) or any(not isinstance(a, dict) for a in data):
         logging.getLogger("app").error("accounts file invalid (%s)", ACCOUNTS_PATH)
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(),
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(),
                              error="accounts.json invalid"))
     return data
 
@@ -342,7 +344,7 @@ def _write_accounts(items: list):
         atomic_write_text(ACCOUNTS_PATH,
                           json.dumps(items, ensure_ascii=False, indent=2))
     except OSError as e:
-        raise DataDirError(t("{hint} [detail: {error}]", hint=_data_dir_hint(), error=e)) from e
+        raise DataDirError(_("%(hint)s [detail: %(error)s]", hint=_data_dir_hint(), error=e)) from e
 
 
 def record_account(s: dict, ip: str):
@@ -491,6 +493,7 @@ def start_signup(invite: dict, username: str, display_name: str, email: str,
             "invite_id": invite["id"],
             "invite_name": invite.get("name", ""),
             "invite_code": invite_code,
+            "lang": (invite.get("lang") or "").strip().lower(),
             "apps": list(invite["apps"]),
             "username": username,
             "display_name": display_name,
