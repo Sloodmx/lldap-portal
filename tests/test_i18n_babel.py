@@ -98,6 +98,50 @@ def test_create_invite_stores_lang_override(app_module):
     assert inv["lang"] == "fr"
 
 
+def test_ui_and_email_render_italian_when_configured(app_module, admin, monkeypatch):
+    sent = []
+    monkeypatch.setattr(app_module, "_smtp_send", lambda to, raw: sent.append((to, raw)))
+    app_module.update_settings({"default_lang": "it"})
+    try:
+        r = admin.get("/admin", environ_base={"REMOTE_ADDR": "127.0.0.1"})
+        assert r.status_code == 200
+        body = r.data.decode()
+        assert '<html lang="it">' in body
+        assert "Inviti" in body and "Configurazione" in body and "Esci" in body
+
+        from portal.mail import send_welcome_email
+        send_welcome_email(
+            "alice@example.org",
+            "alice",
+            [{"label": "Jellyfin", "url": "https://jellyfin.example.org"}],
+        )
+        assert len(sent) == 1
+        msg = message_from_string(sent[0][1])
+        parts = {
+            p.get_content_type(): p.get_payload(decode=True).decode("utf-8")
+            for p in msg.walk()
+            if not p.is_multipart()
+        }
+        assert '<html lang="it">' in parts["text/html"]
+        assert "Il tuo account" in parts["text/plain"]
+    finally:
+        app_module.update_settings({"default_lang": "en"})
+
+
+def test_email_placeholders_follow_mail_lang(app_module, admin):
+    app_module.update_settings({"default_lang": "en", "mail_lang": "it"})
+    try:
+        r = admin.get("/admin/settings", environ_base={"REMOTE_ADDR": "127.0.0.1"})
+        assert r.status_code == 200
+        body = r.data.decode()
+        assert '<html lang="en">' in body
+        assert 'placeholder="[{app}] Codice di verifica"' in body
+        assert 'placeholder="Ciao {name}, ecco il tuo codice di verifica per {app}:"' in body
+        assert 'placeholder="[{app}] Il tuo account è pronto"' in body
+    finally:
+        app_module.update_settings({"default_lang": "en", "mail_lang": ""})
+
+
 def test_catalogs_cover_every_marked_string(app_module):
     """Strings translated through a variable must be marked with N_ and translated."""
     import os

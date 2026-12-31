@@ -1,6 +1,6 @@
 """Supported languages and active default/mail locales."""
 
-SUPPORTED_LANGS = ("en", "fr")
+SUPPORTED_LANGS = ("en", "fr", "it")
 
 _default_lang = "en"
 _mail_lang = ""

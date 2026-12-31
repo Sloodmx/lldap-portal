@@ -475,6 +475,27 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
     except Exception:
         available_groups = []
         groups_loaded = False
+    with force_locale(get_mail_lang()):
+        mail_placeholders = {
+            "mail_code_subject": _("[%(app)s] Verification code", app="{app}"),
+            "mail_code_body": _("Hello {name}, here is your verification code for {app}:"),
+            "mail_welcome_subject": _("[%(app)s] Your account is ready", app="{app}"),
+            "mail_welcome_body": _("Hello {name}, your {app} account is ready. Keep this email handy to access the services available to you:"),
+            "mail_access_change_subject": _("[%(app)s] Your access has changed", app="{app}"),
+            "mail_access_change_body": _("Hello {name}, your access or service links on {app} have changed:"),
+            "mail_groups_added_subject": _("[%(app)s] You were granted new access", app="{app}"),
+            "mail_groups_added_body": _("Hello {name}, you were granted new access on {app}:"),
+            "mail_groups_removed_subject": _("[%(app)s] Some of your access was removed", app="{app}"),
+            "mail_groups_removed_body": _("Hello {name}, some of your access on {app} was removed:"),
+            "mail_links_added_subject": _("[%(app)s] New services are available", app="{app}"),
+            "mail_links_added_body": _("Hello {name}, new services are now available to you on {app}:"),
+            "mail_links_updated_subject": _("[%(app)s] Your service links were updated", app="{app}"),
+            "mail_links_updated_body": _("Hello {name}, some of your service links on {app} were updated:"),
+            "mail_links_removed_subject": _("[%(app)s] Some services were removed", app="{app}"),
+            "mail_links_removed_body": _("Hello {name}, some services on {app} were removed:"),
+            "mail_reset_subject": _("[%(app)s] Reset your password", app="{app}"),
+            "mail_reset_body": _("Hello {name}, you asked to reset your {app} password. Click the button below:"),
+        }
     return make_response(render_template(
         "admin.html", app_name=_conf.APP_NAME, state="settings",
         values=shown,
@@ -482,6 +503,7 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         has_secret={k: bool(cfg[k]) for k in SECRET_KEYS},
         smtp_choices=SMTP_SECURITY_CHOICES,
         lang_choices=_conf.LANG_CHOICES,
+        mail_placeholders=mail_placeholders,
         status_items=config_status(cfg),
         settings_path=SETTINGS_PATH,
         settings_saved=os.path.exists(SETTINGS_PATH),
