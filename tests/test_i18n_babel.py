@@ -96,3 +96,43 @@ def test_create_invite_stores_lang_override(app_module):
     inv = app_module.find_invite_by_code(code)
     assert inv is not None and inv["id"] == inv_id
     assert inv["lang"] == "fr"
+
+
+def test_catalogs_cover_every_marked_string(app_module):
+    """Strings translated through a variable must be marked with N_ and translated."""
+    import os
+    from babel.messages.extract import DEFAULT_KEYWORDS, extract_from_dir
+    from babel.messages.pofile import read_po
+    root = app_module.app.root_path
+    ids = set()
+    for folder in ("portal", "templates"):
+        methods = [("**.py", "python"), ("**.html", "jinja2")]
+        for _file, _line, msg, _comments, _ctx in extract_from_dir(
+                os.path.join(root, folder), method_map=methods,
+                keywords={**DEFAULT_KEYWORDS, "_l": None}):
+            ids.add(msg)
+    assert {"Settings saved.", "Revoked", "This username or email cannot be used."} <= ids
+    for lang in os.listdir(os.path.join(root, "translations")):
+        path = os.path.join(root, "translations", lang, "LC_MESSAGES", "messages.po")
+        if not os.path.exists(path):
+            continue
+        with open(path, "rb") as f:
+            done = {m.id for m in read_po(f) if m.id and m.string and not m.fuzzy}
+        assert not ids - done, (lang, sorted(ids - done))
+
+
+def test_role_limit_message_is_filled_in(app_module):
+    from flask_babel import force_locale, gettext
+    from portal.routes_admin import ROLE_ERROR_TOO_MANY
+    with app_module.app.app_context():
+        assert gettext(ROLE_ERROR_TOO_MANY, n=5) == "5 roles maximum."
+        with force_locale("fr"):
+            assert gettext(ROLE_ERROR_TOO_MANY, n=5) == "5 rôles au maximum."
+
+
+def test_settings_page_escapes_ip_placeholder_and_marks_secret(app_module, admin):
+    env = {"REMOTE_ADDR": "127.0.0.1"}
+    assert "http://&lt;ip&gt;:8080" in admin.get("/admin/settings", environ_base=env).data.decode()
+    r = admin.post("/admin/settings", data={"smtp_host": "new.example.org"},
+                   headers={"Origin": "http://localhost"}, environ_base=env)
+    assert r.status_code == 400 and 'aria-invalid="true"' in r.data.decode()

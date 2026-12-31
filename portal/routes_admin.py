@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from flask import abort, make_response, redirect, render_template, request, session, url_for
 from flask_babel import force_locale, gettext as _
-from i18n import SUPPORTED_LANGS, get_mail_lang
+from i18n import N_, SUPPORTED_LANGS, get_mail_lang
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal.webapp import app
@@ -79,16 +79,16 @@ SETTINGS_INT_FIELDS = {
     "reset_cooldown": (30, 86400), "access_change_delay": (0, 86400),
 }
 
-ROLE_ERROR_EMPTY = "A role needs a display name and an LLDAP group."
-ROLE_ERROR_LABEL = "Display name invalid: 1 to {n} characters."
-ROLE_ERROR_GROUP = "LLDAP group name invalid: 1 to {n} characters."
-ROLE_ERROR_TOO_MANY = "{n} roles maximum."
-ROLE_ERROR_RESERVED = ("This LLDAP group is reserved for directory administration: "
+ROLE_ERROR_EMPTY = N_("A role needs a display name and an LLDAP group.")
+ROLE_ERROR_LABEL = N_("Display name invalid: 1 to %(n)s characters.")
+ROLE_ERROR_GROUP = N_("LLDAP group name invalid: 1 to %(n)s characters.")
+ROLE_ERROR_TOO_MANY = N_("%(n)s roles maximum.")
+ROLE_ERROR_RESERVED = N_("This LLDAP group is reserved for directory administration: "
                        "choose another group.")
 RESERVED_GROUP_NAMES = {"1", "2", "3", "lldap_admin", "lldap_password_manager",
                         "lldap_strict_readonly"}
 RESERVED_GROUP_IDS = {1, 2, 3}
-ROLE_ERROR_DUPLICATE = "This display name is already used by another role."
+ROLE_ERROR_DUPLICATE = N_("This display name is already used by another role.")
 
 
 ROLE_FIELD_LABEL = "role_label"
@@ -108,7 +108,7 @@ FIELD_MAX_LENGTH = {
     "mail_groups_added_body": MAIL_BODY_MAX, "mail_groups_removed_body": MAIL_BODY_MAX,
     "mail_links_added_body": MAIL_BODY_MAX, "mail_links_updated_body": MAIL_BODY_MAX, "mail_links_removed_body": MAIL_BODY_MAX,
 }
-STEP_UP_MESSAGE = ("Enter the current administrator password to change the "
+STEP_UP_MESSAGE = N_("Enter the current administrator password to change the "
                    "administrator username, password, public URL, trusted proxies or access to /admin.")
 URL_BAD_CHARS_RE = re.compile(r"[\x00-\x20\x7f-\x9f\\]")
 
@@ -238,12 +238,12 @@ def _current_password_ok(form) -> bool:
     return ok
 
 
-SETTINGS_INFO_MESSAGES = ("Settings saved.", "Other sessions signed out.")
+SETTINGS_INFO_MESSAGES = (N_("Settings saved."), N_("Other sessions signed out."))
 DASHBOARD_DONE_MESSAGES = {
-    "access_removed": "Access removed: the account was removed from the groups granted by the portal.",
-    "groups_updated": "Groups updated in LLDAP.",
-    "group_saved": "Group settings saved.",
-    "deleted": "Account deleted from LLDAP.",
+    "access_removed": N_("Access removed: the account was removed from the groups granted by the portal."),
+    "groups_updated": N_("Groups updated in LLDAP."),
+    "group_saved": N_("Group settings saved."),
+    "deleted": N_("Account deleted from LLDAP."),
 }
 
 
@@ -445,12 +445,12 @@ def _setup_blocked_page():
 def _smtp_summary() -> list:
     labels = {"starttls": "STARTTLS", "ssl": "SSL", "none": _("None")}
     return [
-        ("Host", _conf.SMTP_HOST or _("(empty)")),
-        ("Port", str(_conf.SMTP_PORT)),
-        ("Security", labels.get(_conf.SMTP_SECURITY, _conf.SMTP_SECURITY)),
-        ("User", _conf.SMTP_USER or _("(empty: no authentication attempted)")),
-        ("Password", _("set") if _conf.SMTP_PASS else _("(empty)")),
-        ("Sender", _conf.SMTP_FROM or _("(empty: the user is used as sender)")),
+        (N_("Host"), _conf.SMTP_HOST or _("(empty)")),
+        (N_("Port"), str(_conf.SMTP_PORT)),
+        (N_("Security"), labels.get(_conf.SMTP_SECURITY, _conf.SMTP_SECURITY)),
+        (N_("User"), _conf.SMTP_USER or _("(empty: no authentication attempted)")),
+        (N_("Password"), _("set") if _conf.SMTP_PASS else _("(empty)")),
+        (N_("Sender"), _conf.SMTP_FROM or _("(empty: the user is used as sender)")),
     ]
 
 
@@ -463,7 +463,7 @@ def _requested_tab() -> str:
 
 
 def _admin_settings_page(cfg=None, error=None, info=None, status=200,
-                         smtp_diagnostic=None, saved=None):
+                         smtp_diagnostic=None, saved=None, highlight_fields=None):
     persisted = saved or get_settings()
     cfg = cfg or persisted
     hidden_keys = set(SECRET_KEYS) | {"admin_password_hash"}
@@ -497,6 +497,7 @@ def _admin_settings_page(cfg=None, error=None, info=None, status=200,
         turnstile_active=bool(cfg["turnstile_site_key"]
                               and cfg["turnstile_secret_key"] and cfg["app_url"]),
         tab=_requested_tab(),
+        highlight_fields=highlight_fields or (),
         audit_formats=AUDIT_LOG_FORMATS,
         session_since=time.strftime("%Y-%m-%d %H:%M",
                                     time.localtime(session.get("since") or time.time())),
@@ -683,8 +684,9 @@ def admin_save_settings():
     cfg = dict(persisted)
     form = request.form
 
-    def fail(message, status=400):
-        return _admin_settings_page(cfg, error=message, status=status, saved=persisted)
+    def fail(message, status=400, highlight_fields=None):
+        return _admin_settings_page(cfg, error=message, status=status, saved=persisted,
+                                    highlight_fields=highlight_fields)
 
     old_security = cfg["smtp_security"]
 
@@ -786,14 +788,14 @@ def admin_save_settings():
         return fail(_("Invalid sender email address."))
 
     url_specs = (
-        ("app_url", ("http", "https"), False, "Invalid public URL: e.g. https://auth.example.com"),
-        ("lldap_url", ("ldap", "ldaps"), False, "Invalid LDAP URL: e.g. ldap://lldap:3890"),
-        ("lldap_http_url", ("http", "https"), False, "Invalid GraphQL URL: e.g. http://lldap:17170"),
+        ("app_url", ("http", "https"), False, N_("Invalid public URL: e.g. https://auth.example.com")),
+        ("lldap_url", ("ldap", "ldaps"), False, N_("Invalid LDAP URL: e.g. ldap://lldap:3890")),
+        ("lldap_http_url", ("http", "https"), False, N_("Invalid GraphQL URL: e.g. http://lldap:17170")),
         ("lldap_public_url", ("http", "https"), False,
-         "Invalid LLDAP public URL: e.g. https://lldap.example.com"),
-        ("logo_url", ("https",), True, "Invalid logo URL: it must start with https://"),
-        ("service_url", ("https",), False, "Invalid service link: it must start with https://"),
-        ("login_url", ("https",), False, "Invalid sign-in page: e.g. https://auth.example.com"),
+         N_("Invalid LLDAP public URL: e.g. https://lldap.example.com")),
+        ("logo_url", ("https",), True, N_("Invalid logo URL: it must start with https://")),
+        ("service_url", ("https",), False, N_("Invalid service link: it must start with https://")),
+        ("login_url", ("https",), False, N_("Invalid sign-in page: e.g. https://auth.example.com")),
     )
     for key, schemes, allow_query, message in url_specs:
         try:
@@ -828,7 +830,8 @@ def admin_save_settings():
         if missing:
             return fail(_("Changing %(field)s requires typing the related password(s) "
                           "again: %(secrets)s.", field=endpoint,
-                          secrets=", ".join(missing)))
+                          secrets=", ".join(missing)),
+                        highlight_fields=missing)
 
     for key in ("reset_bind_user", "lldap_admin_username"):
         if cfg.get(key) and not SERVICE_ACCOUNT_RE.fullmatch(cfg[key]):

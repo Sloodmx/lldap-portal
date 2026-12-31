@@ -22,3 +22,8 @@ def set_mail_language(code: str):
 
 def get_mail_lang() -> str:
     return _mail_lang if _mail_lang in SUPPORTED_LANGS else _default_lang
+
+
+def N_(text: str) -> str:
+    """Mark a string for extraction when it is translated later with _(variable)."""
+    return text

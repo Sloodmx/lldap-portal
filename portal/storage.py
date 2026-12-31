@@ -10,6 +10,7 @@ import threading
 import time
 
 from flask_babel import gettext as _
+from i18n import N_
 
 from portal.settings import ACCOUNTS_PATH, DataDirError, _data_dir_hint
 from portal.fsutil import atomic_write_text
@@ -193,13 +194,13 @@ def list_invites() -> list:
     out = []
     for inv in sorted(items, key=lambda i: i["created_at"], reverse=True):
         if inv["revoked"]:
-            status = "Revoked"
+            status = N_("Revoked")
         elif inv["expires_at"] <= now:
-            status = "Expired"
+            status = N_("Expired")
         elif inv["uses_left"] <= 0 or inv.get("codes_sent", 0) >= _code_send_limit(inv):
-            status = "Used up"
+            status = N_("Used up")
         else:
-            status = "Active"
+            status = N_("Active")
         apps_list = [_conf.APP_GROUPS.get(a, {}).get("label", a) for a in inv["apps"]]
         out.append({
             "id": inv["id"],

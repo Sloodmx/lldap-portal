@@ -5,10 +5,12 @@ top-level code (settings load, audit log, rate limiter, route registration).
 """
 
 from portal import (webapp, settings, constants, auditlog, security, storage,  # noqa: F401
-                    directory, mail, validation, turnstile, reset, routes_public,
+                    directory, mail, access_notify, validation, turnstile, reset, routes_public,
                     routes_admin, handlers)
 
 MODULES = (webapp, settings, constants, auditlog, security, storage, directory, mail,
            validation, turnstile, reset, routes_public, routes_admin, handlers)
 
 app = webapp.app
+
+access_notify.restore()

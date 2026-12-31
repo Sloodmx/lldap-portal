@@ -519,7 +519,7 @@ def send_access_change_email(to_email: str, username: str, changes: dict,
 
     if added_links:
         items_html = [
-            f'<li><strong>{html.escape(_fmt_link_label(i))}</strong> — '
+            f'<li><strong>{html.escape(_fmt_link_label(i))}</strong>: '
             f'<a href="{html.escape(i["url"], quote=True)}" style="color:{c["accent"]};">{html.escape(i["url"])}</a></li>'
             for i in added_links
         ]
@@ -550,7 +550,7 @@ def send_access_change_email(to_email: str, username: str, changes: dict,
             elif old_lbl != new_lbl:
                 items_html.append(
                     f'<li><strong>{html.escape(new_lbl)}</strong> '
-                    f'({html.escape(_("renamed from %(old)s", old=old_lbl))}) — '
+                    f'({html.escape(_("renamed from %(old)s", old=old_lbl))}): '
                     f'<a href="{html.escape(new_url, quote=True)}" style="color:{c["accent"]};">{html.escape(new_url)}</a></li>'
                 )
                 items_plain.append(f"  - {new_lbl} ({_('renamed from %(old)s', old=old_lbl)}): {new_url}")
@@ -570,7 +570,7 @@ def send_access_change_email(to_email: str, username: str, changes: dict,
 
     if removed_links:
         items_html = [
-            f'<li>{html.escape(_fmt_link_label(i))} — <span style="color:#888888;">{html.escape(i["url"])}</span></li>'
+            f'<li>{html.escape(_fmt_link_label(i))}: <span style="color:#888888;">{html.escape(i["url"])}</span></li>'
             for i in removed_links
         ]
         items_plain = [f"  - {_fmt_link_label(i)}: {i['url']}" for i in removed_links]
