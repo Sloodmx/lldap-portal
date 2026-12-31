@@ -973,6 +973,29 @@ h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font
   border-bottom: 1px solid var(--line-soft);
 }
 .stub-picker-scroll .choice:last-child { border-bottom: none; }
+.stub-picker-empty {
+  padding: .75rem;
+  margin: 0;
+}
+.stub-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+  margin-bottom: .75rem;
+}
+.stub-card-head .panel-title { margin: 0; }
+.stub-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.stub-filter-inline {
+  width: auto;
+  min-width: 14rem;
+}
 .stub-link-row {
   display: flex;
   flex-wrap: wrap;
