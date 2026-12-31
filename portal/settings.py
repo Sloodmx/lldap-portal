@@ -12,7 +12,7 @@ import unicodedata
 from urllib.parse import urlparse
 
 from flask_babel import gettext as _
-from i18n import set_default_language, set_mail_language
+from i18n import N_, set_default_language, set_mail_language
 
 from portal.webapp import app
 from portal.fsutil import atomic_write_text
@@ -156,7 +156,8 @@ ENV_DEFAULTS = {
     "password_reset_enabled": bool(_env("RESET_BIND_USER")),
     "notify_password_change": True,
     "welcome_email": True,
-    "notify_access_change": True,
+    # Off by default: upgrading must not start emailing existing users.
+    "notify_access_change": False,
     "notify_groups_added": True,
     "notify_groups_removed": True,
     "notify_links_added": True,
@@ -173,9 +174,9 @@ SECRET_KEYS = frozenset({"smtp_pass", "lldap_admin_password", "reset_bind_passwo
 SMTP_DEFAULT_PORTS = {"starttls": 587, "ssl": 465, "none": 25}
 
 SMTP_SECURITY_CHOICES = (
-    ("starttls", "STARTTLS (port 587)"),
-    ("ssl", "SSL/TLS direct (port 465)"),
-    ("none", "None (local network only)"),
+    ("starttls", N_("STARTTLS (port 587)")),
+    ("ssl", N_("SSL/TLS direct (port 465)")),
+    ("none", N_("None (local network only)")),
 )
 
 LANG_CHOICES = (("en", "English"), ("fr", "Français"), ("it", "Italiano"))
@@ -227,7 +228,7 @@ AUDIT_LOG_FORMAT = "text"
 PASSWORD_RESET_ENABLED = False
 NOTIFY_PASSWORD_CHANGE = True
 WELCOME_EMAIL = True
-NOTIFY_ACCESS_CHANGE = True
+NOTIFY_ACCESS_CHANGE = False
 NOTIFY_GROUPS_ADDED = True
 NOTIFY_GROUPS_REMOVED = True
 NOTIFY_LINKS_ADDED = True
@@ -617,7 +618,7 @@ def _apply_settings(cfg: dict):
     PASSWORD_RESET_ENABLED = bool(cfg.get("password_reset_enabled", False))
     NOTIFY_PASSWORD_CHANGE = bool(cfg["notify_password_change"])
     WELCOME_EMAIL = bool(cfg["welcome_email"])
-    NOTIFY_ACCESS_CHANGE = bool(cfg.get("notify_access_change", True))
+    NOTIFY_ACCESS_CHANGE = bool(cfg.get("notify_access_change", False))
     NOTIFY_GROUPS_ADDED = bool(cfg.get("notify_groups_added", True))
     NOTIFY_GROUPS_REMOVED = bool(cfg.get("notify_groups_removed", True))
     NOTIFY_LINKS_ADDED = bool(cfg.get("notify_links_added", True))
@@ -647,13 +648,13 @@ def config_status(cfg: dict = None) -> list:
     ldap_ok = bool(cfg["lldap_url"] and cfg["lldap_base_dn"]
                    and cfg["lldap_admin_username"] and cfg["lldap_admin_password"])
     items = [
-        ("Public URL", bool(cfg["app_url"])),
-        ("Email sending (SMTP)", smtp_ok),
-        ("LDAP directory", ldap_ok),
-        ("LLDAP API (GraphQL)",
+        (N_("Public URL"), bool(cfg["app_url"])),
+        (N_("Email sending (SMTP)"), smtp_ok),
+        (N_("LDAP directory"), ldap_ok),
+        (N_("LLDAP API (GraphQL)"),
          bool(cfg["lldap_http_url"] and cfg["lldap_admin_username"]
               and cfg["lldap_admin_password"])),
-        ("Administrator password", bool(cfg["admin_password_hash"])),
+        (N_("Administrator password"), bool(cfg["admin_password_hash"])),
     ]
     if cfg.get("password_reset_enabled"):
         items.append((

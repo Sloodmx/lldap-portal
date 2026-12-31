@@ -1,3 +1,5 @@
+import os
+import time
 from email import message_from_string
 
 from portal import access_notify
@@ -333,3 +335,76 @@ def test_queue_collapses_added_then_updated_and_updated_then_removed(app_module,
         assert "Services updated" not in plain2
     finally:
         access_notify.clear_all()
+
+
+def _twenty_members(monkeypatch):
+    users = [{"username": f"u{i}", "email": f"u{i}@example.org", "groups": [(7, "media")]}
+             for i in range(20)]
+    monkeypatch.setattr(access_notify, "lldap_list_users", lambda: users)
+    monkeypatch.setattr(access_notify, "lldap_list_groups", lambda: [
+        {"id": 7, "uuid": "11111111-1111-1111-1111-111111111111", "name": "media"}])
+    monkeypatch.setattr(access_notify, "all_group_meta", lambda: {})
+
+
+def _queue_link():
+    access_notify.queue_group_links_change(
+        "11111111-1111-1111-1111-111111111111", "Media",
+        [], [{"label": "Jellyfin", "url": "https://jellyfin.example.org"}])
+
+
+def test_off_by_default(app_module):
+    assert app_module.ENV_DEFAULTS["notify_access_change"] is False
+
+
+def test_zero_delay_reaches_every_member(app_module, monkeypatch):
+    access_notify.clear_all()
+    sent = []
+
+    def slow_send(to, raw):
+        time.sleep(0.02)
+        sent.append(to)
+    monkeypatch.setattr(app_module, "_smtp_send", slow_send)
+    _twenty_members(monkeypatch)
+    app_module.update_settings({"notify_access_change": True, "access_change_delay": 0})
+    _queue_link()
+    deadline = time.monotonic() + 10
+    while (access_notify._outbox or access_notify._worker) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert sorted(sent) == sorted(f"u{i}@example.org" for i in range(20))
+    assert not os.path.exists(access_notify._store_path())
+
+
+def test_pending_emails_survive_a_restart(app_module, monkeypatch):
+    access_notify.clear_all()
+    sent = []
+    monkeypatch.setattr(app_module, "_smtp_send", lambda to, raw: sent.append(to))
+    _twenty_members(monkeypatch)
+    app_module.update_settings({"notify_access_change": True, "access_change_delay": 3600})
+    try:
+        _queue_link()
+        access_notify.queue_user_groups_change("u1", "u1@example.org", [], ["Old"])
+        due = access_notify._pending["u1@example.org"]["due"]
+        assert os.stat(access_notify._store_path()).st_mode & 0o777 == 0o600
+        # Simulate a process restart: memory is gone, the file is still there.
+        for entry in access_notify._pending.values():
+            entry["timer"].cancel()
+        access_notify._pending.clear()
+        access_notify.restore()
+        entry = access_notify._pending["u1@example.org"]
+        assert len(access_notify._pending) == 20
+        assert entry["groups_removed"] == {"Old"} and entry["links_added"]
+        assert abs(entry["due"] - due) < 5
+        access_notify.flush_all()
+        assert len(sent) == 20
+        assert not os.path.exists(access_notify._store_path())
+    finally:
+        access_notify.clear_all()
+
+
+def test_corrupt_pending_file_is_ignored(app_module):
+    access_notify.clear_all()
+    for content in ("{broken", '[{"email": 1}, "x"]', "{}"):
+        with open(access_notify._store_path(), "w", encoding="utf-8") as f:
+            f.write(content)
+        access_notify.restore()
+        assert not access_notify._pending

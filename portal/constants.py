@@ -1,5 +1,6 @@
 """Validation patterns and signup limits shared by the public flows."""
 
+from i18n import N_
 import re
 import string
 
@@ -28,6 +29,6 @@ CODE_RESEND_SECONDS = 60
 CODE_MAX_ATTEMPTS = 5
 MAX_CODES_PER_INVITE = 20
 MAX_CODES_PER_ADDRESS_HOUR = 3
-CONFLICT_MSG = "This username or email cannot be used."
+CONFLICT_MSG = N_("This username or email cannot be used.")
 MIN_PASSWORD_LEN = 10
 MAX_PASSWORD_LEN = 256

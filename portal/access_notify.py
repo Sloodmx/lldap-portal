@@ -1,11 +1,14 @@
 """Debounced per-user access and service-link change notifications."""
 
+import json
 import logging
+import os
 import threading
+import time
 
-from portal import tasks
 from portal._lazy import LazyModule
 from portal.directory import lldap_list_groups, lldap_list_users
+from portal.fsutil import atomic_write_text
 from portal.mail import send_access_change_email
 from portal.storage import all_group_meta
 
@@ -13,7 +16,10 @@ _conf = LazyModule("portal.settings")
 _log = logging.getLogger("app")
 
 _lock = threading.Lock()
-_pending = {}  # email_lower -> {"email", "username", "links_added", "links_updated", "links_removed", "groups_added", "groups_removed", "timer"}
+_pending = {}  # email_lower -> {"email", "username", "links_added", "links_updated", "links_removed", "groups_added", "groups_removed", "due", "timer"}
+_outbox = []   # entries whose delay is over, sent one by one by a single worker
+_worker = None
+RESTORE_MIN_DELAY = 10
 
 
 def diff_service_links(old_links: list, new_links: list) -> dict:
@@ -88,8 +94,68 @@ def _new_entry(email: str, username: str) -> dict:
         "links_removed": {},    # url -> {"label", "url"}
         "groups_added": {},     # group_name -> {"name", "links"}
         "groups_removed": set(),
+        "due": 0.0,
         "timer": None,
     }
+
+
+def _store_path() -> str:
+    return os.path.join(_conf.DATA_DIR, "pending_notifications.json")
+
+
+def _save_locked():
+    """Persist unsent notifications so a container restart does not lose them."""
+    items = [{
+        "email": e["email"],
+        "username": e["username"],
+        "links_added": list(e["links_added"].values()),
+        "links_updated": list(e["links_updated"].values()),
+        "links_removed": list(e["links_removed"].values()),
+        "groups_added": list(e["groups_added"].values()),
+        "groups_removed": sorted(e["groups_removed"]),
+        "due": e["due"],
+    } for e in [*_outbox, *_pending.values()]]
+    try:
+        if items:
+            atomic_write_text(_store_path(), json.dumps(items, ensure_ascii=False, indent=2))
+        elif os.path.exists(_store_path()):
+            os.remove(_store_path())
+    except OSError as e:
+        _log.warning("pending notifications not saved: %s", e)
+
+
+def restore():
+    """Reschedule the notifications left unsent by the previous run."""
+    try:
+        with open(_store_path(), encoding="utf-8") as f:
+            items = json.load(f)
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError) as e:
+        _log.warning("pending notifications unreadable: %s", e)
+        return
+    with _lock:
+        for item in items if isinstance(items, list) else []:
+            try:
+                entry = _new_entry(item["email"], item["username"])
+                entry["links_added"] = {i["url"]: i for i in item["links_added"]}
+                entry["links_updated"] = {(i["old_url"], i["new_url"]): i for i in item["links_updated"]}
+                entry["links_removed"] = {i["url"]: i for i in item["links_removed"]}
+                entry["groups_added"] = {g["name"]: g for g in item["groups_added"]}
+                entry["groups_removed"] = set(item["groups_removed"])
+                delay = min(86400.0, max(RESTORE_MIN_DELAY, float(item["due"]) - time.time()))
+                key = entry["email"].lower()
+            except (KeyError, TypeError, ValueError, AttributeError) as e:
+                _log.warning("pending notification ignored: %s", type(e).__name__)
+                continue
+            if key in _pending:
+                # Same person, already waiting to be sent: keep both emails.
+                entry["due"] = time.time()
+                _outbox.append(entry)
+                _start_worker_locked()
+                continue
+            _pending[key] = entry
+            _start_timer_locked(key, entry, delay)
 
 
 def _is_empty(entry: dict) -> bool:
@@ -110,12 +176,44 @@ def _schedule_locked(key: str, entry: dict):
     delay = max(0, int(getattr(_conf, "ACCESS_CHANGE_DELAY", 3600) or 0))
     if delay == 0:
         _pending.pop(key, None)
-        tasks.spawn(_send_entry, entry)
+        _outbox.append(entry)
+        _start_worker_locked()
         return
+    _start_timer_locked(key, entry, delay)
+
+
+def _start_timer_locked(key: str, entry: dict, delay: float):
+    entry["due"] = time.time() + delay
     timer = threading.Timer(delay, _flush_key, args=(key,))
     timer.daemon = True
     entry["timer"] = timer
     timer.start()
+
+
+def _start_worker_locked():
+    """One worker sends the whole outbox: no burst of SMTP connections, no lost email."""
+    global _worker
+    if _worker is None:
+        _worker = threading.Thread(target=_drain_outbox, name="access-notify", daemon=True)
+        _worker.start()
+
+
+def _drain_outbox():
+    global _worker
+    while True:
+        with _lock:
+            if not _outbox:
+                _worker = None
+                return
+            entry = _outbox[0]
+        try:
+            _send_entry(entry)
+        except Exception as e:
+            _log.warning("access change email failed for %s: %s", entry["username"], e)
+        with _lock:
+            if _outbox and _outbox[0] is entry:
+                _outbox.pop(0)
+            _save_locked()
 
 
 def _dedupe_links(links: list) -> list:
@@ -150,7 +248,7 @@ def _current_links_for_user(username: str) -> list:
 
 
 def _send_entry(entry: dict):
-    if _is_empty(entry) or not getattr(_conf, "NOTIFY_ACCESS_CHANGE", True):
+    if _is_empty(entry) or not getattr(_conf, "NOTIFY_ACCESS_CHANGE", False):
         return
     changes = {
         "added": list(entry["links_added"].values()) if getattr(_conf, "NOTIFY_LINKS_ADDED", True) else [],
@@ -177,13 +275,11 @@ def _send_entry(entry: dict):
 def _flush_key(key: str):
     with _lock:
         entry = _pending.pop(key, None)
-    if entry is None:
-        return
-    timer = entry.get("timer")
-    if timer is not None:
-        timer.cancel()
+        if entry is None:
+            return
         entry["timer"] = None
-    _send_entry(entry)
+        _outbox.append(entry)
+        _start_worker_locked()
 
 
 def flush_all():
@@ -191,6 +287,7 @@ def flush_all():
     with _lock:
         entries = list(_pending.values())
         _pending.clear()
+        _save_locked()
     for entry in entries:
         timer = entry.get("timer")
         if timer is not None:
@@ -204,6 +301,8 @@ def clear_all():
     with _lock:
         entries = list(_pending.values())
         _pending.clear()
+        _outbox.clear()
+        _save_locked()
     for entry in entries:
         timer = entry.get("timer")
         if timer is not None:
@@ -211,7 +310,7 @@ def clear_all():
 
 
 def queue_group_links_change(group_uuid: str, group_label: str, old_links: list, new_links: list):
-    if not getattr(_conf, "NOTIFY_ACCESS_CHANGE", True):
+    if not getattr(_conf, "NOTIFY_ACCESS_CHANGE", False):
         return
     diff = diff_service_links(old_links, new_links)
     if not (diff["added"] or diff["updated"] or diff["removed"]):
@@ -298,12 +397,13 @@ def queue_group_links_change(group_uuid: str, group_label: str, old_links: list,
                 _pending.pop(key, None)
             else:
                 _schedule_locked(key, entry)
+        _save_locked()
 
 
 def queue_user_groups_change(username: str, email: str,
                              added_groups: list, removed_groups: list):
     """added_groups: list of {'name': str, 'links': list}; removed_groups: list of str."""
-    if not getattr(_conf, "NOTIFY_ACCESS_CHANGE", True):
+    if not getattr(_conf, "NOTIFY_ACCESS_CHANGE", False):
         return
     email = (email or "").strip()
     username = (username or "").strip()
@@ -336,3 +436,4 @@ def queue_user_groups_change(username: str, email: str,
             _pending.pop(key, None)
         else:
             _schedule_locked(key, entry)
+        _save_locked()

@@ -18,6 +18,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: portal/constants.py:32
+msgid "This username or email cannot be used."
+msgstr "Questo nome utente o questa email non può essere usato."
+
 #: portal/handlers.py:66
 msgid "Service temporarily unavailable. Try again later."
 msgstr "Servizio temporaneamente non disponibile. Riprova più tardi."
@@ -30,7 +34,7 @@ msgstr "Impostazioni non salvate"
 msgid "Service unavailable"
 msgstr "Servizio non disponibile"
 
-#: portal/handlers.py:78 portal/routes_admin.py:893 portal/routes_public.py:358
+#: portal/handlers.py:78 portal/routes_admin.py:896 portal/routes_public.py:358
 msgid "Too many attempts. Try again later."
 msgstr "Troppi tentativi. Riprova più tardi."
 
@@ -150,7 +154,7 @@ msgid "Authentication refused without encryption: choose STARTTLS or SSL."
 msgstr "Autenticazione rifiutata senza cifratura: scegli STARTTLS o SSL."
 
 #: portal/mail.py:173 portal/mail.py:242 portal/mail.py:301 portal/mail.py:357
-#: portal/mail.py:461 portal/routes_admin.py:958 portal/validation.py:18
+#: portal/mail.py:461 portal/routes_admin.py:961 portal/validation.py:18
 #: portal/validation.py:41
 msgid "Invalid email address."
 msgstr "Indirizzo email non valido."
@@ -532,6 +536,65 @@ msgstr "Accedi con il tuo nome utente <strong>%(name)s</strong> e la tua passwor
 msgid "Sign in with your username %(name)s and your existing password."
 msgstr "Accedi con il tuo nome utente %(name)s e la tua password attuale."
 
+#: portal/reset.py:29
+msgid "The password reset service is temporarily unavailable."
+msgstr "Il servizio di reimpostazione della password è temporaneamente non disponibile."
+
+#: portal/routes_admin.py:82
+msgid "A role needs a display name and an LLDAP group."
+msgstr "Un ruolo richiede un nome visualizzato e un gruppo LLDAP."
+
+#: portal/routes_admin.py:83
+#, python-format
+msgid "Display name invalid: 1 to %(n)s characters."
+msgstr "Nome visualizzato non valido: da 1 a %(n)s caratteri."
+
+#: portal/routes_admin.py:84
+#, python-format
+msgid "LLDAP group name invalid: 1 to %(n)s characters."
+msgstr "Nome del gruppo LLDAP non valido: da 1 a %(n)s caratteri."
+
+#: portal/routes_admin.py:85
+#, python-format
+msgid "%(n)s roles maximum."
+msgstr "Massimo %(n)s ruoli."
+
+#: portal/routes_admin.py:86
+msgid "This LLDAP group is reserved for directory administration: choose another group."
+msgstr "Questo gruppo LLDAP è riservato all'amministrazione della directory: scegli un altro gruppo."
+
+#: portal/routes_admin.py:91
+msgid "This display name is already used by another role."
+msgstr "Questo nome visualizzato è già usato da un altro ruolo."
+
+#: portal/routes_admin.py:111 templates/admin.html:1223
+msgid "Enter the current administrator password to change the administrator username, password, public URL, trusted proxies or access to /admin."
+msgstr "Inserisci la password amministratore attuale per cambiare nome utente, password, URL pubblico, proxy affidabili o accesso a /admin."
+
+#: portal/routes_admin.py:241
+msgid "Settings saved."
+msgstr "Configurazione salvata."
+
+#: portal/routes_admin.py:241
+msgid "Other sessions signed out."
+msgstr "Le altre sessioni sono state disconnesse."
+
+#: portal/routes_admin.py:243
+msgid "Access removed: the account was removed from the groups granted by the portal."
+msgstr "Accesso rimosso: l'account è stato rimosso dai gruppi concessi dal portale."
+
+#: portal/routes_admin.py:244
+msgid "Groups updated in LLDAP."
+msgstr "Gruppi aggiornati in LLDAP."
+
+#: portal/routes_admin.py:245
+msgid "Group settings saved."
+msgstr "Impostazioni del gruppo salvate."
+
+#: portal/routes_admin.py:246
+msgid "Account deleted from LLDAP."
+msgstr "Account eliminato da LLDAP."
+
 #: portal/routes_admin.py:441
 msgid "The settings file exists but cannot be read. Restore it from a backup or fix its permissions, then restart the container."
 msgstr "Il file di configurazione esiste ma non può essere letto. Ripristinalo da un backup o correggi i permessi, poi riavvia il container."
@@ -542,17 +605,41 @@ msgstr "Il file di configurazione esiste ma non può essere letto. Ripristinalo 
 msgid "None"
 msgstr "Nessuno"
 
+#: portal/routes_admin.py:448
+msgid "Host"
+msgstr "Host"
+
 #: portal/routes_admin.py:448 portal/routes_admin.py:452
 msgid "(empty)"
 msgstr "(vuoto)"
+
+#: portal/routes_admin.py:449 templates/admin.html:835
+msgid "Port"
+msgstr "Porta"
+
+#: portal/routes_admin.py:450 templates/admin.html:827
+msgid "Security"
+msgstr "Sicurezza"
+
+#: portal/routes_admin.py:451
+msgid "User"
+msgstr "Utente"
 
 #: portal/routes_admin.py:451
 msgid "(empty: no authentication attempted)"
 msgstr "(vuoto: nessuna autenticazione tentata)"
 
+#: portal/routes_admin.py:452 templates/admin.html:63 templates/invite.html:60
+msgid "Password"
+msgstr "Password"
+
 #: portal/routes_admin.py:452
 msgid "set"
 msgstr "impostato"
+
+#: portal/routes_admin.py:453
+msgid "Sender"
+msgstr "Mittente"
 
 #: portal/routes_admin.py:453
 msgid "(empty: the user is used as sender)"
@@ -603,181 +690,209 @@ msgstr "Ciao {name}, alcuni servizi su {app} sono stati rimossi:"
 msgid "Hello {name}, you asked to reset your {app} password. Click the button below:"
 msgstr "Ciao {name}, hai richiesto di reimpostare la password di {app}. Clicca il pulsante qui sotto:"
 
-#: portal/routes_admin.py:577 portal/routes_admin.py:641
-#: portal/routes_admin.py:679 portal/routes_admin.py:702
-#: portal/routes_admin.py:954 portal/routes_admin.py:982
-#: portal/routes_admin.py:1026 portal/routes_admin.py:1040
-#: portal/routes_admin.py:1054 portal/routes_admin.py:1069
-#: portal/routes_admin.py:1327 portal/routes_admin.py:1396
-#: portal/routes_admin.py:1478 portal/routes_admin.py:1520
-#: portal/routes_admin.py:1690 portal/routes_public.py:152
+#: portal/routes_admin.py:578 portal/routes_admin.py:642
+#: portal/routes_admin.py:680 portal/routes_admin.py:703
+#: portal/routes_admin.py:957 portal/routes_admin.py:985
+#: portal/routes_admin.py:1029 portal/routes_admin.py:1043
+#: portal/routes_admin.py:1057 portal/routes_admin.py:1072
+#: portal/routes_admin.py:1330 portal/routes_admin.py:1399
+#: portal/routes_admin.py:1481 portal/routes_admin.py:1523
+#: portal/routes_admin.py:1693 portal/routes_public.py:152
 #: portal/routes_public.py:203 portal/routes_public.py:259
 #: portal/routes_public.py:346 portal/routes_public.py:434
 #: portal/routes_public.py:479
 msgid "Origin not allowed."
 msgstr "Origine non consentita."
 
-#: portal/routes_admin.py:589 portal/validation.py:12 portal/validation.py:37
+#: portal/routes_admin.py:590 portal/validation.py:12 portal/validation.py:37
 msgid "Invalid username: 3 to 32 characters, lowercase letters, digits, dot, hyphen or underscore."
 msgstr "Nome utente non valido: da 3 a 32 caratteri, lettere minuscole, cifre, punto, trattino o underscore."
 
-#: portal/routes_admin.py:592 portal/routes_admin.py:903
+#: portal/routes_admin.py:593 portal/routes_admin.py:906
 #: portal/validation.py:50 portal/validation.py:63 templates/_forms.html:41
 msgid "The two passwords do not match."
 msgstr "Le due password non corrispondono."
 
-#: portal/routes_admin.py:596 portal/routes_admin.py:908
+#: portal/routes_admin.py:597 portal/routes_admin.py:911
 #: portal/validation.py:48 portal/validation.py:61
 msgid "Invalid password."
 msgstr "Password non valida."
 
-#: portal/routes_admin.py:648 portal/routes_admin.py:653
-#: portal/routes_admin.py:664 portal/routes_admin.py:669
+#: portal/routes_admin.py:649 portal/routes_admin.py:654
+#: portal/routes_admin.py:665 portal/routes_admin.py:670
 msgid "Invalid username or password."
 msgstr "Nome utente o password non validi."
 
-#: portal/routes_admin.py:719 portal/routes_admin.py:795
+#: portal/routes_admin.py:721 portal/routes_admin.py:797
 #, python-format
 msgid "Value too long: %(field)s (maximum %(n)s characters)."
 msgstr "Valore troppo lungo: %(field)s (massimo %(n)s caratteri)."
 
-#: portal/routes_admin.py:729
+#: portal/routes_admin.py:731
 #, python-format
 msgid "Invalid numeric value: %(field)s."
 msgstr "Valore numerico non valido: %(field)s."
 
-#: portal/routes_admin.py:731
+#: portal/routes_admin.py:733
 #, python-format
 msgid "Value out of range: %(field)s."
 msgstr "Valore fuori intervallo: %(field)s."
 
-#: portal/routes_admin.py:742 portal/routes_admin.py:744
+#: portal/routes_admin.py:744 portal/routes_admin.py:746
 msgid "Invalid colour: use the form #rrggbb."
 msgstr "Colore non valido: usa il formato #rrggbb."
 
-#: portal/routes_admin.py:752
+#: portal/routes_admin.py:754
 #, python-format
 msgid "Email subject too long (max %(n)s characters)."
 msgstr "Oggetto email troppo lungo (max %(n)s caratteri)."
 
-#: portal/routes_admin.py:755
+#: portal/routes_admin.py:757
 #, python-format
 msgid "Email text too long (max %(n)s characters)."
 msgstr "Testo email troppo lungo (max %(n)s caratteri)."
 
-#: portal/routes_admin.py:801 portal/routes_admin.py:804
-#: portal/routes_admin.py:1008
+#: portal/routes_admin.py:803 portal/routes_admin.py:806
+#: portal/routes_admin.py:1011
 #, python-format
 msgid "Invalid language: %(lang)s"
 msgstr "Lingua non valida: %(lang)s"
 
-#: portal/routes_admin.py:808
+#: portal/routes_admin.py:810
 msgid "Invalid sender email address."
 msgstr "Indirizzo email mittente non valido."
 
-#: portal/routes_admin.py:837
+#: portal/routes_admin.py:813
+msgid "Invalid public URL: e.g. https://auth.example.com"
+msgstr "URL pubblico non valido: es. https://auth.example.com"
+
+#: portal/routes_admin.py:814
+msgid "Invalid LDAP URL: e.g. ldap://lldap:3890"
+msgstr "URL LDAP non valido: es. ldap://lldap:3890"
+
+#: portal/routes_admin.py:815
+msgid "Invalid GraphQL URL: e.g. http://lldap:17170"
+msgstr "URL GraphQL non valido: es. http://lldap:17170"
+
+#: portal/routes_admin.py:817
+msgid "Invalid LLDAP public URL: e.g. https://lldap.example.com"
+msgstr "URL pubblico di LLDAP non valido: es. https://lldap.example.com"
+
+#: portal/routes_admin.py:818
+msgid "Invalid logo URL: it must start with https://"
+msgstr "URL del logo non valido: deve iniziare con https://"
+
+#: portal/routes_admin.py:819
+msgid "Invalid service link: it must start with https://"
+msgstr "Link del servizio non valido: deve iniziare con https://"
+
+#: portal/routes_admin.py:820
+msgid "Invalid sign-in page: e.g. https://auth.example.com"
+msgstr "Pagina di accesso non valida: es. https://auth.example.com"
+
+#: portal/routes_admin.py:839
 #, python-format
 msgid "Invalid proxy network: %(part)s"
 msgstr "Rete proxy non valida: %(part)s"
 
-#: portal/routes_admin.py:851
+#: portal/routes_admin.py:853
 #, python-format
 msgid "Changing %(field)s requires typing the related password(s) again: %(secrets)s."
 msgstr "Modificare %(field)s richiede di reinserire le relative password: %(secrets)s."
 
-#: portal/routes_admin.py:857
+#: portal/routes_admin.py:860
 #, python-format
 msgid "Invalid account name: %(field)s."
 msgstr "Nome account non valido: %(field)s."
 
-#: portal/routes_admin.py:863
+#: portal/routes_admin.py:866
 msgid "Invalid Turnstile site key (letters, digits, - and _)."
 msgstr "Site key Turnstile non valida (lettere, cifre, - e _)."
 
-#: portal/routes_admin.py:865
+#: portal/routes_admin.py:868
 msgid "Invalid Turnstile secret key."
 msgstr "Secret key Turnstile non valida."
 
-#: portal/routes_admin.py:867
+#: portal/routes_admin.py:870
 msgid "Set the public URL before enabling Turnstile."
 msgstr "Imposta l'URL pubblico prima di attivare Turnstile."
 
-#: portal/routes_admin.py:898
+#: portal/routes_admin.py:901
 msgid "Invalid admin username: 3 to 32 characters."
 msgstr "Nome utente admin non valido: da 3 a 32 caratteri."
 
-#: portal/routes_admin.py:968
+#: portal/routes_admin.py:971
 #, python-format
 msgid "Sending failed (%(error)s). %(detail)s"
 msgstr "Invio fallito (%(error)s). %(detail)s"
 
-#: portal/routes_admin.py:972
+#: portal/routes_admin.py:975
 #, python-format
 msgid "Test email sent to %(to)s."
 msgstr "Email di test inviata a %(to)s."
 
-#: portal/routes_admin.py:995
+#: portal/routes_admin.py:998
 msgid "Choose at least one group."
 msgstr "Scegli almeno un gruppo."
 
-#: portal/routes_admin.py:1001
+#: portal/routes_admin.py:1004
 msgid "Invalid values."
 msgstr "Valori non validi."
 
-#: portal/routes_admin.py:1003
+#: portal/routes_admin.py:1006
 msgid "Uses: 1 to 100. Duration: 1 to 365 days."
 msgstr "Utilizzi: da 1 a 100. Durata: da 1 a 365 giorni."
 
-#: portal/routes_admin.py:1074
+#: portal/routes_admin.py:1077
 msgid "This invitation can no longer be regenerated."
 msgstr "Questo invito non può più essere rigenerato."
 
-#: portal/routes_admin.py:1083 portal/routes_admin.py:1334
-#: portal/routes_admin.py:1433 portal/routes_admin.py:1501
-#: portal/routes_admin.py:1536
+#: portal/routes_admin.py:1086 portal/routes_admin.py:1337
+#: portal/routes_admin.py:1436 portal/routes_admin.py:1504
+#: portal/routes_admin.py:1539
 msgid "LLDAP could not be reached. Try again in a few moments."
 msgstr "Impossibile raggiungere LLDAP. Riprova tra qualche istante."
 
-#: portal/routes_admin.py:1230
+#: portal/routes_admin.py:1233
 #, python-format
 msgid "groups.json cannot be read, so labels and links are not shown. Fix or delete this file in the data folder. [detail: %(error)s]"
 msgstr "Impossibile leggere groups.json, quindi etichette e link non sono mostrati. Correggi o elimina questo file nella cartella dati. [dettaglio: %(error)s]"
 
-#: portal/routes_admin.py:1350
+#: portal/routes_admin.py:1353
 msgid "Every service link needs a URL."
 msgstr "Ogni link di servizio richiede un URL."
 
-#: portal/routes_admin.py:1355
+#: portal/routes_admin.py:1358
 msgid "Service link URLs must be valid https:// URLs."
 msgstr "Gli URL dei link di servizio devono essere URL https:// validi."
 
-#: portal/routes_admin.py:1358
+#: portal/routes_admin.py:1361
 #, python-format
 msgid "Service link too long (maximum %(n)s characters)."
 msgstr "Link di servizio troppo lungo (massimo %(n)s caratteri)."
 
-#: portal/routes_admin.py:1402
+#: portal/routes_admin.py:1405
 msgid "Invalid group selection."
 msgstr "Selezione gruppi non valida."
 
-#: portal/routes_admin.py:1408
+#: portal/routes_admin.py:1411
 msgid "Reserved LLDAP groups cannot be changed here."
 msgstr "I gruppi LLDAP riservati non possono essere modificati qui."
 
-#: portal/routes_admin.py:1414
+#: portal/routes_admin.py:1417
 msgid "Unknown or reserved group selected."
 msgstr "Gruppo selezionato sconosciuto o riservato."
 
-#: portal/routes_admin.py:1428 portal/routes_admin.py:1496
-#: portal/routes_admin.py:1531
+#: portal/routes_admin.py:1431 portal/routes_admin.py:1499
+#: portal/routes_admin.py:1534
 msgid "This account is protected and cannot be changed here."
 msgstr "Questo account è protetto e non può essere modificato qui."
 
-#: portal/routes_admin.py:1482
+#: portal/routes_admin.py:1485
 msgid "This account was not created through an invitation, so there are no portal-granted groups to remove."
 msgstr "Questo account non è stato creato tramite invito, quindi non ci sono gruppi concessi dal portale da rimuovere."
 
-#: portal/routes_admin.py:1523
+#: portal/routes_admin.py:1526
 msgid "Type the username to confirm the deletion."
 msgstr "Digita il nome utente per confermare l'eliminazione."
 
@@ -869,13 +984,66 @@ msgstr "È stato inviato un nuovo codice."
 msgid "Cannot write to the data folder (%(path)s). The container does not have write permission. On the host, run “sudo chown -R %(uid)s:%(gid)s ./data”, then restart the container (or adjust APP_UID/APP_GID and the “user:” line in the compose file)."
 msgstr "Impossibile scrivere nella cartella dati (%(path)s). Il container non ha i permessi di scrittura. Sull'host, esegui “sudo chown -R %(uid)s:%(gid)s ./data”, poi riavvia il container (o regola APP_UID/APP_GID e la riga “user:” nel file compose)."
 
-#: portal/settings.py:460 portal/storage.py:44 portal/storage.py:50
-#: portal/storage.py:60 portal/storage.py:81 portal/storage.py:84
-#: portal/storage.py:92 portal/storage.py:332 portal/storage.py:336
-#: portal/storage.py:346
+#: portal/settings.py:177
+msgid "STARTTLS (port 587)"
+msgstr "STARTTLS (porta 587)"
+
+#: portal/settings.py:178
+msgid "SSL/TLS direct (port 465)"
+msgstr "SSL/TLS diretto (porta 465)"
+
+#: portal/settings.py:179
+msgid "None (local network only)"
+msgstr "Nessuna (solo rete locale)"
+
+#: portal/settings.py:461 portal/storage.py:45 portal/storage.py:51
+#: portal/storage.py:61 portal/storage.py:82 portal/storage.py:85
+#: portal/storage.py:93 portal/storage.py:333 portal/storage.py:337
+#: portal/storage.py:347
 #, python-format
 msgid "%(hint)s [detail: %(error)s]"
 msgstr "%(hint)s [dettaglio: %(error)s]"
+
+#: portal/settings.py:651 templates/admin.html:798 templates/admin.html:801
+msgid "Public URL"
+msgstr "URL pubblico"
+
+#: portal/settings.py:652
+msgid "Email sending (SMTP)"
+msgstr "Invio email (SMTP)"
+
+#: portal/settings.py:653
+msgid "LDAP directory"
+msgstr "Directory LDAP"
+
+#: portal/settings.py:654
+msgid "LLDAP API (GraphQL)"
+msgstr "API LLDAP (GraphQL)"
+
+#: portal/settings.py:657 templates/admin.html:40 templates/admin.html:1229
+msgid "Administrator password"
+msgstr "Password amministratore"
+
+#: portal/storage.py:197
+msgid "Revoked"
+msgstr "Revocato"
+
+#: portal/storage.py:199
+msgid "Expired"
+msgstr "Scaduto"
+
+#: portal/storage.py:201
+msgid "Used up"
+msgstr "Esaurito"
+
+#: portal/storage.py:203 templates/admin.html:321 templates/admin.html:350
+#: templates/admin.html:464
+msgid "Active"
+msgstr "Attivo"
+
+#: portal/turnstile.py:24
+msgid "Anti-bot check failed. Reload the page and try again."
+msgstr "Verifica anti-bot non riuscita. Ricarica la pagina e riprova."
 
 #: portal/validation.py:15
 msgid "Invalid display name: 1 to 80 characters."
@@ -986,10 +1154,6 @@ msgstr "Non è ancora impostata alcuna password amministratore. Scegline una ora
 msgid "Username"
 msgstr "Nome utente"
 
-#: templates/admin.html:40 templates/admin.html:1229
-msgid "Administrator password"
-msgstr "Password amministratore"
-
 #: templates/admin.html:43 templates/admin.html:1230
 msgid "Minimum 10 characters, with an uppercase letter, a digit and a special character."
 msgstr "Minimo 10 caratteri, con una lettera maiuscola, una cifra e un carattere speciale."
@@ -997,10 +1161,6 @@ msgstr "Minimo 10 caratteri, con una lettera maiuscola, una cifra e un carattere
 #: templates/admin.html:50
 msgid "Create the administrator account"
 msgstr "Crea account amministratore"
-
-#: templates/admin.html:63 templates/invite.html:60
-msgid "Password"
-msgstr "Password"
 
 #: templates/admin.html:67
 msgid "Log in"
@@ -1240,10 +1400,6 @@ msgstr "Invitato"
 #: templates/admin.html:315 templates/admin.html:351
 msgid "LLDAP"
 msgstr "LLDAP"
-
-#: templates/admin.html:321 templates/admin.html:350 templates/admin.html:464
-msgid "Active"
-msgstr "Attivo"
 
 #: templates/admin.html:321 templates/admin.html:350
 msgid "No access"
@@ -1653,13 +1809,9 @@ msgstr "Colore di pulsanti, link e bordi di focus in tutte le pagine e nell'ammi
 msgid "Public access"
 msgstr "Accesso pubblico"
 
-#: templates/admin.html:798 templates/admin.html:801
-msgid "Public URL"
-msgstr "URL pubblico"
-
 #: templates/admin.html:802
-msgid "Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://<ip>:8080); invitation links will then use the address the visitor used."
-msgstr "Usato per generare i link di invito. Opzionale: lascia vuoto per accesso locale (http://localhost:8080 o http://<ip>:8080); i link useranno l'indirizzo usato dal visitatore."
+msgid "Used to build invitation links. Optional: leave empty for local access (http://localhost:8080 or http://&lt;ip&gt;:8080); invitation links will then use the address the visitor used."
+msgstr "Usato per generare i link di invito. Opzionale: lascia vuoto per accesso locale (http://localhost:8080 o http://&lt;ip&gt;:8080); i link useranno l'indirizzo usato dal visitatore."
 
 #: templates/admin.html:806
 msgid "Reverse proxy"
@@ -1680,14 +1832,6 @@ msgstr "Reti autorizzate a riportare l'indirizzo reale del visitatore e lo schem
 #: templates/admin.html:819 templates/admin.html:822
 msgid "SMTP server"
 msgstr "Server SMTP"
-
-#: templates/admin.html:827
-msgid "Security"
-msgstr "Sicurezza"
-
-#: templates/admin.html:835
-msgid "Port"
-msgstr "Porta"
 
 #: templates/admin.html:838
 msgid "Leave empty or change the security: the standard port of the chosen mode is used (587 STARTTLS, 465 SSL, 25 none)."
@@ -2096,10 +2240,6 @@ msgstr "Nome utente amministratore"
 msgid "Current administrator password"
 msgstr "Password amministratore attuale"
 
-#: templates/admin.html:1223
-msgid "Enter the current administrator password to change the administrator username, password, public URL, trusted proxies or access to /admin."
-msgstr "Inserisci la password amministratore attuale per cambiare nome utente, password, URL pubblico, proxy affidabili o accesso a /admin."
-
 #: templates/admin.html:1226
 msgid "New administrator password"
 msgstr "Nuova password amministratore"
@@ -2418,13 +2558,4 @@ msgstr "È scaduto (i link durano 24 ore), è già stato usato o è stato inviat
 #: templates/reset.html:70
 msgid "Request a new link"
 msgstr "Richiedi un nuovo link"
-
-#~ msgid "Language of all pages and emails. Set by the administrator for everyone."
-#~ msgstr "Lingua di tutte le pagine e delle email. Impostata dall'amministratore per tutti."
-
-#~ msgid "Search language…"
-#~ msgstr "Cerca lingua…"
-
-#~ msgid "Defaults to the configured email language. Clear to use the default."
-#~ msgstr "Usa per default la lingua email configurata. Rimuovi per usare quella predefinita."
 
