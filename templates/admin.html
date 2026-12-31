@@ -825,7 +825,7 @@
             </div>
             <div class="field">
               <label for="smtp_pass">{{ _("SMTP password") }} {% if has_secret.smtp_pass %}<span class="tag">{{ _("saved") }}</span>{% endif %}</label>
-              <input class="input" type="password" id="smtp_pass" name="smtp_pass" maxlength="256"
+              <input class="input{{ ' input--flash' if 'smtp_pass' in highlight_fields }}" type="password" id="smtp_pass" name="smtp_pass" maxlength="256"{{ ' aria-invalid="true"' if 'smtp_pass' in highlight_fields }}
                      autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current value') if has_secret.smtp_pass else _('None') }}">
             </div>
             <div class="field">
@@ -921,7 +921,7 @@
             </div>
             <div class="field">
               <label for="lldap_admin_password">{{ _("Technical account password") }} {% if has_secret.lldap_admin_password %}<span class="tag">{{ _("saved") }}</span>{% endif %}</label>
-              <input class="input" type="password" id="lldap_admin_password" name="lldap_admin_password" maxlength="256"
+              <input class="input{{ ' input--flash' if 'lldap_admin_password' in highlight_fields }}" type="password" id="lldap_admin_password" name="lldap_admin_password" maxlength="256"{{ ' aria-invalid="true"' if 'lldap_admin_password' in highlight_fields }}
                      autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current value') if has_secret.lldap_admin_password else _('None') }}">
             </div>
             <div class="field">
@@ -954,7 +954,7 @@
             </div>
             <div class="field">
               <label for="reset_bind_password">{{ _("Service account password") }} {% if has_secret.reset_bind_password %}<span class="tag">{{ _("saved") }}</span>{% endif %}</label>
-              <input class="input" type="password" id="reset_bind_password" name="reset_bind_password" maxlength="256"
+              <input class="input{{ ' input--flash' if 'reset_bind_password' in highlight_fields }}" type="password" id="reset_bind_password" name="reset_bind_password" maxlength="256"{{ ' aria-invalid="true"' if 'reset_bind_password' in highlight_fields }}
                      autocomplete="new-password" placeholder="{{ _('Leave empty to keep the current value') if has_secret.reset_bind_password else _('None') }}">
             </div>
             <div class="field field--wide">
