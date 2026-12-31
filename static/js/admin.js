@@ -277,4 +277,14 @@
     });
     renderChips();
   });
+
+  // Scroll to and focus password field(s) that must be re-typed after endpoint change.
+  document.addEventListener("DOMContentLoaded", function () {
+    var flashed = document.querySelector(".input--flash");
+    if (!flashed) return;
+    setTimeout(function () {
+      try { flashed.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+      try { flashed.focus({ preventScroll: true }); } catch (e) {}
+    }, 50);
+  });
 })();

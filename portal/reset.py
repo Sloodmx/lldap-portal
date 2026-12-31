@@ -10,6 +10,8 @@ from flask import make_response, render_template
 from ldap3.utils.conv import escape_filter_chars
 from ldap3.utils.dn import parse_dn
 
+from i18n import N_
+
 from portal.constants import EMAIL_RE
 from portal.auditlog import audit
 from portal.security import _hash
@@ -24,7 +26,7 @@ _routes_public = LazyModule("portal.routes_public")
 MAX_IDENTIFIER_LEN = 254
 RESET_TOKEN_RE = re.compile(r"[a-zA-Z0-9_-]{8,128}")
 RESET_TTL_SECONDS = 24 * 3600
-RESET_PUBLIC_ERROR = "The password reset service is temporarily unavailable."
+RESET_PUBLIC_ERROR = N_("The password reset service is temporarily unavailable.")
 
 _reset_cooldowns: dict[str, float] = {}
 _reset_cooldowns_lock = threading.Lock()

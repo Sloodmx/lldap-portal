@@ -352,6 +352,14 @@ bandit -q -ll -r app.py portal entrypoint.py i18n.py
 pip-audit -r requirements.txt --strict
 ```
 
+After changing a translated string, refresh the catalogs (`_l` marks lazy strings; wrap
+strings translated later through a variable in `N_()` so they are extracted):
+
+```bash
+pybabel extract --no-wrap -F babel.cfg -k _l -o translations/messages.pot .
+pybabel update --no-wrap -N -i translations/messages.pot -d translations
+```
+
 CI runs on pushes to `main` and `dev`, on `v*` tags and on pull requests (not every branch push): tests on Python 3.12 and 3.15, Bandit and pip-audit, with the development tools pinned in `requirements-dev.txt`. The image workflow builds and scans pull requests without publishing; after CI succeeds on `main`, `dev` or a `v*` tag (and for the weekly schedule or a manual dispatch on the default branch) it scans the image with Trivy and publishes `ghcr.io/sloodmx/lldap-portal` (`latest` from `main`, `dev` from `dev`, version tags from `v*`). The repository Trivy scan also gates HIGH/CRITICAL secrets and misconfigurations. Dependabot proposes updates for Python packages, the base image and the workflow actions every week.
 
 Project layout:
