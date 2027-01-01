@@ -92,19 +92,17 @@ def test_invite_form_and_verify_show_side_panel_without_leaking_service_url(app_
 
 
 def test_invite_shows_groups_without_service_links_on_panel_and_done(app_module, monkeypatch):
-    import portal.directory as directory
-
     g_labeled = "22222222-2222-2222-2222-222222222222"
     g_bare = "33333333-3333-3333-3333-333333333333"
     storage.set_group_meta(G_MEDIA, "Media", [
         {"label": "Immich", "url": "https://immich.internal.example.org"},
     ])
     storage.set_group_meta(g_labeled, "Notes App", [])
-    monkeypatch.setattr(directory, "lldap_list_groups", lambda include_reserved=False: [
-        {"id": 10, "name": "media", "uuid": G_MEDIA},
-        {"id": 11, "name": "notes", "uuid": g_labeled},
-        {"id": 12, "name": "opencloud", "uuid": g_bare},
-    ])
+    storage.write_groups_snapshot({
+        G_MEDIA: {"name": "media", "members": []},
+        g_labeled: {"name": "notes", "members": []},
+        g_bare: {"name": "opencloud", "members": []},
+    })
     _inv_id, code = storage.create_invite([G_MEDIA, g_labeled, g_bare], 1, 7, "All")
 
     client = app_module.app.test_client()

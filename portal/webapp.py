@@ -21,9 +21,20 @@ app = Flask("app", root_path=os.path.dirname(os.path.dirname(os.path.abspath(__f
 babel = Babel(app, locale_selector=get_lang)
 
 
+def _asset_url(rel_path: str) -> str:
+    """Return /static/<rel_path> with an mtime ?v= query string for cache busting."""
+    clean = rel_path.lstrip("/")
+    full = os.path.join(app.root_path, "static", clean)
+    try:
+        ver = int(os.path.getmtime(full))
+    except OSError:
+        return f"/static/{clean}"
+    return f"/static/{clean}?v={ver}"
+
+
 @app.context_processor
 def _inject_ui():
-    return {"lang": get_lang(), "logo_url": _conf.LOGO_URL}
+    return {"lang": get_lang(), "logo_url": _conf.LOGO_URL, "asset_url": _asset_url}
 
 
 _proxy_fix = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1)

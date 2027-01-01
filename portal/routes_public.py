@@ -126,14 +126,16 @@ def _service_entries(apps: list) -> list:
             label = (gmeta.get("label") or "").strip()
             if not label:
                 if lldap_names is None:
-                    from portal.directory import lldap_list_groups
+                    from portal.storage import read_groups_snapshot
                     try:
-                        lldap_names = {
-                            (g.get("uuid") or "").lower(): (g.get("name") or "").strip()
-                            for g in lldap_list_groups() if g.get("uuid")
-                        }
-                    except Exception:
-                        lldap_names = {}
+                        snap = read_groups_snapshot() or {}
+                    except DataDirError:
+                        snap = {}
+                    lldap_names = {
+                        str(gu).strip().lower(): str((entry or {}).get("name") or "").strip()
+                        for gu, entry in snap.items()
+                        if isinstance(entry, dict)
+                    }
                 label = lldap_names.get(key, "")
             if label and label.lower() not in seen_labels:
                 seen_labels.add(label.lower())

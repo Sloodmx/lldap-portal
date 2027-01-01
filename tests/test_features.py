@@ -146,7 +146,8 @@ def test_audit_viewer_filters(app_module, admin):
     page = admin.get("/admin/audit?ip=203.0.113.77", environ_base=LOCAL).data.decode()
     assert "mallory" in page and "198.51.100.3" not in page.split("<tbody>")[1]
     page = admin.get("/admin/audit?q=<script>", environ_base=LOCAL).data.decode()
-    assert "<script>" not in page.replace('<script src="/static/js/admin.js" defer></script>', "")
+    import re
+    assert "<script>" not in re.sub(r'<script src="/static/js/admin\.js(?:\?v=\d+)?" defer></script>', "", page)
 
 
 def test_admin_pages_render(admin):
