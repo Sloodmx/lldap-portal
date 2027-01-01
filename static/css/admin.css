@@ -341,7 +341,9 @@ select.input {
    (on small screens it becomes a bottom sheet instead, see below). */
 @media (min-width: 821px) {
   .panel--flush:has(details.menu[open]),
-  .table-wrap:has(details.menu[open]) { overflow: visible; }
+  .table-wrap:has(details.menu[open]),
+  .table-wrap:has(.stub-more-wrap:hover),
+  .table-wrap:has(.stub-more-wrap:focus-within) { overflow: visible; }
 }
 .table { width: 100%; border-collapse: collapse; font-size: .97rem; }
 .table th {
@@ -947,11 +949,65 @@ h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font
 .stub-pills {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: .35rem;
 }
 .tag--more {
-  opacity: .75;
+  opacity: .85;
   border-style: dashed;
+}
+.stub-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.tag--more-btn {
+  margin-left: 0;
+  cursor: pointer;
+  color: var(--text);
+  background: rgba(255,255,255,.04);
+  font-family: inherit;
+  font-size: .78rem;
+}
+.tag--more-btn:hover,
+.tag--more-btn:focus-visible {
+  opacity: 1;
+  border-color: #6b6b7a;
+  background: rgba(255,255,255,.09);
+}
+.stub-tooltip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 7px);
+  background: #101013;
+  border: 1px solid #3c3c47;
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: .78rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity .12s ease, transform .12s ease;
+  z-index: 20;
+}
+.stub-more-wrap:hover .stub-tooltip,
+.stub-more-wrap:focus-within .stub-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+.stub-pills.is-expanded .stub-tooltip {
+  display: none;
+}
+.stub-tooltip-label {
+  display: block;
+  color: var(--faint);
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-bottom: 2px;
 }
 .stub-picker-box {
   margin-bottom: 1rem;

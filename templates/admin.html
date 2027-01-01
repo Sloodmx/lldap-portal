@@ -745,12 +745,29 @@
               </td>
               <td>
                 {% if s.group_names %}
-                <div class="stub-pills">
+                {% set hidden_groups = s.group_names[3:] %}
+                <div class="stub-pills" data-stub-pills>
                   {% for gname in s.group_names[:3] %}
                   <span class="tag mono">{{ gname }}</span>
                   {% endfor %}
-                  {% if s.group_names|length > 3 %}
-                  <span class="tag tag--more">+{{ s.group_names|length - 3 }}</span>
+                  {% if hidden_groups %}
+                  {% for gname in hidden_groups %}
+                  <span class="tag mono" data-stub-extra hidden>{{ gname }}</span>
+                  {% endfor %}
+                  <span class="stub-more-wrap">
+                    <button type="button"
+                            class="tag tag--more tag--more-btn"
+                            data-stub-more
+                            data-more-label="+{{ _('%(n)s more', n=hidden_groups|length) }}"
+                            data-less-label="{{ _('Show less') }}"
+                            aria-expanded="false"
+                            aria-label="{{ _('Show %(n)s more groups: %(names)s', n=hidden_groups|length, names=hidden_groups|join(', ')) }}"
+                            title="{{ hidden_groups|join(', ') }}">+{{ _('%(n)s more', n=hidden_groups|length) }}</button>
+                    <span class="stub-tooltip" role="tooltip">
+                      <span class="stub-tooltip-label">{{ _("Also includes") }}</span>
+                      <span class="mono">{{ hidden_groups|join(', ') }}</span>
+                    </span>
+                  </span>
                   {% endif %}
                 </div>
                 {% else %}-{% endif %}

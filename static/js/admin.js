@@ -365,6 +365,20 @@
     });
   });
 
+  // Expandable "+N more" pill on Stub groups landing table.
+  document.querySelectorAll("[data-stub-pills]").forEach(function (pills) {
+    var btn = pills.querySelector("[data-stub-more]");
+    if (!btn) return;
+    var extras = Array.prototype.slice.call(pills.querySelectorAll("[data-stub-extra]"));
+    btn.addEventListener("click", function () {
+      var expanded = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+      pills.classList.toggle("is-expanded", expanded);
+      extras.forEach(function (el) { el.hidden = !expanded; });
+      btn.textContent = expanded ? btn.getAttribute("data-less-label") : btn.getAttribute("data-more-label");
+    });
+  });
+
   // Two-card Add + Assigned tables on stub group detail page.
   document.querySelectorAll("[data-stub-table]").forEach(function (panel) {
     var kind = panel.getAttribute("data-stub-table");
