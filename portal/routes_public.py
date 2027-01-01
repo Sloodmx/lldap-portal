@@ -88,15 +88,70 @@ def _service_links(apps: list) -> list:
     return out
 
 
+def _service_entries(apps: list) -> list:
+    """All granted services/groups in one flat list (with optional url and info_url)."""
+    from portal.storage import all_group_meta
+    from portal.stub_groups import expand_group_refs
+    real_apps, _stub_ids = expand_group_refs(apps)
+    try:
+        meta = all_group_meta()
+    except DataDirError as e:
+        logging.getLogger("app").warning("group metadata unavailable: %s", e)
+        meta = {}
+    keys = _group_uuids(real_apps)
+    lldap_names = None
+    seen_urls = set()
+    seen_labels = set()
+    out = []
+    for key in keys:
+        gmeta = meta.get(key) or {}
+        glinks = [
+            l for l in (gmeta.get("links") or [])
+            if (l.get("url") or "").startswith("https://")
+        ]
+        if glinks:
+            for link in glinks:
+                url = link["url"]
+                if url in seen_urls:
+                    continue
+                seen_urls.add(url)
+                label = (link.get("label") or "").strip()
+                info_url = (link.get("info_url") or "").strip()
+                if not info_url.startswith("https://"):
+                    info_url = ""
+                if label:
+                    seen_labels.add(label.lower())
+                out.append({"label": label, "url": url, "info_url": info_url})
+        else:
+            label = (gmeta.get("label") or "").strip()
+            if not label:
+                if lldap_names is None:
+                    from portal.directory import lldap_list_groups
+                    try:
+                        lldap_names = {
+                            (g.get("uuid") or "").lower(): (g.get("name") or "").strip()
+                            for g in lldap_list_groups() if g.get("uuid")
+                        }
+                    except Exception:
+                        lldap_names = {}
+                label = lldap_names.get(key, "")
+            if label and label.lower() not in seen_labels:
+                seen_labels.add(label.lower())
+                out.append({"label": label, "url": "", "info_url": ""})
+    if not out and _conf.SERVICE_URL:
+        out.append({"label": _conf.SERVICE_LABEL, "url": _conf.SERVICE_URL, "info_url": ""})
+    return out
+
+
 def _service_preview(apps: list) -> list:
     """Service labels and optional public 'Learn more' URLs (never private URLs)."""
     items = []
     seen = set()
-    for link in _service_links(apps):
-        label = (link.get("label") or "").strip()
+    for entry in _service_entries(apps):
+        label = (entry.get("label") or "").strip()
         if not label:
             continue
-        info_url = (link.get("info_url") or "").strip()
+        info_url = (entry.get("info_url") or "").strip()
         if not info_url.startswith("https://"):
             info_url = ""
         key = (label.lower(), info_url)
@@ -432,11 +487,13 @@ def verify_code():
               apps=",".join(s["apps"]), invite=s["invite_id"],
               name=s.get("invite_name") or None)
         service_links = _service_links(s["apps"])
+        done_items = _service_entries(s["apps"])
         if _conf.WELCOME_EMAIL and s.get("email") and (service_links or _conf.LOGIN_URL):
             tasks.spawn(_send_welcome_safe, s["email"], s["username"],
                         service_links, _conf.LOGIN_URL, s.get("lang") or None)
         resp = _invite_page("done", username=s["username"],
-                            service_links=service_links)
+                            service_links=service_links,
+                            done_items=done_items)
         resp.delete_cookie(SIGNUP_COOKIE, path="/")
         return resp
     if result == "busy":

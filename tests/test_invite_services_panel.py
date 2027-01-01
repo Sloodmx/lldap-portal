@@ -89,3 +89,46 @@ def test_invite_form_and_verify_show_side_panel_without_leaking_service_url(app_
     assert "svc-side" not in done_html
     assert "Open Immich" in done_html
     assert "https://immich.internal.example.org" in done_html
+
+
+def test_invite_shows_groups_without_service_links_on_panel_and_done(app_module, monkeypatch):
+    import portal.directory as directory
+
+    g_labeled = "22222222-2222-2222-2222-222222222222"
+    g_bare = "33333333-3333-3333-3333-333333333333"
+    storage.set_group_meta(G_MEDIA, "Media", [
+        {"label": "Immich", "url": "https://immich.internal.example.org"},
+    ])
+    storage.set_group_meta(g_labeled, "Notes App", [])
+    monkeypatch.setattr(directory, "lldap_list_groups", lambda include_reserved=False: [
+        {"id": 10, "name": "media", "uuid": G_MEDIA},
+        {"id": 11, "name": "notes", "uuid": g_labeled},
+        {"id": 12, "name": "opencloud", "uuid": g_bare},
+    ])
+    _inv_id, code = storage.create_invite([G_MEDIA, g_labeled, g_bare], 1, 7, "All")
+
+    client = app_module.app.test_client()
+    resp = client.get(f"/invite/{code}", environ_base=LOCAL)
+    assert resp.status_code == 200
+    html = resp.data.decode()
+    assert "Immich" in html
+    assert "Notes App" in html
+    assert "opencloud" in html
+    assert "immich.internal.example.org" not in html
+
+    done_items = routes_public._service_entries([G_MEDIA, g_labeled, g_bare])
+    with app_module.app.test_request_context("/verify"):
+        done_html = render_template(
+            "invite.html",
+            app_name="Portal",
+            state="done",
+            username="alice",
+            service_links=routes_public._service_links([G_MEDIA, g_labeled, g_bare]),
+            done_items=done_items,
+            login_url="",
+            lang="en",
+        )
+    assert "svc-side" not in done_html
+    assert "Open Immich" in done_html
+    assert 'aria-disabled="true">Notes App</span>' in done_html
+    assert 'aria-disabled="true">opencloud</span>' in done_html

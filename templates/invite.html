@@ -132,7 +132,15 @@
           <h2>{{ _("You're all set") }}</h2>
           <p class="body-text">{{ _("Your account has been created. Sign in with this username and the password you chose:") }}</p>
           <p class="username-chip">{{ username }}</p>
-          {% if service_links %}
+          {% if done_items %}
+            {% for item in done_items %}
+              {% if item.url %}
+              <a class="jelly-btn" href="{{ item.url }}">{% if item.label %}{{ _("Open %(name)s", name=item.label) }}{% elif done_items|length == 1 %}{{ _("Continue") }}{% else %}{{ item.url }}{% endif %}</a>
+              {% else %}
+              <span class="jelly-btn jelly-btn--disabled" aria-disabled="true">{{ item.label }}</span>
+              {% endif %}
+            {% endfor %}
+          {% elif service_links %}
             {% for link in service_links %}
             <a class="jelly-btn" href="{{ link.url }}">{% if link.label %}{{ _("Open %(name)s", name=link.label) }}{% elif service_links|length == 1 %}{{ _("Continue") }}{% else %}{{ link.url }}{% endif %}</a>
             {% endfor %}
