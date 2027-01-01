@@ -546,30 +546,36 @@
 
         <section class="group">
           <h2 class="panel-title">{{ _("Service links (optional)") }}</h2>
-          <p class="hint">{{ _("Buttons shown to guests on the confirmation screen after they sign up with this group (e.g. Jellyfin, BookOrbit).") }}</p>
+          <p class="hint">{{ _("Service URLs are shown on the confirmation screen after signup. Learn more URLs (optional) are shown before signup in the invitation side panel so guests can see what each service is.") }}</p>
           <div class="roles">
-            <div class="roles-head" aria-hidden="true"><span>{{ _("Button label") }}</span><span>{{ _("URL") }}</span><span class="sr-only">{{ _("Actions") }}</span></div>
+            <div class="roles-head roles-head--links" aria-hidden="true"><span>{{ _("Button label") }}</span><span>{{ _("Service URL") }}</span><span>{{ _("Learn more URL (optional)") }}</span><span class="sr-only">{{ _("Actions") }}</span></div>
             {% for link in group.links %}
-            <div class="role-row">
+            <div class="role-row role-row--links">
               <label class="sr-only" for="link_label_{{ loop.index }}">{{ _("Button label") }}</label>
               <input class="input" type="text" id="link_label_{{ loop.index }}" name="link_label" maxlength="40"
                      value="{{ link.label }}" placeholder="{{ _('e.g. Jellyfin') }}">
-              <label class="sr-only" for="link_url_{{ loop.index }}">{{ _("URL") }}</label>
+              <label class="sr-only" for="link_url_{{ loop.index }}">{{ _("Service URL") }}</label>
               <input class="input mono" type="url" id="link_url_{{ loop.index }}" name="link_url" maxlength="200"
                      value="{{ link.url }}" placeholder="https://jellyfin.example.com">
+              <label class="sr-only" for="link_info_url_{{ loop.index }}">{{ _("Learn more URL (optional)") }}</label>
+              <input class="input mono" type="url" id="link_info_url_{{ loop.index }}" name="link_info_url" maxlength="200"
+                     value="{{ link.info_url or '' }}" placeholder="https://jellyfin.org">
               <button type="button" class="btn btn--danger btn--small role-remove" data-remove-role
                       aria-label="{{ _('Remove link') }}" title="{{ _('Remove link') }}">×</button>
             </div>
             {% else %}
             <p class="empty empty--inline">{{ _("No service links configured for this group yet.") }}</p>
             {% endfor %}
-            <div class="role-row role-row--new">
+            <div class="role-row role-row--links role-row--new">
               <label class="sr-only" for="link_new_label">{{ _("Button label") }}</label>
               <input class="input" type="text" id="link_new_label" name="link_label" maxlength="40"
                      placeholder="{{ _('New link, e.g. Jellyfin') }}">
-              <label class="sr-only" for="link_new_url">{{ _("URL") }}</label>
+              <label class="sr-only" for="link_new_url">{{ _("Service URL") }}</label>
               <input class="input mono" type="url" id="link_new_url" name="link_url" maxlength="200"
                      placeholder="https://jellyfin.example.com">
+              <label class="sr-only" for="link_new_info_url">{{ _("Learn more URL (optional)") }}</label>
+              <input class="input mono" type="url" id="link_new_info_url" name="link_info_url" maxlength="200"
+                     placeholder="https://jellyfin.org">
               <button type="button" class="btn btn--ghost btn--small role-add" data-add-role
                       data-remove-label="{{ _('Remove link') }}"
                       aria-label="{{ _('Add link') }}" title="{{ _('Add link') }}">+</button>

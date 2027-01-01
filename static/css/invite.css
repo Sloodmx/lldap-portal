@@ -256,3 +256,121 @@ select.jelly-input { appearance: none; }
   max-width: 220px;
   height: auto;
 }
+
+/* ---------- Invite flow: included services side panel ---------- */
+
+.page-wrapper--invite-split {
+  max-width: 52.5rem;
+}
+
+.invite-split {
+  display: grid;
+  grid-template-columns: minmax(17.5rem, 19.5rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  width: 100%;
+}
+
+.svc-side {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+}
+
+.svc-side h2 {
+  margin: 0 0 .35rem;
+  font-size: .8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--text);
+}
+
+.svc-side-intro {
+  margin: 0 0 .9rem;
+  font-size: .85rem;
+  color: var(--text-muted);
+}
+
+.svc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .5rem;
+}
+
+.svc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .6rem .7rem;
+  border-radius: .55rem;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid var(--border);
+}
+
+.svc-item-left {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+}
+
+.svc-check {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: rgba(200, 30, 36, .16);
+  color: var(--accent-bright);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .68rem;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.svc-name {
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.svc-discover {
+  flex: 0 0 auto;
+  font-size: .74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .15rem .5rem;
+  white-space: nowrap;
+  transition: color .12s ease, border-color .12s ease;
+}
+
+.svc-discover:hover,
+.svc-discover:focus-visible {
+  color: var(--text);
+  border-color: var(--accent-bright);
+}
+
+.svc-side-foot {
+  margin: .9rem 0 0;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border);
+  font-size: .78rem;
+  color: #8c8c8c;
+}
+
+@media (max-width: 740px) {
+  .invite-split {
+    grid-template-columns: 1fr;
+  }
+}
