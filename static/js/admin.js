@@ -442,8 +442,11 @@
 
     function applyPickerFilter() {
       var q = pickerFilter ? pickerFilter.value.trim().toLowerCase() : "";
+      var pickerScroll = panel.querySelector("[data-picker-scroll]");
+      var pickerHint = panel.querySelector("[data-picker-hint]");
       var totalAvail = 0;
       var visibleAvail = 0;
+      var anyChecked = false;
       pickerRows.forEach(function (pr) {
         var id = pr.getAttribute("data-id");
         if (isIdAssigned(id)) {
@@ -451,17 +454,23 @@
           return;
         }
         totalAvail++;
-        var hay = pr.getAttribute("data-search") || "";
-        var hide = q !== "" && hay.indexOf(q) === -1;
+        var pcb = pr.querySelector("[data-picker-check]");
+        var checked = Boolean(pcb && pcb.checked);
+        if (checked) anyChecked = true;
+        var prefix = pr.getAttribute("data-prefix") || "";
+        var hide = !(checked || (q !== "" && prefix.indexOf(q) === 0));
         pr.hidden = hide;
         if (!hide) visibleAvail++;
       });
       if (availCountEl) availCountEl.textContent = String(totalAvail);
+      var showBox = totalAvail === 0 || q !== "" || anyChecked;
+      if (pickerScroll) pickerScroll.hidden = !showBox;
+      if (pickerHint) pickerHint.hidden = showBox;
       if (emptyEl) {
         if (totalAvail === 0) {
           emptyEl.textContent = emptyEl.getAttribute("data-empty-all") || "";
           emptyEl.hidden = false;
-        } else if (visibleAvail === 0) {
+        } else if (showBox && visibleAvail === 0) {
           emptyEl.textContent = emptyEl.getAttribute("data-empty-filter") || "";
           emptyEl.hidden = false;
         } else {
@@ -514,6 +523,7 @@
           var row = rows.find(function (r) { return r.getAttribute("data-id") === id; });
           if (row) setAssigned(row, id, true);
         });
+        if (pickerFilter) pickerFilter.value = "";
         applyFilter();
         applyPickerFilter();
         updateCounts();

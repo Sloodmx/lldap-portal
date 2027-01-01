@@ -884,10 +884,11 @@
               <h2 class="panel-title">{{ _("Add users") }} (<span data-avail-count>{{ member_rows|rejectattr('assigned')|list|length }}</span>)</h2>
               <button type="button" class="btn btn--primary btn--small" data-add-selected hidden>{{ _("Add selected") }}</button>
             </div>
-            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Search users not yet in this stub group…') }}" autocomplete="off" spellcheck="false">
-            <div class="stub-picker-scroll">
+            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Type the start of a username to add…') }}" autocomplete="off" spellcheck="false">
+            <p class="hint stub-picker-hint" data-picker-hint>{{ _("Start typing (at least 1 character) to search unassigned users. Matches starting characters only.") }}</p>
+            <div class="stub-picker-scroll" data-picker-scroll hidden>
               {% for m in member_rows %}
-              <label class="choice" data-picker-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if m.assigned %} hidden{% endif %}>
+              <label class="choice" data-picker-row data-id="{{ m.uuid }}" data-prefix="{{ m.username|lower }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}" hidden>
                 <input type="checkbox" data-picker-check value="{{ m.uuid }}">
                 <span class="mono">{{ m.username }}</span>
                 {% if m.email %}<span class="hint">({{ m.email }})</span>{% endif %}
@@ -920,7 +921,7 @@
                   {% for m in member_rows %}
                   <tr data-item-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if not m.assigned %} hidden{% endif %}>
                     <td><input type="checkbox" data-row-select></td>
-                    <td class="mono">{{ m.username }}</td>
+                    <td><a class="entity-link mono" href="{{ url_for('admin_account_detail', user_uuid=m.uuid) }}">{{ m.username }}</a></td>
                     <td>{{ m.email or "-" }}</td>
                     <td><span class="tag">{{ _("Invited") if m.source == "invited" else _("LLDAP") }}</span></td>
                     <td class="actions">
@@ -947,10 +948,11 @@
               <h2 class="panel-title">{{ _("Add groups") }} (<span data-avail-count>{{ group_rows|rejectattr('assigned')|list|length }}</span>)</h2>
               <button type="button" class="btn btn--primary btn--small" data-add-selected hidden>{{ _("Add selected") }}</button>
             </div>
-            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Search LLDAP groups not yet in this stub group…') }}" autocomplete="off" spellcheck="false">
-            <div class="stub-picker-scroll">
+            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Type the start of a group name to add…') }}" autocomplete="off" spellcheck="false">
+            <p class="hint stub-picker-hint" data-picker-hint>{{ _("Start typing (at least 1 character) to search unassigned groups. Matches starting characters only.") }}</p>
+            <div class="stub-picker-scroll" data-picker-scroll hidden>
               {% for g in group_rows %}
-              <label class="choice" data-picker-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if g.assigned %} hidden{% endif %}>
+              <label class="choice" data-picker-row data-id="{{ g.uuid }}" data-prefix="{{ g.name|lower }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}" hidden>
                 <input type="checkbox" data-picker-check value="{{ g.uuid }}">
                 <span class="mono">{{ g.name }}</span>
                 {% if g.label and g.label != g.name %}<span class="hint">({{ g.label }})</span>{% endif %}
@@ -984,7 +986,7 @@
                   {% for g in group_rows %}
                   <tr data-item-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if not g.assigned %} hidden{% endif %}>
                     <td><input type="checkbox" data-row-select></td>
-                    <td class="mono">{{ g.name }}</td>
+                    <td><a class="entity-link mono" href="{{ url_for('admin_group_detail', group_uuid=g.uuid) }}">{{ g.name }}</a></td>
                     <td>{{ g.label }}</td>
                     <td><span class="tag">{{ g.member_count }}</span></td>
                     <td class="hint">{{ g.links|join(', ') or "-" }}</td>
