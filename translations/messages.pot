@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2027-01-01 17:53+0100\n"
+"POT-Creation-Date: 2027-01-01 18:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -240,7 +240,7 @@ msgid ""
 "If you receive this message, the SMTP settings are correct."
 msgstr ""
 
-#: portal/mail.py:250 templates/admin.html:1191 templates/admin.html:1586
+#: portal/mail.py:250 templates/admin.html:1195 templates/admin.html:1590
 #: templates/forgot.html:6
 msgid "Password reset"
 msgstr ""
@@ -383,15 +383,15 @@ msgstr ""
 msgid "[%(app)s] Your account is ready"
 msgstr ""
 
-#: portal/mail.py:503 templates/admin.html:1409
+#: portal/mail.py:503 templates/admin.html:1413
 msgid "New access granted"
 msgstr ""
 
-#: portal/mail.py:513 templates/admin.html:1433
+#: portal/mail.py:513 templates/admin.html:1437
 msgid "Access removed"
 msgstr ""
 
-#: portal/mail.py:527 templates/admin.html:1457
+#: portal/mail.py:527 templates/admin.html:1461
 msgid "Services added"
 msgstr ""
 
@@ -405,11 +405,11 @@ msgstr ""
 msgid "renamed from %(old)s"
 msgstr ""
 
-#: portal/mail.py:564 templates/admin.html:1481
+#: portal/mail.py:564 templates/admin.html:1485
 msgid "Services updated"
 msgstr ""
 
-#: portal/mail.py:577 templates/admin.html:1505
+#: portal/mail.py:577 templates/admin.html:1509
 msgid "Services removed"
 msgstr ""
 
@@ -586,7 +586,7 @@ msgstr ""
 msgid "This display name is already used by another role."
 msgstr ""
 
-#: portal/routes_admin.py:118 templates/admin.html:1688
+#: portal/routes_admin.py:118 templates/admin.html:1692
 msgid ""
 "Enter the current administrator password to change the administrator "
 "username, password, public URL, trusted proxies or access to /admin."
@@ -628,9 +628,9 @@ msgid ""
 "fix its permissions, then restart the container."
 msgstr ""
 
-#: portal/routes_admin.py:468 templates/admin.html:1309
-#: templates/admin.html:1568 templates/admin.html:1606
-#: templates/admin.html:1663
+#: portal/routes_admin.py:468 templates/admin.html:1313
+#: templates/admin.html:1572 templates/admin.html:1610
+#: templates/admin.html:1667
 msgid "None"
 msgstr ""
 
@@ -642,11 +642,11 @@ msgstr ""
 msgid "(empty)"
 msgstr ""
 
-#: portal/routes_admin.py:471 templates/admin.html:1295
+#: portal/routes_admin.py:471 templates/admin.html:1299
 msgid "Port"
 msgstr ""
 
-#: portal/routes_admin.py:472 templates/admin.html:1287
+#: portal/routes_admin.py:472 templates/admin.html:1291
 msgid "Security"
 msgstr ""
 
@@ -730,10 +730,10 @@ msgstr ""
 #: portal/routes_admin.py:1091 portal/routes_admin.py:1106
 #: portal/routes_admin.py:1389 portal/routes_admin.py:1458
 #: portal/routes_admin.py:1565 portal/routes_admin.py:1613
-#: portal/routes_admin.py:1784 portal/routes_admin.py:1947
-#: portal/routes_admin.py:1982 portal/routes_admin.py:2022
-#: portal/routes_admin.py:2067 portal/routes_admin.py:2101
-#: portal/routes_admin.py:2124 portal/routes_public.py:154
+#: portal/routes_admin.py:1784 portal/routes_admin.py:1948
+#: portal/routes_admin.py:1983 portal/routes_admin.py:2023
+#: portal/routes_admin.py:2068 portal/routes_admin.py:2102
+#: portal/routes_admin.py:2125 portal/routes_public.py:154
 #: portal/routes_public.py:205 portal/routes_public.py:261
 #: portal/routes_public.py:348 portal/routes_public.py:436
 #: portal/routes_public.py:481
@@ -894,9 +894,9 @@ msgstr ""
 
 #: portal/routes_admin.py:1120 portal/routes_admin.py:1396
 #: portal/routes_admin.py:1513 portal/routes_admin.py:1592
-#: portal/routes_admin.py:1629 portal/routes_admin.py:1999
-#: portal/routes_admin.py:2037 portal/routes_admin.py:2078
-#: portal/routes_admin.py:2106
+#: portal/routes_admin.py:1629 portal/routes_admin.py:2000
+#: portal/routes_admin.py:2038 portal/routes_admin.py:2079
+#: portal/routes_admin.py:2107
 msgid "LLDAP could not be reached. Try again in a few moments."
 msgstr ""
 
@@ -958,39 +958,39 @@ msgstr ""
 msgid "deleted in LLDAP"
 msgstr ""
 
-#: portal/routes_admin.py:1932 portal/routes_admin.py:1971
+#: portal/routes_admin.py:1933 portal/routes_admin.py:1972
 msgid "Stub group created."
 msgstr ""
 
-#: portal/routes_admin.py:1933
+#: portal/routes_admin.py:1934
 msgid "Stub group deleted."
 msgstr ""
 
-#: portal/routes_admin.py:1934
+#: portal/routes_admin.py:1935
 msgid "Pending sync retried."
 msgstr ""
 
-#: portal/routes_admin.py:1935
+#: portal/routes_admin.py:1936
 msgid "Pending sync dismissed."
 msgstr ""
 
-#: portal/routes_admin.py:1972
+#: portal/routes_admin.py:1973
 msgid "Stub group saved and synced to LLDAP."
 msgstr ""
 
-#: portal/routes_admin.py:2054
+#: portal/routes_admin.py:2055
 #, python-format
 msgid "Saved, but %(n)s LLDAP update(s) failed and were queued for retry."
 msgstr ""
 
-#: portal/routes_admin.py:2088
+#: portal/routes_admin.py:2089
 #, python-format
 msgid ""
 "Deleted stub group, but %(n)s LLDAP removal(s) failed and were queued for"
 " retry."
 msgstr ""
 
-#: portal/routes_admin.py:2111
+#: portal/routes_admin.py:2112
 #, python-format
 msgid ""
 "Retried: %(applied)s applied, %(dropped)s resolved, %(failed)s still "
@@ -1110,7 +1110,7 @@ msgstr ""
 msgid "%(hint)s [detail: %(error)s]"
 msgstr ""
 
-#: portal/settings.py:656 templates/admin.html:1258 templates/admin.html:1261
+#: portal/settings.py:656 templates/admin.html:1262 templates/admin.html:1265
 msgid "Public URL"
 msgstr ""
 
@@ -1126,7 +1126,7 @@ msgstr ""
 msgid "LLDAP API (GraphQL)"
 msgstr ""
 
-#: portal/settings.py:662 templates/admin.html:40 templates/admin.html:1694
+#: portal/settings.py:662 templates/admin.html:40 templates/admin.html:1698
 msgid "Administrator password"
 msgstr ""
 
@@ -1243,12 +1243,12 @@ msgstr ""
 msgid "Stub groups"
 msgstr ""
 
-#: templates/admin.html:14 templates/admin.html:89 templates/admin.html:1054
+#: templates/admin.html:14 templates/admin.html:89 templates/admin.html:1058
 msgid "Audit log"
 msgstr ""
 
 #: templates/admin.html:14 templates/admin.html:91 templates/admin.html:115
-#: templates/admin.html:119 templates/admin.html:1160
+#: templates/admin.html:119 templates/admin.html:1164
 msgid "Configuration"
 msgstr ""
 
@@ -1277,7 +1277,7 @@ msgstr ""
 msgid "Username"
 msgstr ""
 
-#: templates/admin.html:43 templates/admin.html:1695
+#: templates/admin.html:43 templates/admin.html:1699
 msgid ""
 "Minimum 10 characters, with an uppercase letter, a digit and a special "
 "character."
@@ -1376,7 +1376,7 @@ msgstr ""
 msgid "Only visible to you, in the list and the audit log."
 msgstr ""
 
-#: templates/admin.html:168 templates/admin.html:1215
+#: templates/admin.html:168 templates/admin.html:1219
 msgid "Email language"
 msgstr ""
 
@@ -1435,7 +1435,7 @@ msgstr ""
 
 #: templates/admin.html:208 templates/admin.html:301 templates/admin.html:480
 #: templates/admin.html:551 templates/admin.html:594 templates/admin.html:736
-#: templates/admin.html:917 templates/admin.html:982
+#: templates/admin.html:917 templates/admin.html:983
 msgid "Actions"
 msgstr ""
 
@@ -1519,7 +1519,7 @@ msgid "No non-built-in groups found in LLDAP yet."
 msgstr ""
 
 #: templates/admin.html:301 templates/admin.html:367 templates/admin.html:594
-#: templates/admin.html:915 templates/admin.html:1189
+#: templates/admin.html:915 templates/admin.html:1193
 msgid "Email"
 msgstr ""
 
@@ -1618,7 +1618,7 @@ msgstr ""
 msgid "Save groups"
 msgstr ""
 
-#: templates/admin.html:429 templates/admin.html:1041
+#: templates/admin.html:429 templates/admin.html:1045
 msgid "Danger zone"
 msgstr ""
 
@@ -1708,7 +1708,7 @@ msgstr ""
 msgid "Group details"
 msgstr ""
 
-#: templates/admin.html:532 templates/admin.html:681 templates/admin.html:1029
+#: templates/admin.html:532 templates/admin.html:681 templates/admin.html:1033
 msgid "Name"
 msgstr ""
 
@@ -1823,7 +1823,7 @@ msgstr ""
 msgid "e.g. Home Users"
 msgstr ""
 
-#: templates/admin.html:686 templates/admin.html:1033
+#: templates/admin.html:686 templates/admin.html:1037
 msgid "Description (optional)"
 msgstr ""
 
@@ -1893,8 +1893,8 @@ msgstr ""
 msgid "Confirm delete stub group"
 msgstr ""
 
-#: templates/admin.html:818 templates/admin.html:938 templates/admin.html:1018
-#: templates/admin.html:1037
+#: templates/admin.html:818 templates/admin.html:938 templates/admin.html:1022
+#: templates/admin.html:1041
 msgid "Preview changes"
 msgstr ""
 
@@ -1938,7 +1938,7 @@ msgstr ""
 msgid "Confirm & apply"
 msgstr ""
 
-#: templates/admin.html:865 templates/admin.html:1779
+#: templates/admin.html:865 templates/admin.html:1783
 msgid "Cancel"
 msgstr ""
 
@@ -1992,11 +1992,11 @@ msgstr ""
 msgid "Select all"
 msgstr ""
 
-#: templates/admin.html:929 templates/admin.html:995
+#: templates/admin.html:929 templates/admin.html:1013
 msgid "Remove"
 msgstr ""
 
-#: templates/admin.html:937 templates/admin.html:1017
+#: templates/admin.html:937 templates/admin.html:1021
 msgid "Changes take effect after previewing and confirming."
 msgstr ""
 
@@ -2034,555 +2034,547 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
-#: templates/admin.html:1002
-msgid "Derived service links"
+#: templates/admin.html:982
+msgid "Learn more"
 msgstr ""
 
-#: templates/admin.html:1003
-msgid "Automatically collected from the real LLDAP groups inside this stub group."
-msgstr ""
-
-#: templates/admin.html:1014
-msgid "No service links derived yet."
-msgstr ""
-
-#: templates/admin.html:1027
+#: templates/admin.html:1031
 msgid "Stub group settings"
 msgstr ""
 
-#: templates/admin.html:1042
+#: templates/admin.html:1046
 msgid ""
 "Deleting this stub group strips its unique real LLDAP groups from its "
 "members (keeping any group still granted by another stub group)."
 msgstr ""
 
-#: templates/admin.html:1043
+#: templates/admin.html:1047
 msgid "Preview & delete stub group"
 msgstr ""
 
-#: templates/admin.html:1055
+#: templates/admin.html:1059
 #, python-format
 msgid "%(n)s matching entries"
 msgstr ""
 
-#: templates/admin.html:1060
+#: templates/admin.html:1064
 msgid "Search"
 msgstr ""
 
-#: templates/admin.html:1062
+#: templates/admin.html:1066
 msgid "Username, invitation, error…"
 msgstr ""
 
-#: templates/admin.html:1065 templates/admin.html:1105
+#: templates/admin.html:1069 templates/admin.html:1109
 msgid "Event"
 msgstr ""
 
-#: templates/admin.html:1067 templates/admin.html:1074
-#: templates/admin.html:1081
+#: templates/admin.html:1071 templates/admin.html:1078
+#: templates/admin.html:1085
 msgid "All"
 msgstr ""
 
-#: templates/admin.html:1072 templates/admin.html:1105
+#: templates/admin.html:1076 templates/admin.html:1109
 msgid "Result"
 msgstr ""
 
-#: templates/admin.html:1079
+#: templates/admin.html:1083
 msgid "Level"
 msgstr ""
 
-#: templates/admin.html:1086 templates/admin.html:1105
+#: templates/admin.html:1090 templates/admin.html:1109
 msgid "IP address"
 msgstr ""
 
-#: templates/admin.html:1090
+#: templates/admin.html:1094
 msgid "Show"
 msgstr ""
 
-#: templates/admin.html:1096
+#: templates/admin.html:1100
 msgid "Filter"
 msgstr ""
 
-#: templates/admin.html:1097
+#: templates/admin.html:1101
 msgid "Reset"
 msgstr ""
 
-#: templates/admin.html:1105
+#: templates/admin.html:1109
 msgid "Time"
 msgstr ""
 
-#: templates/admin.html:1105
+#: templates/admin.html:1109
 msgid "Details"
 msgstr ""
 
-#: templates/admin.html:1112
+#: templates/admin.html:1116
 msgid "Show only this address"
 msgstr ""
 
-#: templates/admin.html:1123
+#: templates/admin.html:1127
 msgid "Pagination"
 msgstr ""
 
-#: templates/admin.html:1126 templates/admin.html:1138
+#: templates/admin.html:1130 templates/admin.html:1142
 msgid "Previous"
 msgstr ""
 
-#: templates/admin.html:1130 templates/admin.html:1142
+#: templates/admin.html:1134 templates/admin.html:1146
 #, python-format
 msgid "Page %(page)s of %(pages)s"
 msgstr ""
 
-#: templates/admin.html:1132 templates/admin.html:1144
+#: templates/admin.html:1136 templates/admin.html:1148
 msgid "Next"
 msgstr ""
 
-#: templates/admin.html:1152
+#: templates/admin.html:1156
 #, python-format
 msgid "The audit log is empty: no event has been recorded in %(path)s yet."
 msgstr ""
 
-#: templates/admin.html:1154
+#: templates/admin.html:1158
 msgid "No entry matches these filters."
 msgstr ""
 
-#: templates/admin.html:1154
+#: templates/admin.html:1158
 msgid "Show everything"
 msgstr ""
 
-#: templates/admin.html:1161
+#: templates/admin.html:1165
 msgid "Configuration status"
 msgstr ""
 
-#: templates/admin.html:1163
+#: templates/admin.html:1167
 msgid "configured"
 msgstr ""
 
-#: templates/admin.html:1163
+#: templates/admin.html:1167
 msgid "to complete"
 msgstr ""
 
-#: templates/admin.html:1171
+#: templates/admin.html:1175
 msgid ""
 "SMTP settings used for this test (the ones actually applied, not "
 "necessarily the form below):"
 msgstr ""
 
-#: templates/admin.html:1175
+#: templates/admin.html:1179
 msgid ""
 "The applied SMTP settings are shown above (host, port, security, user, "
 "sender); no password is written in the logs."
 msgstr ""
 
-#: templates/admin.html:1181 templates/admin.html:1764
+#: templates/admin.html:1185 templates/admin.html:1768
 msgid "Save configuration"
 msgstr ""
 
-#: templates/admin.html:1186
+#: templates/admin.html:1190
 msgid "Configuration sections"
 msgstr ""
 
-#: templates/admin.html:1187
+#: templates/admin.html:1191
 msgid "General"
 msgstr ""
 
-#: templates/admin.html:1188
+#: templates/admin.html:1192
 msgid "Network"
 msgstr ""
 
-#: templates/admin.html:1190
+#: templates/admin.html:1194
 msgid "Directory"
 msgstr ""
 
-#: templates/admin.html:1192
+#: templates/admin.html:1196
 msgid "Anti-bot"
 msgstr ""
 
-#: templates/admin.html:1193
+#: templates/admin.html:1197
 msgid "Admin access"
 msgstr ""
 
-#: templates/admin.html:1194
+#: templates/admin.html:1198
 msgid "Diagnostics"
 msgstr ""
 
-#: templates/admin.html:1199
+#: templates/admin.html:1203
 msgid "Identity"
 msgstr ""
 
-#: templates/admin.html:1202
+#: templates/admin.html:1206
 msgid "Service name"
 msgstr ""
 
-#: templates/admin.html:1206
+#: templates/admin.html:1210
 msgid "App language"
 msgstr ""
 
-#: templates/admin.html:1212
+#: templates/admin.html:1216
 msgid "Language of all portal pages."
 msgstr ""
 
-#: templates/admin.html:1217
+#: templates/admin.html:1221
 msgid "Same as app language"
 msgstr ""
 
-#: templates/admin.html:1222
+#: templates/admin.html:1226
 msgid ""
 "Default language of emails sent by the portal. Can be overridden per "
 "invitation."
 msgstr ""
 
-#: templates/admin.html:1225
+#: templates/admin.html:1229
 msgid "Logo URL"
 msgstr ""
 
-#: templates/admin.html:1228
+#: templates/admin.html:1232
 msgid "Optional. Image shown at the top of the pages. Leave empty for no logo."
 msgstr ""
 
-#: templates/admin.html:1231
+#: templates/admin.html:1235
 msgid "Default link after signup"
 msgstr ""
 
-#: templates/admin.html:1234
+#: templates/admin.html:1238
 msgid ""
 "Button shown once the account is created, when none of the person's "
 "groups has its own link (Groups page). Empty: the sign-in page link is "
 "used, if set."
 msgstr ""
 
-#: templates/admin.html:1237
+#: templates/admin.html:1241
 msgid "Button name"
 msgstr ""
 
-#: templates/admin.html:1239 templates/admin.html:1240
+#: templates/admin.html:1243 templates/admin.html:1244
 msgid "e.g. Media library"
 msgstr ""
 
-#: templates/admin.html:1240
+#: templates/admin.html:1244
 #, python-format
 msgid "Shown as “Open %(name)s”. Empty: “Continue”."
 msgstr ""
 
-#: templates/admin.html:1245
+#: templates/admin.html:1249
 msgid "Colours"
 msgstr ""
 
-#: templates/admin.html:1247
+#: templates/admin.html:1251
 msgid "Accent colour"
 msgstr ""
 
-#: templates/admin.html:1248
+#: templates/admin.html:1252
 msgid "Button outline colour"
 msgstr ""
 
-#: templates/admin.html:1250
+#: templates/admin.html:1254
 msgid ""
 "Colour of buttons, links and focus outlines on all pages and in the "
 "administration."
 msgstr ""
 
-#: templates/admin.html:1256
+#: templates/admin.html:1260
 msgid "Public access"
 msgstr ""
 
-#: templates/admin.html:1262
+#: templates/admin.html:1266
 msgid ""
 "Used to build invitation links. Optional: leave empty for local access "
 "(http://localhost:8080 or http://&lt;ip&gt;:8080); invitation links will "
 "then use the address the visitor used."
 msgstr ""
 
-#: templates/admin.html:1266
+#: templates/admin.html:1270
 msgid "Reverse proxy"
 msgstr ""
 
-#: templates/admin.html:1268
+#: templates/admin.html:1272
 msgid "Trusted proxies (CIDR)"
 msgstr ""
 
-#: templates/admin.html:1271
+#: templates/admin.html:1275
 msgid "Trusted proxies"
 msgstr ""
 
-#: templates/admin.html:1272
+#: templates/admin.html:1276
 msgid ""
 "Networks allowed to report the visitor's real address and HTTPS scheme (X"
 "-Forwarded-Proto, Host) from Cloudflare or a reverse proxy."
 msgstr ""
 
-#: templates/admin.html:1279 templates/admin.html:1282
+#: templates/admin.html:1283 templates/admin.html:1286
 msgid "SMTP server"
 msgstr ""
 
-#: templates/admin.html:1298
+#: templates/admin.html:1302
 msgid ""
 "Leave empty or change the security: the standard port of the chosen mode "
 "is used (587 STARTTLS, 465 SSL, 25 none)."
 msgstr ""
 
-#: templates/admin.html:1301
+#: templates/admin.html:1305
 msgid "SMTP user"
 msgstr ""
 
-#: templates/admin.html:1304
+#: templates/admin.html:1308
 msgid "Leave empty if the server does not require authentication."
 msgstr ""
 
-#: templates/admin.html:1307
+#: templates/admin.html:1311
 msgid "SMTP password"
 msgstr ""
 
-#: templates/admin.html:1307 templates/admin.html:1566
-#: templates/admin.html:1604 templates/admin.html:1661
+#: templates/admin.html:1311 templates/admin.html:1570
+#: templates/admin.html:1608 templates/admin.html:1665
 msgid "saved"
 msgstr ""
 
-#: templates/admin.html:1309 templates/admin.html:1568
-#: templates/admin.html:1606 templates/admin.html:1663
+#: templates/admin.html:1313 templates/admin.html:1572
+#: templates/admin.html:1610 templates/admin.html:1667
 msgid "Leave empty to keep the current value"
 msgstr ""
 
-#: templates/admin.html:1312
+#: templates/admin.html:1316
 msgid "Sender address"
 msgstr ""
 
-#: templates/admin.html:1317
+#: templates/admin.html:1321
 msgid "Timeout (s)"
 msgstr ""
 
-#: templates/admin.html:1323
+#: templates/admin.html:1327
 msgid "Email colours"
 msgstr ""
 
-#: templates/admin.html:1325
+#: templates/admin.html:1329
 msgid "Email accent colour"
 msgstr ""
 
-#: templates/admin.html:1326
+#: templates/admin.html:1330
 msgid "Email background colour"
 msgstr ""
 
-#: templates/admin.html:1327
+#: templates/admin.html:1331
 msgid "Email outer background colour"
 msgstr ""
 
-#: templates/admin.html:1328
+#: templates/admin.html:1332
 msgid "Email text colour"
 msgstr ""
 
-#: templates/admin.html:1332
+#: templates/admin.html:1336
 msgid "Email content"
 msgstr ""
 
-#: templates/admin.html:1333
+#: templates/admin.html:1337
 msgid "Leave a text empty to use the standard wording."
 msgstr ""
 
-#: templates/admin.html:1335
+#: templates/admin.html:1339
 msgid "Verification code email"
 msgstr ""
 
-#: templates/admin.html:1338
+#: templates/admin.html:1342
 msgid "Verification code email: subject"
 msgstr ""
 
-#: templates/admin.html:1343
+#: templates/admin.html:1347
 msgid "Verification code email: text"
 msgstr ""
 
-#: templates/admin.html:1346
+#: templates/admin.html:1350
 #, python-brace-format
 msgid ""
 "Variables: {name} (user), {app} (service name), {code} (verification "
 "code)."
 msgstr ""
 
-#: templates/admin.html:1346
+#: templates/admin.html:1350
 msgid "The code is always shown in the email, the validity sentence is kept."
 msgstr ""
 
-#: templates/admin.html:1351
+#: templates/admin.html:1355
 msgid "Welcome email"
 msgstr ""
 
-#: templates/admin.html:1356
+#: templates/admin.html:1360
 msgid "Send a welcome email after signup"
 msgstr ""
 
-#: templates/admin.html:1357
+#: templates/admin.html:1361
 msgid ""
 "Contains the username and the links to the person's services, never the "
 "password."
 msgstr ""
 
-#: templates/admin.html:1362
+#: templates/admin.html:1366
 msgid "Welcome email: subject"
 msgstr ""
 
-#: templates/admin.html:1367
+#: templates/admin.html:1371
 msgid "Welcome email: text"
 msgstr ""
 
-#: templates/admin.html:1370 templates/admin.html:1402
-#: templates/admin.html:1427 templates/admin.html:1451
-#: templates/admin.html:1475 templates/admin.html:1499
-#: templates/admin.html:1523
+#: templates/admin.html:1374 templates/admin.html:1406
+#: templates/admin.html:1431 templates/admin.html:1455
+#: templates/admin.html:1479 templates/admin.html:1503
+#: templates/admin.html:1527
 #, python-brace-format
 msgid "Variables: {name} (user), {app} (service name)."
 msgstr ""
 
-#: templates/admin.html:1370
+#: templates/admin.html:1374
 msgid "The service buttons and username reminder are always added."
 msgstr ""
 
-#: templates/admin.html:1376
+#: templates/admin.html:1380
 msgid "Access & service change emails"
 msgstr ""
 
-#: templates/admin.html:1381
+#: templates/admin.html:1385
 msgid "Notify users when their groups or service links change"
 msgstr ""
 
-#: templates/admin.html:1382
+#: templates/admin.html:1386
 msgid ""
 "Sends a summary of added, updated, or removed groups and services to all "
 "affected LLDAP users."
 msgstr ""
 
-#: templates/admin.html:1387
+#: templates/admin.html:1391
 msgid "Delay before sending (s)"
 msgstr ""
 
-#: templates/admin.html:1390
+#: templates/admin.html:1394
 msgid ""
 "Changes made within this window are combined into a single email so edits"
 " don't spam users. Set to 0 to send right away."
 msgstr ""
 
-#: templates/admin.html:1394
+#: templates/admin.html:1398
 msgid "Combined email: subject"
 msgstr ""
 
-#: templates/admin.html:1399
+#: templates/admin.html:1403
 msgid "Combined email: text"
 msgstr ""
 
-#: templates/admin.html:1402
+#: templates/admin.html:1406
 msgid "Used when more than one change type is combined into one email."
 msgstr ""
 
-#: templates/admin.html:1402
+#: templates/admin.html:1406
 msgid ""
 "The list of changes, current service buttons, and username reminder are "
 "always added."
 msgstr ""
 
-#: templates/admin.html:1406
+#: templates/admin.html:1410
 msgid "Per-change-type emails"
 msgstr ""
 
-#: templates/admin.html:1407
+#: templates/admin.html:1411
 msgid ""
 "Used when only one type of change happens within the delay window. Turn a"
 " type off to skip notifying users about it."
 msgstr ""
 
-#: templates/admin.html:1409
+#: templates/admin.html:1413
 msgid "When a user is added to a group"
 msgstr ""
 
-#: templates/admin.html:1414
+#: templates/admin.html:1418
 msgid "Notify when added to a group"
 msgstr ""
 
-#: templates/admin.html:1419
+#: templates/admin.html:1423
 msgid "New access granted: subject"
 msgstr ""
 
-#: templates/admin.html:1424
+#: templates/admin.html:1428
 msgid "New access granted: text"
 msgstr ""
 
-#: templates/admin.html:1433
+#: templates/admin.html:1437
 msgid "When a user is removed from a group"
 msgstr ""
 
-#: templates/admin.html:1438
+#: templates/admin.html:1442
 msgid "Notify when removed from a group"
 msgstr ""
 
-#: templates/admin.html:1443
+#: templates/admin.html:1447
 msgid "Access removed: subject"
 msgstr ""
 
-#: templates/admin.html:1448
+#: templates/admin.html:1452
 msgid "Access removed: text"
 msgstr ""
 
-#: templates/admin.html:1457
+#: templates/admin.html:1461
 msgid "When a new link is added to a user's group"
 msgstr ""
 
-#: templates/admin.html:1462
+#: templates/admin.html:1466
 msgid "Notify when a service link is added"
 msgstr ""
 
-#: templates/admin.html:1467
+#: templates/admin.html:1471
 msgid "Services added: subject"
 msgstr ""
 
-#: templates/admin.html:1472
+#: templates/admin.html:1476
 msgid "Services added: text"
 msgstr ""
 
-#: templates/admin.html:1481
+#: templates/admin.html:1485
 msgid "When a service link is renamed or changes URL"
 msgstr ""
 
-#: templates/admin.html:1486
+#: templates/admin.html:1490
 msgid "Notify when a service link is renamed or changes URL"
 msgstr ""
 
-#: templates/admin.html:1491
+#: templates/admin.html:1495
 msgid "Services updated: subject"
 msgstr ""
 
-#: templates/admin.html:1496
+#: templates/admin.html:1500
 msgid "Services updated: text"
 msgstr ""
 
-#: templates/admin.html:1505
+#: templates/admin.html:1509
 msgid "When a link is removed from a user's group"
 msgstr ""
 
-#: templates/admin.html:1510
+#: templates/admin.html:1514
 msgid "Notify when a service link is removed"
 msgstr ""
 
-#: templates/admin.html:1515
+#: templates/admin.html:1519
 msgid "Services removed: subject"
 msgstr ""
 
-#: templates/admin.html:1520
+#: templates/admin.html:1524
 msgid "Services removed: text"
 msgstr ""
 
-#: templates/admin.html:1536
+#: templates/admin.html:1540
 msgid "LLDAP directory"
 msgstr ""
 
-#: templates/admin.html:1539
+#: templates/admin.html:1543
 msgid "LDAP URL"
 msgstr ""
 
-#: templates/admin.html:1544
+#: templates/admin.html:1548
 msgid "Base DN"
 msgstr ""
 
-#: templates/admin.html:1549
+#: templates/admin.html:1553
 msgid "GraphQL URL"
 msgstr ""
 
-#: templates/admin.html:1552
+#: templates/admin.html:1556
 msgid ""
 "LLDAP web interface (HTTP, port 17170 by default), <strong>not</strong> "
 "the LDAP URL. The LDAP API can only read the directory and change a "
@@ -2591,55 +2583,55 @@ msgid ""
 "address as the container sees it (e.g. http://lldap:17170 in Docker)."
 msgstr ""
 
-#: templates/admin.html:1555
+#: templates/admin.html:1559
 msgid "LLDAP public URL (optional)"
 msgstr ""
 
-#: templates/admin.html:1558
+#: templates/admin.html:1562
 msgid ""
 "Address you open in your browser to reach LLDAP. Used for the LLDAP links"
 " on the Accounts and Groups pages. Empty: no link is shown."
 msgstr ""
 
-#: templates/admin.html:1561
+#: templates/admin.html:1565
 msgid "Technical account"
 msgstr ""
 
-#: templates/admin.html:1566
+#: templates/admin.html:1570
 msgid "Technical account password"
 msgstr ""
 
-#: templates/admin.html:1571
+#: templates/admin.html:1575
 msgid "LDAP timeout (s)"
 msgstr ""
 
-#: templates/admin.html:1575
+#: templates/admin.html:1579
 msgid "Directory sync interval (s)"
 msgstr ""
 
-#: templates/admin.html:1577
+#: templates/admin.html:1581
 msgid ""
 "How often the portal checks LLDAP in the background for deleted users or "
 "groups. Minimum 1 second."
 msgstr ""
 
-#: templates/admin.html:1580
+#: templates/admin.html:1584
 msgid ""
 "Changing the LDAP or GraphQL address asks you to type the related "
 "passwords again, so saved passwords are never sent to a new server."
 msgstr ""
 
-#: templates/admin.html:1587
+#: templates/admin.html:1591
 msgid ""
 "If your identity provider (for example Authelia, Authentik, or Keycloak) "
 "already handles password resets, you can leave this turned off."
 msgstr ""
 
-#: templates/admin.html:1592
+#: templates/admin.html:1596
 msgid "Enable built-in password reset"
 msgstr ""
 
-#: templates/admin.html:1596
+#: templates/admin.html:1600
 msgid ""
 "Lets a user request, by email, a link to change their password. Uses a "
 "<strong>dedicated service account</strong> in LLDAP, with only the "
@@ -2647,238 +2639,238 @@ msgid ""
 "<strong>public URL</strong> (Network section)."
 msgstr ""
 
-#: templates/admin.html:1599
+#: templates/admin.html:1603
 msgid "Service account"
 msgstr ""
 
-#: templates/admin.html:1601
+#: templates/admin.html:1605
 msgid "e.g. ldap-reset-pass"
 msgstr ""
 
-#: templates/admin.html:1604
+#: templates/admin.html:1608
 msgid "Service account password"
 msgstr ""
 
-#: templates/admin.html:1609
+#: templates/admin.html:1613
 msgid "Allowed groups"
 msgstr ""
 
-#: templates/admin.html:1611
+#: templates/admin.html:1615
 msgid "e.g. users, family"
 msgstr ""
 
-#: templates/admin.html:1612
+#: templates/admin.html:1616
 msgid ""
 "LLDAP group names, separated by commas. Only members of at least one of "
 "these groups can reset. Empty = all accounts."
 msgstr ""
 
-#: templates/admin.html:1612
+#: templates/admin.html:1616
 msgid ""
 "Members of lldap_admin, lldap_password_manager and lldap_strict_readonly "
 "are always refused."
 msgstr ""
 
-#: templates/admin.html:1615
+#: templates/admin.html:1619
 msgid "Delay between two requests (s)"
 msgstr ""
 
-#: templates/admin.html:1619
+#: templates/admin.html:1623
 msgid "Sign-in page (back link)"
 msgstr ""
 
-#: templates/admin.html:1622
+#: templates/admin.html:1626
 msgid "Optional: “Back to sign-in” link shown on the password reset pages."
 msgstr ""
 
-#: templates/admin.html:1629
+#: templates/admin.html:1633
 msgid "Email the user when their password is changed"
 msgstr ""
 
-#: templates/admin.html:1630
+#: templates/admin.html:1634
 msgid "Includes the date and IP address, with a link to react if it was not them."
 msgstr ""
 
-#: templates/admin.html:1634
+#: templates/admin.html:1638
 msgid "Password reset email: subject"
 msgstr ""
 
-#: templates/admin.html:1639
+#: templates/admin.html:1643
 msgid "Password reset email: text"
 msgstr ""
 
-#: templates/admin.html:1642
+#: templates/admin.html:1646
 #, python-brace-format
 msgid ""
 "Leave a text empty to use the standard wording. Variables: {name} (user),"
 " {app} (service name), {url} (reset link)."
 msgstr ""
 
-#: templates/admin.html:1642
+#: templates/admin.html:1646
 msgid "The reset button and the link are always added to the email."
 msgstr ""
 
-#: templates/admin.html:1651
+#: templates/admin.html:1655
 msgid "Anti-bot (Cloudflare Turnstile)"
 msgstr ""
 
-#: templates/admin.html:1652
+#: templates/admin.html:1656
 msgid "active"
 msgstr ""
 
-#: templates/admin.html:1652
+#: templates/admin.html:1656
 msgid "disabled"
 msgstr ""
 
-#: templates/admin.html:1655
+#: templates/admin.html:1659
 msgid "Turnstile site key"
 msgstr ""
 
-#: templates/admin.html:1658
+#: templates/admin.html:1662
 msgid "Public: sent to the browser to display the widget."
 msgstr ""
 
-#: templates/admin.html:1661
+#: templates/admin.html:1665
 msgid "Turnstile secret key"
 msgstr ""
 
-#: templates/admin.html:1664
+#: templates/admin.html:1668
 msgid "Stays on the server; used to validate the response with Cloudflare."
 msgstr ""
 
-#: templates/admin.html:1668
+#: templates/admin.html:1672
 msgid ""
 "The widget appears on the “Forgot password” page and on the invitation "
 "form, only when <strong>both keys</strong> are filled in. To disable "
 "Turnstile, empty the site key and save."
 msgstr ""
 
-#: templates/admin.html:1669
+#: templates/admin.html:1673
 msgid ""
 "The service's domain name must be added to the widget's “Hostnames” on "
 "the Cloudflare side. The administration login is not protected by "
 "Turnstile, so you can always fix the keys if something goes wrong."
 msgstr ""
 
-#: templates/admin.html:1676
+#: templates/admin.html:1680
 msgid "Administrator access"
 msgstr ""
 
-#: templates/admin.html:1679 templates/admin.html:1682
+#: templates/admin.html:1683 templates/admin.html:1686
 msgid "Administrator username"
 msgstr ""
 
-#: templates/admin.html:1685 templates/admin.html:1774
+#: templates/admin.html:1689 templates/admin.html:1778
 msgid "Current administrator password"
 msgstr ""
 
-#: templates/admin.html:1691
+#: templates/admin.html:1695
 msgid "New administrator password"
 msgstr ""
 
-#: templates/admin.html:1693
+#: templates/admin.html:1697
 msgid "Leave empty to keep the current password"
 msgstr ""
 
-#: templates/admin.html:1698
+#: templates/admin.html:1702
 msgid "Confirm new password"
 msgstr ""
 
-#: templates/admin.html:1705 templates/admin.html:1709
+#: templates/admin.html:1709 templates/admin.html:1713
 msgid "Access to /admin"
 msgstr ""
 
-#: templates/admin.html:1711
+#: templates/admin.html:1715
 msgid "Allow /admin from any address"
 msgstr ""
 
-#: templates/admin.html:1712
+#: templates/admin.html:1716
 msgid ""
 "Off: /admin only opens from the local network (http://ip:port/admin). On:"
 " it also opens from the public URL, for everyone. Only turn it on if a "
 "Cloudflare rule or your reverse proxy already restricts /admin."
 msgstr ""
 
-#: templates/admin.html:1716
+#: templates/admin.html:1720
 msgid "Sessions"
 msgstr ""
 
-#: templates/admin.html:1717
+#: templates/admin.html:1721
 #, python-format
 msgid ""
 "This session started on %(since)s from %(ip)s. Sessions last one hour at "
 "most; changing the administrator password also signs out every session."
 msgstr ""
 
-#: templates/admin.html:1719
+#: templates/admin.html:1723
 msgid "Sign out every other administrator session?"
 msgstr ""
 
-#: templates/admin.html:1719
+#: templates/admin.html:1723
 msgid "Sign out all other sessions"
 msgstr ""
 
-#: templates/admin.html:1725
+#: templates/admin.html:1729
 msgid "Test email"
 msgstr ""
 
-#: templates/admin.html:1728
+#: templates/admin.html:1732
 msgid "Test email address"
 msgstr ""
 
-#: templates/admin.html:1731
+#: templates/admin.html:1735
 msgid "Send a test email"
 msgstr ""
 
-#: templates/admin.html:1733
+#: templates/admin.html:1737
 msgid ""
 "Save the configuration first, then send a test message. The button below "
 "uses the <strong>saved</strong> settings."
 msgstr ""
 
-#: templates/admin.html:1736
+#: templates/admin.html:1740
 msgid "Audit log format"
 msgstr ""
 
-#: templates/admin.html:1738
+#: templates/admin.html:1742
 msgid "Format"
 msgstr ""
 
-#: templates/admin.html:1740
+#: templates/admin.html:1744
 msgid "Text (one line per event)"
 msgstr ""
 
-#: templates/admin.html:1743
+#: templates/admin.html:1747
 msgid ""
 "Both formats are read by the Audit log page and by the CrowdSec parser "
 "shipped in the crowdsec/ folder of the repository."
 msgstr ""
 
-#: templates/admin.html:1747
+#: templates/admin.html:1751
 msgid "Data files"
 msgstr ""
 
-#: templates/admin.html:1749
+#: templates/admin.html:1753
 msgid "Folder"
 msgstr ""
 
-#: templates/admin.html:1749
+#: templates/admin.html:1753
 msgid "writable"
 msgstr ""
 
-#: templates/admin.html:1749
+#: templates/admin.html:1753
 msgid "not writable"
 msgstr ""
 
-#: templates/admin.html:1751
+#: templates/admin.html:1755
 msgid "present"
 msgstr ""
 
-#: templates/admin.html:1751
+#: templates/admin.html:1755
 msgid "absent"
 msgstr ""
 
-#: templates/admin.html:1755
+#: templates/admin.html:1759
 #, python-format
 msgid ""
 "Configuration saved in <code>%(path)s</code>. The administrator password "
@@ -2888,7 +2880,7 @@ msgid ""
 "text</strong>: the file is mode 0600 and must stay protected."
 msgstr ""
 
-#: templates/admin.html:1757
+#: templates/admin.html:1761
 #, python-format
 msgid ""
 "The configuration file <code>%(path)s</code> does not exist yet. Once "
@@ -2899,24 +2891,24 @@ msgid ""
 "must stay protected."
 msgstr ""
 
-#: templates/admin.html:1763
+#: templates/admin.html:1767
 msgid "Changes apply as soon as they are saved."
 msgstr ""
 
-#: templates/admin.html:1770
+#: templates/admin.html:1774
 msgid "Confirm your password"
 msgstr ""
 
-#: templates/admin.html:1772
+#: templates/admin.html:1776
 #, python-brace-format
 msgid "Enter your current administrator password to change: {fields}."
 msgstr ""
 
-#: templates/admin.html:1772
+#: templates/admin.html:1776
 msgid "Enter your current administrator password to save these changes."
 msgstr ""
 
-#: templates/admin.html:1780
+#: templates/admin.html:1784
 msgid "Confirm and save"
 msgstr ""
 

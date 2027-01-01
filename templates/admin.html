@@ -970,7 +970,7 @@
                 <input type="search" class="input input--small stub-filter-inline" data-table-filter placeholder="{{ _('Filter assigned…') }}" autocomplete="off" spellcheck="false">
               </div>
             </div>
-            <div class="table-wrap" style="margin-bottom:1.25rem">
+            <div class="table-wrap">
               <table class="table">
                 <thead>
                   <tr>
@@ -979,6 +979,7 @@
                     <th>{{ _("Label") }}</th>
                     <th>{{ _("Members") }}</th>
                     <th>{{ _("Service links") }}</th>
+                    <th>{{ _("Learn more") }}</th>
                     <th><span class="sr-only">{{ _("Actions") }}</span></th>
                   </tr>
                 </thead>
@@ -989,7 +990,24 @@
                     <td><a class="entity-link mono" href="{{ url_for('admin_group_detail', group_uuid=g.uuid) }}">{{ g.name }}</a></td>
                     <td>{{ g.label }}</td>
                     <td><span class="tag">{{ g.member_count }}</span></td>
-                    <td class="hint">{{ g.links|join(', ') or "-" }}</td>
+                    <td>
+                      {% if g.links %}
+                      <div class="url-stack">
+                        {% for url in g.links %}
+                        <a class="url-link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+                        {% endfor %}
+                      </div>
+                      {% else %}<span class="hint">—</span>{% endif %}
+                    </td>
+                    <td>
+                      {% if g.info_links %}
+                      <div class="url-stack">
+                        {% for url in g.info_links %}
+                        <a class="url-link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ url }} ↗</a>
+                        {% endfor %}
+                      </div>
+                      {% else %}<span class="hint">—</span>{% endif %}
+                    </td>
                     <td class="actions">
                       {% if g.assigned %}<input type="hidden" name="groups" value="{{ g.uuid }}" data-assigned-input>{% endif %}
                       <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
@@ -999,20 +1017,6 @@
                 </tbody>
               </table>
             </div>
-            <h3 class="panel-title">{{ _("Derived service links") }}</h3>
-            <p class="hint">{{ _("Automatically collected from the real LLDAP groups inside this stub group.") }}</p>
-            {% if derived_links %}
-            <div>
-              {% for link in derived_links %}
-              <div class="stub-link-row">
-                <strong>{{ link.label or link.url }}</strong>
-                <span class="mono hint">{{ link.url }}</span>
-              </div>
-              {% endfor %}
-            </div>
-            {% else %}
-            <p class="empty">{{ _("No service links derived yet.") }}</p>
-            {% endif %}
             <div class="stub-save-bar">
               <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
               <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>

@@ -1047,6 +1047,23 @@ h1, h2, .gate-title, .ticket-head h2, .brand-word { letter-spacing: -.01em; font
   color: var(--accent-bright, var(--text));
   border-bottom-color: var(--accent-bright, var(--text));
 }
+.url-stack {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+.url-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+  word-break: break-all;
+}
+.url-link:hover,
+.url-link:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
 .stub-card-head {
   display: flex;
   flex-wrap: wrap;
