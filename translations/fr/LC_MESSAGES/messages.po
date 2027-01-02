@@ -2185,7 +2185,7 @@ msgstr "Ajouter la sélection"
 
 #: templates/admin.html:887
 msgid "Type the start of a username to add…"
-msgstr "Tapez le début d'un nom d'utilisateur à ajouter…"
+msgstr "Tape le début d'un nom d'utilisateur à ajouter…"
 
 #: templates/admin.html:888
 msgid ""
@@ -2233,7 +2233,7 @@ msgstr "Ajouter des groupes"
 
 #: templates/admin.html:951
 msgid "Type the start of a group name to add…"
-msgstr "Tapez le début d'un nom de groupe à ajouter…"
+msgstr "Tape le début d'un nom de groupe à ajouter…"
 
 #: templates/admin.html:952
 msgid ""
