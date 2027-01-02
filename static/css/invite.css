@@ -369,16 +369,6 @@ select.jelly-input { appearance: none; }
   color: #8c8c8c;
 }
 
-.jelly-btn--disabled,
-.jelly-btn--disabled:hover {
-  background: rgba(255, 255, 255, .04);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  box-shadow: none;
-  cursor: default;
-  pointer-events: none;
-}
-
 @media (max-width: 740px) {
   .invite-split {
     grid-template-columns: 1fr;

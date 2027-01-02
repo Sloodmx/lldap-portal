@@ -2,6 +2,7 @@
 
 from flask import render_template
 
+from test_public_pages import _form
 from portal import routes_admin, routes_public, storage
 
 G_MEDIA = "11111111-1111-1111-1111-111111111111"
@@ -91,42 +92,42 @@ def test_invite_form_and_verify_show_side_panel_without_leaking_service_url(app_
     assert "https://immich.internal.example.org" in done_html
 
 
-def test_invite_shows_groups_without_service_links_on_panel_and_done(app_module, monkeypatch):
-    g_labeled = "22222222-2222-2222-2222-222222222222"
-    g_bare = "33333333-3333-3333-3333-333333333333"
-    storage.set_group_meta(G_MEDIA, "Media", [
-        {"label": "Immich", "url": "https://immich.internal.example.org"},
-    ])
-    storage.set_group_meta(g_labeled, "Notes App", [])
+def _sign_up(app_module, client, monkeypatch, apps):
+    """Return the invitation page and the final page of a complete signup."""
+    monkeypatch.setattr(app_module, "ldap_user_exists", lambda value: False)
+    monkeypatch.setattr(app_module, "_new_code", lambda: "123456")
+    monkeypatch.setattr(app_module, "create_account_from_signup", lambda s, ip="-": "ok")
+    _inv_id, code = storage.create_invite(apps, 1, 7, "All")
+    first = client.get(f"/invite/{code}").data.decode()
+    client.post(f"/invite/{code}", data=_form(), headers=ORIGIN)
+    done = client.post("/verify", data={"code": "123456"}, headers=ORIGIN)
+    assert done.status_code == 200
+    return first, done.data.decode()
+
+
+def test_guests_never_see_group_names(app_module, client, monkeypatch):
+    labeled = "22222222-2222-2222-2222-222222222222"
+    bare = "33333333-3333-3333-3333-333333333333"
+    storage.set_group_meta(G_MEDIA, "Private media label", [
+        {"label": "Immich", "url": "https://immich.internal.example.org"}])
+    storage.set_group_meta(labeled, "VIP label", [])
     storage.write_groups_snapshot({
-        G_MEDIA: {"name": "media", "members": []},
-        g_labeled: {"name": "notes", "members": []},
-        g_bare: {"name": "opencloud", "members": []},
+        G_MEDIA: {"name": "media_users", "members": []},
+        labeled: {"name": "vip_users", "members": []},
+        bare: {"name": "bare_users", "members": []},
     })
-    _inv_id, code = storage.create_invite([G_MEDIA, g_labeled, g_bare], 1, 7, "All")
+    for page in _sign_up(app_module, client, monkeypatch, [G_MEDIA, labeled, bare]):
+        assert "Immich" in page
+        for name in ("Private media label", "VIP label", "media_users", "vip_users", "bare_users"):
+            assert name not in page
 
-    client = app_module.app.test_client()
-    resp = client.get(f"/invite/{code}", environ_base=LOCAL)
-    assert resp.status_code == 200
-    html = resp.data.decode()
-    assert "Immich" in html
-    assert "Notes App" in html
-    assert "opencloud" in html
-    assert "immich.internal.example.org" not in html
 
-    done_items = routes_public._service_entries([G_MEDIA, g_labeled, g_bare])
-    with app_module.app.test_request_context("/verify"):
-        done_html = render_template(
-            "invite.html",
-            app_name="Portal",
-            state="done",
-            username="alice",
-            service_links=routes_public._service_links([G_MEDIA, g_labeled, g_bare]),
-            done_items=done_items,
-            login_url="",
-            lang="en",
-        )
-    assert "svc-side" not in done_html
-    assert "Open Immich" in done_html
-    assert 'aria-disabled="true">Notes App</span>' in done_html
-    assert 'aria-disabled="true">opencloud</span>' in done_html
+def test_group_without_link_keeps_the_final_button(app_module, client, monkeypatch):
+    bare = "33333333-3333-3333-3333-333333333333"
+    app_module.update_settings({"service_url": "", "login_url": "https://auth.example.org"})
+    first, done = _sign_up(app_module, client, monkeypatch, [bare])
+    assert "svc-side" not in first
+    assert 'href="https://auth.example.org"' in done
+    app_module.update_settings({"service_url": "https://home.example.org", "service_label": "Home"})
+    _first, done = _sign_up(app_module, client, monkeypatch, [bare])
+    assert 'href="https://home.example.org"' in done and "Open Home" in done
