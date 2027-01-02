@@ -1905,6 +1905,7 @@ def _admin_stub_group_detail_page(stub_id: str, error=None, info=None, preview=N
             "label": gm.get("label") or g["name"],
             "member_count": group_member_counts.get(g["id"], 0),
             "links": [lnk.get("url") for lnk in (gm.get("links") or []) if lnk.get("url")],
+            "info_links": [lnk.get("info_url") for lnk in (gm.get("links") or []) if lnk.get("info_url")],
             "assigned": gu in current_group_set,
         })
     member_rows = []
