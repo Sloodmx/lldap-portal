@@ -745,12 +745,29 @@
               </td>
               <td>
                 {% if s.group_names %}
-                <div class="stub-pills">
+                {% set hidden_groups = s.group_names[3:] %}
+                <div class="stub-pills" data-stub-pills>
                   {% for gname in s.group_names[:3] %}
                   <span class="tag mono">{{ gname }}</span>
                   {% endfor %}
-                  {% if s.group_names|length > 3 %}
-                  <span class="tag tag--more">+{{ s.group_names|length - 3 }}</span>
+                  {% if hidden_groups %}
+                  {% for gname in hidden_groups %}
+                  <span class="tag mono" data-stub-extra hidden>{{ gname }}</span>
+                  {% endfor %}
+                  <span class="stub-more-wrap">
+                    <button type="button"
+                            class="tag tag--more tag--more-btn"
+                            data-stub-more
+                            data-more-label="+{{ _('%(n)s more', n=hidden_groups|length) }}"
+                            data-less-label="{{ _('Show less') }}"
+                            aria-expanded="false"
+                            aria-label="{{ _('Show %(n)s more groups: %(names)s', n=hidden_groups|length, names=hidden_groups|join(', ')) }}"
+                            title="{{ hidden_groups|join(', ') }}">+{{ _('%(n)s more', n=hidden_groups|length) }}</button>
+                    <span class="stub-tooltip" role="tooltip">
+                      <span class="stub-tooltip-label">{{ _("Also includes") }}</span>
+                      <span class="mono">{{ hidden_groups|join(', ') }}</span>
+                    </span>
+                  </span>
                   {% endif %}
                 </div>
                 {% else %}-{% endif %}
@@ -861,133 +878,151 @@
       </nav>
 
       <div class="tab-panel" id="panel-stub-members">
-        <section class="panel" data-stub-table="members" data-input-name="members">
-          <div class="stub-toolbar">
-            <input type="search" class="input" data-table-filter placeholder="{{ _('Filter assigned members by username or email…') }}" autocomplete="off" spellcheck="false">
-            <button type="button" class="btn btn--danger btn--small" data-remove-selected hidden>{{ _("Remove selected") }}</button>
-            <button type="button" class="btn btn--primary btn--small" data-toggle-picker>+ {{ _("Add users") }}</button>
-          </div>
-          <div class="stub-picker-box" data-picker-box hidden>
-            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Search unassigned users…') }}" autocomplete="off" spellcheck="false">
-            <div class="stub-picker-scroll">
+        <div data-stub-table="members" data-input-name="members">
+          <section class="panel stub-section-gap">
+            <div class="stub-card-head">
+              <h2 class="panel-title">{{ _("Add users") }} (<span data-avail-count>{{ member_rows|rejectattr('assigned')|list|length }}</span>)</h2>
+              <button type="button" class="btn btn--primary btn--small" data-add-selected hidden>{{ _("Add selected") }}</button>
+            </div>
+            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Type the start of a username to add…') }}" autocomplete="off" spellcheck="false">
+            <p class="hint stub-picker-hint" data-picker-hint>{{ _("Start typing (at least 1 character) to search unassigned users. Matches starting characters only.") }}</p>
+            <div class="stub-picker-scroll" data-picker-scroll hidden>
               {% for m in member_rows %}
-              <label class="choice" data-picker-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if m.assigned %} hidden{% endif %}>
+              <label class="choice" data-picker-row data-id="{{ m.uuid }}" data-prefix="{{ m.username|lower }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}" hidden>
                 <input type="checkbox" data-picker-check value="{{ m.uuid }}">
                 <span class="mono">{{ m.username }}</span>
                 {% if m.email %}<span class="hint">({{ m.email }})</span>{% endif %}
               </label>
               {% endfor %}
+              <p class="hint stub-picker-empty" data-picker-empty data-empty-all="{{ _('All users are already assigned.') }}" data-empty-filter="{{ _('No matching users found.') }}" hidden></p>
             </div>
-            <div class="ticket-link">
-              <button type="button" class="btn btn--primary btn--small" data-add-selected>{{ _("Add selected") }}</button>
-              <button type="button" class="btn btn--ghost btn--small" data-toggle-picker>{{ _("Close") }}</button>
+          </section>
+
+          <section class="panel">
+            <div class="stub-card-head">
+              <h2 class="panel-title">{{ _("Assigned members") }} (<span data-assigned-count>{{ stub.members|length }}</span>)</h2>
+              <div class="stub-card-actions">
+                <button type="button" class="btn btn--danger btn--small" data-remove-selected hidden>{{ _("Remove selected") }}</button>
+                <input type="search" class="input input--small stub-filter-inline" data-table-filter placeholder="{{ _('Filter assigned…') }}" autocomplete="off" spellcheck="false">
+              </div>
             </div>
-          </div>
-          <div class="table-wrap">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th style="width:36px"><input type="checkbox" data-select-all aria-label="{{ _('Select all') }}"></th>
-                  <th>{{ _("Username") }}</th>
-                  <th>{{ _("Email") }}</th>
-                  <th>{{ _("Source") }}</th>
-                  <th><span class="sr-only">{{ _("Actions") }}</span></th>
-                </tr>
-              </thead>
-              <tbody data-table-body>
-                {% for m in member_rows %}
-                <tr data-item-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if not m.assigned %} hidden{% endif %}>
-                  <td><input type="checkbox" data-row-select></td>
-                  <td class="mono">{{ m.username }}</td>
-                  <td>{{ m.email or "-" }}</td>
-                  <td><span class="tag">{{ _("Invited") if m.source == "invited" else _("LLDAP") }}</span></td>
-                  <td class="actions">
-                    {% if m.assigned %}<input type="hidden" name="members" value="{{ m.uuid }}" data-assigned-input>{% endif %}
-                    <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          <div class="stub-save-bar">
-            <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
-            <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
-          </div>
-        </section>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width:36px"><input type="checkbox" data-select-all aria-label="{{ _('Select all') }}"></th>
+                    <th>{{ _("Username") }}</th>
+                    <th>{{ _("Email") }}</th>
+                    <th>{{ _("Source") }}</th>
+                    <th><span class="sr-only">{{ _("Actions") }}</span></th>
+                  </tr>
+                </thead>
+                <tbody data-table-body>
+                  {% for m in member_rows %}
+                  <tr data-item-row data-id="{{ m.uuid }}" data-search="{{ (m.username ~ ' ' ~ m.email)|lower }}"{% if not m.assigned %} hidden{% endif %}>
+                    <td><input type="checkbox" data-row-select></td>
+                    <td><a class="entity-link mono" href="{{ url_for('admin_account_detail', user_uuid=m.uuid) }}">{{ m.username }}</a></td>
+                    <td>{{ m.email or "-" }}</td>
+                    <td><span class="tag">{{ _("Invited") if m.source == "invited" else _("LLDAP") }}</span></td>
+                    <td class="actions">
+                      {% if m.assigned %}<input type="hidden" name="members" value="{{ m.uuid }}" data-assigned-input>{% endif %}
+                      <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <div class="stub-save-bar">
+              <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
+              <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
+            </div>
+          </section>
+        </div>
       </div>
 
       <div class="tab-panel" id="panel-stub-groups">
-        <section class="panel" data-stub-table="groups" data-input-name="groups">
-          <div class="stub-toolbar">
-            <input type="search" class="input" data-table-filter placeholder="{{ _('Filter bundled groups by name or label…') }}" autocomplete="off" spellcheck="false">
-            <button type="button" class="btn btn--danger btn--small" data-remove-selected hidden>{{ _("Remove selected") }}</button>
-            <button type="button" class="btn btn--primary btn--small" data-toggle-picker>+ {{ _("Add groups") }}</button>
-          </div>
-          <div class="stub-picker-box" data-picker-box hidden>
-            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Search unassigned LLDAP groups…') }}" autocomplete="off" spellcheck="false">
-            <div class="stub-picker-scroll">
+        <div data-stub-table="groups" data-input-name="groups">
+          <section class="panel stub-section-gap">
+            <div class="stub-card-head">
+              <h2 class="panel-title">{{ _("Add groups") }} (<span data-avail-count>{{ group_rows|rejectattr('assigned')|list|length }}</span>)</h2>
+              <button type="button" class="btn btn--primary btn--small" data-add-selected hidden>{{ _("Add selected") }}</button>
+            </div>
+            <input type="search" class="input input--small" data-picker-filter placeholder="{{ _('Type the start of a group name to add…') }}" autocomplete="off" spellcheck="false">
+            <p class="hint stub-picker-hint" data-picker-hint>{{ _("Start typing (at least 1 character) to search unassigned groups. Matches starting characters only.") }}</p>
+            <div class="stub-picker-scroll" data-picker-scroll hidden>
               {% for g in group_rows %}
-              <label class="choice" data-picker-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if g.assigned %} hidden{% endif %}>
+              <label class="choice" data-picker-row data-id="{{ g.uuid }}" data-prefix="{{ g.name|lower }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}" hidden>
                 <input type="checkbox" data-picker-check value="{{ g.uuid }}">
                 <span class="mono">{{ g.name }}</span>
                 {% if g.label and g.label != g.name %}<span class="hint">({{ g.label }})</span>{% endif %}
               </label>
               {% endfor %}
+              <p class="hint stub-picker-empty" data-picker-empty data-empty-all="{{ _('All groups are already assigned.') }}" data-empty-filter="{{ _('No matching groups found.') }}" hidden></p>
             </div>
-            <div class="ticket-link">
-              <button type="button" class="btn btn--primary btn--small" data-add-selected>{{ _("Add selected") }}</button>
-              <button type="button" class="btn btn--ghost btn--small" data-toggle-picker>{{ _("Close") }}</button>
+          </section>
+
+          <section class="panel">
+            <div class="stub-card-head">
+              <h2 class="panel-title">{{ _("Bundled real LLDAP groups") }} (<span data-assigned-count>{{ stub.groups|length }}</span>)</h2>
+              <div class="stub-card-actions">
+                <button type="button" class="btn btn--danger btn--small" data-remove-selected hidden>{{ _("Remove selected") }}</button>
+                <input type="search" class="input input--small stub-filter-inline" data-table-filter placeholder="{{ _('Filter assigned…') }}" autocomplete="off" spellcheck="false">
+              </div>
             </div>
-          </div>
-          <div class="table-wrap" style="margin-bottom:1.25rem">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th style="width:36px"><input type="checkbox" data-select-all aria-label="{{ _('Select all') }}"></th>
-                  <th>{{ _("LLDAP group") }}</th>
-                  <th>{{ _("Label") }}</th>
-                  <th>{{ _("Members") }}</th>
-                  <th>{{ _("Service links") }}</th>
-                  <th><span class="sr-only">{{ _("Actions") }}</span></th>
-                </tr>
-              </thead>
-              <tbody data-table-body>
-                {% for g in group_rows %}
-                <tr data-item-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if not g.assigned %} hidden{% endif %}>
-                  <td><input type="checkbox" data-row-select></td>
-                  <td class="mono">{{ g.name }}</td>
-                  <td>{{ g.label }}</td>
-                  <td><span class="tag">{{ g.member_count }}</span></td>
-                  <td class="hint">{{ g.links|join(', ') or "-" }}</td>
-                  <td class="actions">
-                    {% if g.assigned %}<input type="hidden" name="groups" value="{{ g.uuid }}" data-assigned-input>{% endif %}
-                    <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          <h3 class="panel-title">{{ _("Derived service links") }}</h3>
-          <p class="hint">{{ _("Automatically collected from the real LLDAP groups inside this stub group.") }}</p>
-          {% if derived_links %}
-          <div>
-            {% for link in derived_links %}
-            <div class="stub-link-row">
-              <strong>{{ link.label or link.url }}</strong>
-              <span class="mono hint">{{ link.url }}</span>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width:36px"><input type="checkbox" data-select-all aria-label="{{ _('Select all') }}"></th>
+                    <th>{{ _("LLDAP group") }}</th>
+                    <th>{{ _("Label") }}</th>
+                    <th>{{ _("Members") }}</th>
+                    <th>{{ _("Service links") }}</th>
+                    <th>{{ _("Learn more") }}</th>
+                    <th><span class="sr-only">{{ _("Actions") }}</span></th>
+                  </tr>
+                </thead>
+                <tbody data-table-body>
+                  {% for g in group_rows %}
+                  <tr data-item-row data-id="{{ g.uuid }}" data-search="{{ (g.name ~ ' ' ~ g.label)|lower }}"{% if not g.assigned %} hidden{% endif %}>
+                    <td><input type="checkbox" data-row-select></td>
+                    <td><a class="entity-link mono" href="{{ url_for('admin_group_detail', group_uuid=g.uuid) }}">{{ g.name }}</a></td>
+                    <td>{{ g.label }}</td>
+                    <td><span class="tag">{{ g.member_count }}</span></td>
+                    <td>
+                      {% if g.links %}
+                      <div class="url-stack">
+                        {% for url in g.links %}
+                        <a class="url-link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+                        {% endfor %}
+                      </div>
+                      {% else %}<span class="hint">—</span>{% endif %}
+                    </td>
+                    <td>
+                      {% if g.info_links %}
+                      <div class="url-stack">
+                        {% for url in g.info_links %}
+                        <a class="url-link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ url }} ↗</a>
+                        {% endfor %}
+                      </div>
+                      {% else %}<span class="hint">—</span>{% endif %}
+                    </td>
+                    <td class="actions">
+                      {% if g.assigned %}<input type="hidden" name="groups" value="{{ g.uuid }}" data-assigned-input>{% endif %}
+                      <button type="button" class="btn btn--ghost btn--small" data-remove-one>{{ _("Remove") }}</button>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
-            {% endfor %}
-          </div>
-          {% else %}
-          <p class="empty">{{ _("No service links derived yet.") }}</p>
-          {% endif %}
-          <div class="stub-save-bar">
-            <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
-            <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
-          </div>
-        </section>
+            <div class="stub-save-bar">
+              <span class="hint">{{ _("Changes take effect after previewing and confirming.") }}</span>
+              <button type="submit" class="btn btn--primary">{{ _("Preview changes") }}</button>
+            </div>
+          </section>
+        </div>
       </div>
 
       <div class="tab-panel" id="panel-stub-settings">
