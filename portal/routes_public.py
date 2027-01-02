@@ -78,10 +78,27 @@ def _service_links(apps: list) -> list:
             if url in seen or not url.startswith("https://"):
                 continue
             seen.add(url)
-            out.append({"label": link["label"], "url": url})
+            entry = {"label": link["label"], "url": url}
+            info_url = (link.get("info_url") or "").strip()
+            if info_url.startswith("https://"):
+                entry["info_url"] = info_url
+            out.append(entry)
     if not out and _conf.SERVICE_URL:
         out.append({"label": _conf.SERVICE_LABEL, "url": _conf.SERVICE_URL})
     return out
+
+
+def _service_preview(apps: list) -> list:
+    """Names and public "Learn more" URLs of the services, shown before signup.
+
+    Never the service URLs, nor the groups themselves: guests are not told which groups they get.
+    """
+    items = []
+    for link in _service_links(apps):
+        item = {"label": link["label"], "info_url": link.get("info_url", "")}
+        if item["label"] and item not in items:
+            items.append(item)
+    return items
 
 
 def _send_welcome_safe(email: str, username: str, service_links: list,
@@ -113,16 +130,21 @@ def _invalid_signup_page(status: int = 410):
 
 def _form_page(code: str, error=None, username="", email="",
                status=200, error_field=None):
+    inv = find_invite_by_code(code)
+    service_items = _service_preview(inv.get("apps") or []) if inv else []
     return _invite_page("form", status, action=url_for("invite_flow", code=code),
                         error=error, error_field=error_field,
                         username=username, email=email, rules=password_rules(),
+                        service_items=service_items,
                         **turnstile_context())
 
 
 def _verify_page(s: dict, error=None, info=None, status=200):
     wait = max(0, math.ceil(CODE_RESEND_SECONDS - (time.time() - s.get("last_sent", 0))))
+    service_items = _service_preview(s.get("apps") or [])
     return _invite_page("verify", status, email=s["email"], masked_email=mask_email(s["email"]),
                         resend_wait=wait, can_restart=bool(s.get("invite_code")),
+                        service_items=service_items,
                         error=error, info=info)
 
 

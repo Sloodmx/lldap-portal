@@ -619,6 +619,7 @@ select.input {
 
 .roles { display: grid; gap: .5rem; }
 .roles-head, .role-row { display: grid; grid-template-columns: 1fr 1fr 2.25rem; gap: .75rem; align-items: center; }
+.roles-head--links, .role-row--links { grid-template-columns: minmax(140px, .7fr) 1fr 1fr 2.25rem; }
 .roles-head { color: var(--muted); font-size: .88rem; font-weight: 600; }
 .role-row--new .input { border-style: dashed; }
 /* The + and × are drawn, because font glyphs do not sit in the middle of the line. */

@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ _("Invitation") }}</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
-  <link rel="stylesheet" href="/static/css/app.css">
-  <link rel="stylesheet" href="/static/css/invite.css">
+  <link rel="stylesheet" href="{{ asset_url('css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('css/invite.css') }}">
   <link rel="stylesheet" href="/theme.css">
-  <script src="/static/js/forms.js" defer></script>
+  <script src="{{ asset_url('js/forms.js') }}" defer></script>
   {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 </head>
 <body>
@@ -18,7 +18,8 @@
     <div class="blob blob-2"></div>
   </div>
 
-  <div class="page-wrapper">
+  {% set show_services_panel = state in ("form", "verify") and service_items %}
+  <div class="page-wrapper{% if show_services_panel %} page-wrapper--invite-split{% endif %}">
     <div class="page-header">
       {% if logo_url %}<img src="{{ logo_url }}" alt="{{ app_name }}">{% endif %}
       <h1 class="server-title">
@@ -27,6 +28,28 @@
     </div>
 
     {% if state in ("form", "verify", "done") %}{{ f.steps(state) }}{% endif %}
+
+    {% if show_services_panel %}
+    <div class="invite-split">
+      <aside class="svc-side" aria-label="{{ _('Included services') }}">
+        <h2>{{ _("Included services") }}</h2>
+        <p class="svc-side-intro">{{ _("This invitation gives you access to:") }}</p>
+        <ul class="svc-list">
+          {% for item in service_items %}
+          <li class="svc-item">
+            <span class="svc-item-left">
+              <span class="svc-check" aria-hidden="true">✓</span>
+              <span class="svc-name">{{ item.label }}</span>
+            </span>
+            {% if item.info_url %}
+            <a class="svc-discover" href="{{ item.info_url }}" target="_blank" rel="noopener noreferrer">{{ _("Learn more") }} ↗</a>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="svc-side-foot">{{ _("Direct service links will appear once your email is verified.") }}</p>
+      </aside>
+    {% endif %}
 
     <div class="card">
       <div class="card-body{% if state in ['done', 'invalid'] %} is-centered{% endif %}">
@@ -133,6 +156,9 @@ docker compose restart</code></pre>
 
       </div>
     </div>
+    {% if show_services_panel %}
+    </div>
+    {% endif %}
   </div>
 </body>
 </html>

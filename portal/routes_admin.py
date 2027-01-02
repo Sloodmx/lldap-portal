@@ -1401,11 +1401,13 @@ def admin_group_save(group_uuid):
     label = (request.form.get("label") or "").strip()[:ROLE_LABEL_MAX]
     link_labels = request.form.getlist("link_label")
     link_urls = request.form.getlist("link_url")
+    link_info_urls = request.form.getlist("link_info_url")
     links = []
     for i, raw_url in enumerate(link_urls):
         url = (raw_url or "").strip()
         lbl = ((link_labels[i] if i < len(link_labels) else "") or "").strip()
-        if not url and not lbl:
+        info_url = ((link_info_urls[i] if i < len(link_info_urls) else "") or "").strip()
+        if not url and not lbl and not info_url:
             continue
         if not url:
             return _admin_group_detail_page(
@@ -1419,7 +1421,19 @@ def admin_group_save(group_uuid):
             return _admin_group_detail_page(
                 raw, error=_("Service link too long (maximum %(n)s characters).", n=SERVICE_LINK_MAX),
                 status=400)
-        links.append({"label": lbl[:ROLE_LABEL_MAX], "url": url})
+        entry = {"label": lbl[:ROLE_LABEL_MAX], "url": url}
+        if info_url:
+            try:
+                _parse_setting_url(info_url, ("https",), allow_query=True)
+            except ValueError:
+                return _admin_group_detail_page(
+                    raw, error=_("Learn more URLs must be valid https:// URLs."), status=400)
+            if len(info_url) > SERVICE_LINK_MAX:
+                return _admin_group_detail_page(
+                    raw, error=_("Learn more URL too long (maximum %(n)s characters).", n=SERVICE_LINK_MAX),
+                    status=400)
+            entry["info_url"] = info_url
+        links.append(entry)
     old_meta = get_group_meta(raw)
     old_links = old_meta.get("links") or []
     set_group_meta(raw, label, links)

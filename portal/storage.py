@@ -104,10 +104,14 @@ def all_group_meta() -> dict:
         raw_links = v.get("links")
         for item in raw_links if isinstance(raw_links, list) else []:
             if isinstance(item, dict) and item.get("url"):
-                links.append({
+                entry = {
                     "label": str(item.get("label") or "").strip(),
                     "url": str(item.get("url") or "").strip(),
-                })
+                }
+                info_url = str(item.get("info_url") or "").strip()
+                if info_url:
+                    entry["info_url"] = info_url
+                links.append(entry)
         out[k.lower()] = {
             "label": str(v.get("label") or "").strip(),
             "links": links,
@@ -129,7 +133,11 @@ def set_group_meta(group_uuid: str, label: str, links: list):
         if not url:
             continue
         lbl = CONTROL_CHARS_RE.sub(" ", str(item.get("label") or "")).strip()[:40]
-        clean_links.append({"label": lbl, "url": url})
+        entry = {"label": lbl, "url": url}
+        info_url = str(item.get("info_url") or "").strip()
+        if info_url:
+            entry["info_url"] = info_url
+        clean_links.append(entry)
     with _group_meta_lock:
         data = _read_group_meta()
         if not clean_label and not clean_links:
